@@ -1,0 +1,816 @@
+﻿import { Card } from "./card.js";
+import { createSpanishDeck, RngFunction, shuffleDeck } from "./deck.js";
+import { calculateEnvido, calculateFaltaEnvidoPoints } from "./envido.js";
+import { GameError, GameErrorCode } from "./errors.js";
+import { GameCommand } from "./game-command.js";
+import { GameDomainEvent } from "./game-event.js";
+import {
+  EnvidoCall,
+  GamePhase,
+  InternalGameState,
+  MatchConfig,
+  PlayerGameView,
+  RoundState,
+  TrickCard,
+  TrickResult,
+  TrucoCall
+} from "./game-state.js";
+import { Player, PlayerId } from "./player.js";
+import { evaluateTrick, resolveRoundWinner } from "./round-resolver.js";
+import { buildPlayerView } from "./sanitizer.js";
+import { Team, TeamId } from "./team.js";
+
+export class TrucoEngine {
+  private state: InternalGameState;
+  private readonly rng: RngFunction;
+
+  constructor(initialState: InternalGameState, rng: RngFunction = Math.random) {
+    this.state = initialState;
+    this.rng = rng;
+  }
+
+  public static createMatch(
+    roomId: string,
+    players: readonly Player[],
+    teams: readonly Team[],
+    config: MatchConfig,
+    rng: RngFunction = Math.random
+  ): TrucoEngine {
+    if (players.length < 2) {
+      throw new GameError(GameErrorCode.ROOM_NOT_FOUND, "A match requires at least 2 players");
+    }
+
+    const sortedPlayers = [...players].sort((a, b) => a.seat - b.seat);
+    const dealer = sortedPlayers[0];
+    const mano = sortedPlayers.length > 1 ? sortedPlayers[1] : sortedPlayers[0];
+
+    const initialRound: RoundState = {
+      roundNumber: 0,
+      trickNumber: 1,
+      tricks: [],
+      currentTrickCards: [],
+      roundWinnerTeamId: null
+    };
+
+    const initialHands: Record<PlayerId, Card[]> = {};
+    for (const player of players) {
+      initialHands[player.id] = [];
+    }
+
+    const initialState: InternalGameState = {
+      roomId,
+      phase: GamePhase.STARTING,
+      config,
+      players: sortedPlayers,
+      teams: [...teams],
+      dealerPlayerId: dealer.id,
+      manoPlayerId: mano.id,
+      currentTurnPlayerId: null,
+      deck: [],
+      hands: initialHands,
+      currentRound: initialRound,
+      envido: {
+        status: "IDLE",
+        calls: [],
+        callerPlayerId: null,
+        callerTeamId: null,
+        responderTeamId: null,
+        pointsAtStake: 0,
+        pointsIfDeclined: 0,
+        pointsAwardedToTeamId: null,
+        winnerPlayerId: null,
+        declaredValues: {}
+      },
+      truco: {
+        level: "NONE",
+        status: "IDLE",
+        calledByPlayerId: null,
+        calledByTeamId: null,
+        awaitingResponseFromTeamId: null,
+        pointsAtStake: 1,
+        pointsIfDeclined: 1
+      },
+      pendingCall: null,
+      punishment: null,
+      roundNumber: 0,
+      winnerTeamId: null,
+      version: 1
+    };
+
+    return new TrucoEngine(initialState, rng);
+  }
+
+  public getState(): InternalGameState {
+    return this.state;
+  }
+
+  public getPlayerView(playerId: PlayerId): PlayerGameView {
+    return buildPlayerView(this.state, playerId);
+  }
+
+  public startNewRound(): { state: InternalGameState; events: GameDomainEvent[] } {
+    if (this.state.winnerTeamId !== null) {
+      throw new GameError(GameErrorCode.MATCH_ALREADY_FINISHED, "Match has already finished");
+    }
+
+    const events: GameDomainEvent[] = [];
+    const nextRoundNumber = this.state.roundNumber + 1;
+
+    // Rotate dealer and mano if not round 1
+    let dealerIndex: number;
+    let manoIndex: number;
+
+    if (this.state.roundNumber === 0) {
+      dealerIndex = 0;
+      manoIndex = (dealerIndex + 1) % this.state.players.length;
+    } else {
+      const currentDealerIdx = this.state.players.findIndex(p => p.id === this.state.dealerPlayerId);
+      dealerIndex = (currentDealerIdx + 1) % this.state.players.length;
+      manoIndex = (dealerIndex + 1) % this.state.players.length;
+    }
+
+    const dealer = this.state.players[dealerIndex];
+    const mano = this.state.players[manoIndex];
+
+    // Shuffle and deal 3 cards per player
+    const fullDeck = createSpanishDeck();
+    const shuffled = shuffleDeck(fullDeck, this.rng);
+
+    const hands: Record<PlayerId, Card[]> = {};
+    let deckIndex = 0;
+
+    // Deal 3 cards starting from mano in seat order
+    for (let i = 0; i < this.state.players.length; i++) {
+      const playerIdx = (manoIndex + i) % this.state.players.length;
+      const player = this.state.players[playerIdx];
+      hands[player.id] = shuffled.slice(deckIndex, deckIndex + 3);
+      deckIndex += 3;
+    }
+
+    const remainingDeck = shuffled.slice(deckIndex);
+
+    events.push({
+      type: "ROUND_STARTED",
+      roundNumber: nextRoundNumber,
+      manoPlayerId: mano.id
+    });
+    events.push({
+      type: "CARDS_DEALT",
+      roundNumber: nextRoundNumber
+    });
+
+    const newRound: RoundState = {
+      roundNumber: nextRoundNumber,
+      trickNumber: 1,
+      tricks: [],
+      currentTrickCards: [],
+      roundWinnerTeamId: null
+    };
+
+    this.state = {
+      ...this.state,
+      phase: GamePhase.PLAYING_HAND,
+      roundNumber: nextRoundNumber,
+      dealerPlayerId: dealer.id,
+      manoPlayerId: mano.id,
+      currentTurnPlayerId: mano.id,
+      deck: remainingDeck,
+      hands,
+      currentRound: newRound,
+      envido: {
+        status: "IDLE",
+        calls: [],
+        callerPlayerId: null,
+        callerTeamId: null,
+        responderTeamId: null,
+        pointsAtStake: 0,
+        pointsIfDeclined: 0,
+        pointsAwardedToTeamId: null,
+        winnerPlayerId: null,
+        declaredValues: {}
+      },
+      truco: {
+        level: "NONE",
+        status: "IDLE",
+        calledByPlayerId: null,
+        calledByTeamId: null,
+        awaitingResponseFromTeamId: null,
+        pointsAtStake: 1,
+        pointsIfDeclined: 1
+      },
+      pendingCall: null,
+      version: this.state.version + 1
+    };
+
+    return { state: this.state, events };
+  }
+
+  public playCard(playerId: PlayerId, cardId: string): { state: InternalGameState; events: GameDomainEvent[] } {
+    if (this.state.phase !== GamePhase.PLAYING_HAND) {
+      throw new GameError(GameErrorCode.INVALID_GAME_PHASE, `Cannot play card in phase ${this.state.phase}`);
+    }
+
+    if (this.state.pendingCall !== null) {
+      throw new GameError(GameErrorCode.CALL_ALREADY_PENDING, "Cannot play card while a call is pending resolution");
+    }
+
+    if (this.state.currentTurnPlayerId !== playerId) {
+      throw new GameError(GameErrorCode.NOT_YOUR_TURN, "It is not your turn to play");
+    }
+
+    const playerHand = this.state.hands[playerId] || [];
+    const cardIndex = playerHand.findIndex(c => c.id === cardId);
+    if (cardIndex === -1) {
+      throw new GameError(GameErrorCode.CARD_NOT_IN_HAND, `Card ${cardId} is not in player hand`);
+    }
+
+    const player = this.state.players.find(p => p.id === playerId);
+    if (!player) {
+      throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, `Player ${playerId} not found`);
+    }
+
+    const playedCard = playerHand[cardIndex];
+    const newHand = playerHand.filter((_, idx) => idx !== cardIndex);
+    const newHands = {
+      ...this.state.hands,
+      [playerId]: newHand
+    };
+
+    const trickCard: TrickCard = {
+      playerId,
+      teamId: player.teamId,
+      card: playedCard,
+      playedAt: Date.now()
+    };
+
+    const newCurrentTrickCards = [...this.state.currentRound.currentTrickCards, trickCard];
+    const events: GameDomainEvent[] = [
+      {
+        type: "CARD_PLAYED",
+        playerId,
+        card: playedCard,
+        trickNumber: this.state.currentRound.trickNumber
+      }
+    ];
+
+    // Check if trick is complete
+    const isTrickComplete = newCurrentTrickCards.length === this.state.players.length;
+
+    if (!isTrickComplete) {
+      // Advance turn to next seat
+      const currentSeatIndex = this.state.players.findIndex(p => p.id === playerId);
+      const nextSeatIndex = (currentSeatIndex + 1) % this.state.players.length;
+      const nextTurnPlayer = this.state.players[nextSeatIndex];
+
+      this.state = {
+        ...this.state,
+        hands: newHands,
+        currentTurnPlayerId: nextTurnPlayer.id,
+        currentRound: {
+          ...this.state.currentRound,
+          currentTrickCards: newCurrentTrickCards
+        },
+        version: this.state.version + 1
+      };
+
+      return { state: this.state, events };
+    }
+
+    // Evaluate completed trick
+    const evaluatedTrick = evaluateTrick(
+      newCurrentTrickCards.map(tc => ({
+        playerId: tc.playerId,
+        teamId: tc.teamId,
+        card: tc.card
+      }))
+    );
+
+    const completedTrickResult: TrickResult = {
+      trickNumber: this.state.currentRound.trickNumber,
+      cards: newCurrentTrickCards,
+      winnerPlayerId: evaluatedTrick.winnerPlayerId,
+      winnerTeamId: evaluatedTrick.winnerTeamId
+    };
+
+    const newTricks = [...this.state.currentRound.tricks, completedTrickResult];
+    events.push({
+      type: "TRICK_COMPLETED",
+      trickNumber: this.state.currentRound.trickNumber,
+      winnerTeamId: evaluatedTrick.winnerTeamId,
+      winnerPlayerId: evaluatedTrick.winnerPlayerId
+    });
+
+    // Check if round winner is decided
+    const manoPlayer = this.state.players.find(p => p.id === this.state.manoPlayerId);
+    const manoTeamId = manoPlayer ? manoPlayer.teamId : this.state.teams[0].id;
+    const roundWinnerTeamId = resolveRoundWinner(
+      newTricks.map(t => t.winnerTeamId),
+      manoTeamId
+    );
+
+    if (roundWinnerTeamId === null && this.state.currentRound.trickNumber < 3) {
+      // Next trick
+      const nextTrickNumber = (this.state.currentRound.trickNumber + 1) as 1 | 2 | 3;
+
+      // Determine who plays first in next trick:
+      // If trick was won by a player, that player plays first.
+      // If tied (parda), the player who played FIRST in the tied trick plays first again.
+      let nextTurnPlayerId: PlayerId;
+      if (evaluatedTrick.winnerPlayerId !== null) {
+        nextTurnPlayerId = evaluatedTrick.winnerPlayerId;
+      } else {
+        nextTurnPlayerId = newCurrentTrickCards[0].playerId;
+      }
+
+      this.state = {
+        ...this.state,
+        hands: newHands,
+        currentTurnPlayerId: nextTurnPlayerId,
+        currentRound: {
+          ...this.state.currentRound,
+          trickNumber: nextTrickNumber,
+          tricks: newTricks,
+          currentTrickCards: []
+        },
+        version: this.state.version + 1
+      };
+
+      return { state: this.state, events };
+    }
+
+    // Round has ended!
+    const decidedWinnerTeamId = roundWinnerTeamId || manoTeamId;
+    const pointsAwarded = this.state.truco.pointsAtStake;
+
+    const newTeams = this.state.teams.map(t => {
+      if (t.id === decidedWinnerTeamId) {
+        return { ...t, score: t.score + pointsAwarded };
+      }
+      return t;
+    });
+
+    events.push({
+      type: "ROUND_COMPLETED",
+      roundNumber: this.state.roundNumber,
+      winnerTeamId: decidedWinnerTeamId,
+      pointsAwarded
+    });
+
+    // Check match completion
+    const matchWinnerTeam = newTeams.find(t => t.score >= this.state.config.targetScore);
+    let matchWinnerTeamId: TeamId | null = null;
+    let newPhase: GamePhase = GamePhase.ROUND_END;
+
+    if (matchWinnerTeam) {
+      matchWinnerTeamId = matchWinnerTeam.id;
+      newPhase = GamePhase.MATCH_END;
+
+      const finalScoreRecord: Record<TeamId, number> = {};
+      for (const t of newTeams) {
+        finalScoreRecord[t.id] = t.score;
+      }
+
+      events.push({
+        type: "MATCH_COMPLETED",
+        winnerTeamId: matchWinnerTeam.id,
+        finalScore: finalScoreRecord
+      });
+    }
+
+    this.state = {
+      ...this.state,
+      phase: newPhase,
+      hands: newHands,
+      teams: newTeams,
+      currentTurnPlayerId: null,
+      winnerTeamId: matchWinnerTeamId,
+      currentRound: {
+        ...this.state.currentRound,
+        tricks: newTricks,
+        currentTrickCards: [],
+        roundWinnerTeamId: decidedWinnerTeamId
+      },
+      version: this.state.version + 1
+    };
+
+    return { state: this.state, events };
+  }
+
+  public callEnvido(playerId: PlayerId, call: EnvidoCall): { state: InternalGameState; events: GameDomainEvent[] } {
+    if (this.state.phase !== GamePhase.PLAYING_HAND) {
+      throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Cannot call envido outside PLAYING_HAND phase");
+    }
+
+    if (this.state.currentRound.trickNumber !== 1) {
+      throw new GameError(GameErrorCode.CANNOT_CALL_ENVIDO, "Envido can only be called during the first trick");
+    }
+
+    const player = this.state.players.find(p => p.id === playerId);
+    if (!player) {
+      throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, `Player ${playerId} not found`);
+    }
+
+    const opposingTeam = this.state.teams.find(t => t.id !== player.teamId);
+    if (!opposingTeam) {
+      throw new GameError(GameErrorCode.INVALID_CALL, "Cannot determine opposing team");
+    }
+
+    // Points at stake calculation
+    let pointsAtStake = 2;
+    let pointsIfDeclined = 1;
+
+    if (call === "REAL_ENVIDO") {
+      pointsAtStake = 3;
+      pointsIfDeclined = 1;
+    } else if (call === "FALTA_ENVIDO") {
+      pointsAtStake = calculateFaltaEnvidoPoints(
+        this.state.config.targetScore,
+        this.state.teams[0].score,
+        this.state.teams[1].score
+      );
+      pointsIfDeclined = 1;
+    }
+
+    const events: GameDomainEvent[] = [
+      {
+        type: "ENVIDO_CALLED",
+        callerPlayerId: playerId,
+        call,
+        pointsAtStake
+      }
+    ];
+
+    this.state = {
+      ...this.state,
+      pendingCall: { type: "ENVIDO", call },
+      envido: {
+        ...this.state.envido,
+        status: "PENDING_RESPONSE",
+        calls: [...this.state.envido.calls, call],
+        callerPlayerId: playerId,
+        callerTeamId: player.teamId,
+        responderTeamId: opposingTeam.id,
+        pointsAtStake,
+        pointsIfDeclined
+      },
+      version: this.state.version + 1
+    };
+
+    return { state: this.state, events };
+  }
+
+  public callTruco(playerId: PlayerId, call: TrucoCall): { state: InternalGameState; events: GameDomainEvent[] } {
+    if (this.state.phase !== GamePhase.PLAYING_HAND) {
+      throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Cannot call truco outside PLAYING_HAND phase");
+    }
+
+    const player = this.state.players.find(p => p.id === playerId);
+    if (!player) {
+      throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, `Player ${playerId} not found`);
+    }
+
+    const opposingTeam = this.state.teams.find(t => t.id !== player.teamId);
+    if (!opposingTeam) {
+      throw new GameError(GameErrorCode.INVALID_CALL, "Cannot determine opposing team");
+    }
+
+    let pointsAtStake = 2;
+    let pointsIfDeclined = 1;
+
+    if (call === "RETRUCO") {
+      if (this.state.truco.level !== "TRUCO") {
+        throw new GameError(GameErrorCode.INVALID_CALL, "Cannot call Retruco without Truco");
+      }
+      pointsAtStake = 3;
+      pointsIfDeclined = 2;
+    } else if (call === "VALE_CUATRO") {
+      if (this.state.truco.level !== "RETRUCO") {
+        throw new GameError(GameErrorCode.INVALID_CALL, "Cannot call Vale Cuatro without Retruco");
+      }
+      pointsAtStake = 4;
+      pointsIfDeclined = 3;
+    }
+
+    const events: GameDomainEvent[] = [
+      {
+        type: "TRUCO_CALLED",
+        callerPlayerId: playerId,
+        call,
+        pointsAtStake
+      }
+    ];
+
+    this.state = {
+      ...this.state,
+      pendingCall: { type: "TRUCO", call },
+      truco: {
+        ...this.state.truco,
+        level: call,
+        status: "PENDING_RESPONSE",
+        calledByPlayerId: playerId,
+        calledByTeamId: player.teamId,
+        awaitingResponseFromTeamId: opposingTeam.id,
+        pointsAtStake,
+        pointsIfDeclined
+      },
+      version: this.state.version + 1
+    };
+
+    return { state: this.state, events };
+  }
+
+  public acceptCall(playerId: PlayerId): { state: InternalGameState; events: GameDomainEvent[] } {
+    if (!this.state.pendingCall) {
+      throw new GameError(GameErrorCode.NO_PENDING_CALL, "No call pending to accept");
+    }
+
+    const player = this.state.players.find(p => p.id === playerId);
+    if (!player) {
+      throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, `Player ${playerId} not found`);
+    }
+
+    const events: GameDomainEvent[] = [];
+
+    if (this.state.pendingCall.type === "ENVIDO") {
+      if (this.state.envido.responderTeamId !== player.teamId) {
+        throw new GameError(GameErrorCode.NOT_CALL_RESPONDER, "Only the challenged team can accept the call");
+      }
+
+      events.push({
+        type: "ENVIDO_ACCEPTED",
+        responderPlayerId: playerId
+      });
+
+      // Calculate envido scores for all players with cards
+      const declaredValues: Record<PlayerId, number> = {};
+      let highestEnvido = -1;
+      let winnerPlayer: Player = this.state.players[0];
+
+      // Mano player has priority in tie
+      const manoPlayer = this.state.players.find(p => p.id === this.state.manoPlayerId) || this.state.players[0];
+
+      // Check player values in mano order
+      const manoIndex = this.state.players.findIndex(p => p.id === manoPlayer.id);
+      for (let i = 0; i < this.state.players.length; i++) {
+        const pIdx = (manoIndex + i) % this.state.players.length;
+        const p = this.state.players[pIdx];
+        const hand = this.state.hands[p.id] || [];
+        // Even if cards were played during round, envido evaluates the original 3 cards if stored or current cards
+        // For precision, envido is called in trick 1 before playing
+        const score = calculateEnvido(hand);
+        declaredValues[p.id] = score;
+
+        if (score > highestEnvido) {
+          highestEnvido = score;
+          winnerPlayer = p;
+        }
+      }
+
+      const pointsWon = this.state.envido.pointsAtStake;
+      const winnerTeamId = winnerPlayer.teamId;
+
+      const newTeams = this.state.teams.map(t => {
+        if (t.id === winnerTeamId) {
+          return { ...t, score: t.score + pointsWon };
+        }
+        return t;
+      });
+
+      events.push({
+        type: "ENVIDO_RESOLVED",
+        winnerPlayerId: winnerPlayer.id,
+        winnerTeamId,
+        points: pointsWon
+      });
+
+      this.state = {
+        ...this.state,
+        teams: newTeams,
+        pendingCall: null,
+        envido: {
+          ...this.state.envido,
+          status: "ACCEPTED",
+          winnerPlayerId: winnerPlayer.id,
+          pointsAwardedToTeamId: winnerTeamId,
+          declaredValues
+        },
+        version: this.state.version + 1
+      };
+
+      return { state: this.state, events };
+    }
+
+    if (this.state.pendingCall.type === "TRUCO") {
+      if (this.state.truco.awaitingResponseFromTeamId !== player.teamId) {
+        throw new GameError(GameErrorCode.NOT_CALL_RESPONDER, "Only the challenged team can accept truco");
+      }
+
+      events.push({
+        type: "TRUCO_ACCEPTED",
+        responderPlayerId: playerId,
+        level: this.state.truco.level as TrucoCall
+      });
+
+      this.state = {
+        ...this.state,
+        pendingCall: null,
+        truco: {
+          ...this.state.truco,
+          status: "ACCEPTED",
+          awaitingResponseFromTeamId: null
+        },
+        version: this.state.version + 1
+      };
+
+      return { state: this.state, events };
+    }
+
+    return { state: this.state, events };
+  }
+
+  public rejectCall(playerId: PlayerId): { state: InternalGameState; events: GameDomainEvent[] } {
+    if (!this.state.pendingCall) {
+      throw new GameError(GameErrorCode.NO_PENDING_CALL, "No call pending to reject");
+    }
+
+    const player = this.state.players.find(p => p.id === playerId);
+    if (!player) {
+      throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, `Player ${playerId} not found`);
+    }
+
+    const events: GameDomainEvent[] = [];
+
+    if (this.state.pendingCall.type === "ENVIDO") {
+      if (this.state.envido.responderTeamId !== player.teamId) {
+        throw new GameError(GameErrorCode.NOT_CALL_RESPONDER, "Only challenged team can reject envido");
+      }
+
+      const winningTeamId = this.state.envido.callerTeamId!;
+      const pointsWon = this.state.envido.pointsIfDeclined;
+
+      const newTeams = this.state.teams.map(t => {
+        if (t.id === winningTeamId) {
+          return { ...t, score: t.score + pointsWon };
+        }
+        return t;
+      });
+
+      events.push({
+        type: "ENVIDO_REJECTED",
+        responderPlayerId: playerId,
+        pointsAwarded: pointsWon,
+        winnerTeamId: winningTeamId
+      });
+
+      this.state = {
+        ...this.state,
+        teams: newTeams,
+        pendingCall: null,
+        envido: {
+          ...this.state.envido,
+          status: "REJECTED",
+          pointsAwardedToTeamId: winningTeamId
+        },
+        version: this.state.version + 1
+      };
+
+      return { state: this.state, events };
+    }
+
+    if (this.state.pendingCall.type === "TRUCO") {
+      if (this.state.truco.awaitingResponseFromTeamId !== player.teamId) {
+        throw new GameError(GameErrorCode.NOT_CALL_RESPONDER, "Only challenged team can reject truco");
+      }
+
+      const winningTeamId = this.state.truco.calledByTeamId!;
+      const pointsWon = this.state.truco.pointsIfDeclined;
+
+      const newTeams = this.state.teams.map(t => {
+        if (t.id === winningTeamId) {
+          return { ...t, score: t.score + pointsWon };
+        }
+        return t;
+      });
+
+      events.push({
+        type: "TRUCO_REJECTED",
+        responderPlayerId: playerId,
+        pointsAwarded: pointsWon,
+        winnerTeamId: winningTeamId
+      });
+
+      // Rejecting Truco ends the round immediately
+      events.push({
+        type: "ROUND_COMPLETED",
+        roundNumber: this.state.roundNumber,
+        winnerTeamId: winningTeamId,
+        pointsAwarded: pointsWon
+      });
+
+      this.state = {
+        ...this.state,
+        phase: GamePhase.ROUND_END,
+        teams: newTeams,
+        pendingCall: null,
+        currentTurnPlayerId: null,
+        truco: {
+          ...this.state.truco,
+          status: "REJECTED"
+        },
+        currentRound: {
+          ...this.state.currentRound,
+          roundWinnerTeamId: winningTeamId
+        },
+        version: this.state.version + 1
+      };
+
+      return { state: this.state, events };
+    }
+
+    return { state: this.state, events };
+  }
+
+  public fold(playerId: PlayerId): { state: InternalGameState; events: GameDomainEvent[] } {
+    if (this.state.phase !== GamePhase.PLAYING_HAND) {
+      throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Cannot fold outside PLAYING_HAND phase");
+    }
+
+    const player = this.state.players.find(p => p.id === playerId);
+    if (!player) {
+      throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, `Player ${playerId} not found`);
+    }
+
+    const opposingTeam = this.state.teams.find(t => t.id !== player.teamId);
+    if (!opposingTeam) {
+      throw new GameError(GameErrorCode.INVALID_CALL, "Cannot determine opposing team");
+    }
+
+    const pointsAwarded = this.state.truco.status === "ACCEPTED" ? this.state.truco.pointsAtStake : 1;
+
+    const newTeams = this.state.teams.map(t => {
+      if (t.id === opposingTeam.id) {
+        return { ...t, score: t.score + pointsAwarded };
+      }
+      return t;
+    });
+
+    const events: GameDomainEvent[] = [
+      {
+        type: "PLAYER_FOLDED",
+        playerId,
+        pointsAwarded,
+        winnerTeamId: opposingTeam.id
+      },
+      {
+        type: "ROUND_COMPLETED",
+        roundNumber: this.state.roundNumber,
+        winnerTeamId: opposingTeam.id,
+        pointsAwarded
+      }
+    ];
+
+    this.state = {
+      ...this.state,
+      phase: GamePhase.ROUND_END,
+      teams: newTeams,
+      currentTurnPlayerId: null,
+      pendingCall: null,
+      currentRound: {
+        ...this.state.currentRound,
+        roundWinnerTeamId: opposingTeam.id
+      },
+      version: this.state.version + 1
+    };
+
+    return { state: this.state, events };
+  }
+
+  public executeCommand(command: GameCommand): { state: InternalGameState; events: GameDomainEvent[] } {
+    switch (command.type) {
+      case "PLAY_CARD":
+        return this.playCard(command.playerId, command.cardId);
+      case "CALL_ENVIDO":
+        return this.callEnvido(command.playerId, "ENVIDO");
+      case "CALL_REAL_ENVIDO":
+        return this.callEnvido(command.playerId, "REAL_ENVIDO");
+      case "CALL_FALTA_ENVIDO":
+        return this.callEnvido(command.playerId, "FALTA_ENVIDO");
+      case "CALL_TRUCO":
+        return this.callTruco(command.playerId, "TRUCO");
+      case "CALL_RETRUCO":
+        return this.callTruco(command.playerId, "RETRUCO");
+      case "CALL_VALE_CUATRO":
+        return this.callTruco(command.playerId, "VALE_CUATRO");
+      case "ACCEPT_CALL":
+        return this.acceptCall(command.playerId);
+      case "REJECT_CALL":
+        return this.rejectCall(command.playerId);
+      case "FOLD":
+        return this.fold(command.playerId);
+      default: {
+        const exhaustiveCheck: never = command;
+        throw new Error(`Unhandled command: ${JSON.stringify(exhaustiveCheck)}`);
+      }
+    }
+  }
+}

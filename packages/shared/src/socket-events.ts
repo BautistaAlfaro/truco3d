@@ -1,0 +1,92 @@
+import { z } from "zod";
+import { GameErrorCode } from "@liars-truco/game-core";
+
+export enum SignalType {
+  WINK = "WINK",
+  MOUTH_LEFT = "MOUTH_LEFT",
+  MOUTH_RIGHT = "MOUTH_RIGHT",
+  EYEBROWS = "EYEBROWS",
+  KISS = "KISS"
+}
+
+export const JoinRoomPayloadSchema = z.object({
+  roomId: z.string().min(1).max(32),
+  displayName: z.string().min(1).max(24),
+  sessionToken: z.string().optional()
+});
+export type JoinRoomPayload = z.infer<typeof JoinRoomPayloadSchema>;
+
+export const CreateRoomPayloadSchema = z.object({
+  displayName: z.string().min(1).max(24),
+  targetScore: z.union([z.literal(15), z.literal(30)]).default(15),
+  mode: z.union([z.literal("1V1"), z.literal("2V2")]).default("1V1")
+});
+export type CreateRoomPayload = z.infer<typeof CreateRoomPayloadSchema>;
+
+export const SetReadyPayloadSchema = z.object({
+  ready: z.boolean()
+});
+export type SetReadyPayload = z.infer<typeof SetReadyPayloadSchema>;
+
+export const PlayCardPayloadSchema = z.object({
+  cardId: z.string().min(2).max(10),
+  actionId: z.string().min(1).max(64)
+});
+export type PlayCardPayload = z.infer<typeof PlayCardPayloadSchema>;
+
+export const BaseActionPayloadSchema = z.object({
+  actionId: z.string().min(1).max(64)
+});
+export type BaseActionPayload = z.infer<typeof BaseActionPayloadSchema>;
+
+export const SendSignalPayloadSchema = z.object({
+  signal: z.nativeEnum(SignalType)
+});
+export type SendSignalPayload = z.infer<typeof SendSignalPayloadSchema>;
+
+export type GameActionResponse =
+  | {
+      readonly success: true;
+      readonly actionId: string;
+    }
+  | {
+      readonly success: false;
+      readonly code: GameErrorCode;
+      readonly message: string;
+      readonly actionId?: string;
+    };
+
+export interface TeammateSignalEvent {
+  readonly senderPlayerId: string;
+  readonly senderDisplayName: string;
+  readonly signal: SignalType;
+  readonly timestamp: number;
+}
+
+export const PlayerLookPayloadSchema = z.object({
+  row: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+  col: z.union([z.literal(0), z.literal(1), z.literal(2)])
+});
+export type PlayerLookPayload = z.infer<typeof PlayerLookPayloadSchema>;
+
+export interface PlayerLookEvent {
+  readonly playerId: string;
+  readonly row: number;
+  readonly col: number;
+}
+
+export const SendChatPayloadSchema = z.object({
+  text: z.string().min(1).max(250)
+});
+export type SendChatPayload = z.infer<typeof SendChatPayloadSchema>;
+
+export interface ChatMessageEvent {
+  readonly id: string;
+  readonly senderId: string;
+  readonly senderDisplayName: string;
+  readonly text: string;
+  readonly timestamp: number;
+  readonly isSystem: boolean;
+}
+
+

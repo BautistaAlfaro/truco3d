@@ -1,0 +1,29 @@
+﻿export enum GameErrorCode {
+  ROOM_NOT_FOUND = "ROOM_NOT_FOUND",
+  ROOM_FULL = "ROOM_FULL",
+  PLAYER_NOT_FOUND = "PLAYER_NOT_FOUND",
+  NOT_YOUR_TURN = "NOT_YOUR_TURN",
+  CARD_NOT_IN_HAND = "CARD_NOT_IN_HAND",
+  INVALID_GAME_PHASE = "INVALID_GAME_PHASE",
+  INVALID_CALL = "INVALID_CALL",
+  CALL_ALREADY_PENDING = "CALL_ALREADY_PENDING",
+  INVALID_SIGNAL = "INVALID_SIGNAL",
+  ACTION_ALREADY_PROCESSED = "ACTION_ALREADY_PROCESSED",
+  CANNOT_CALL_ENVIDO = "CANNOT_CALL_ENVIDO",
+  CANNOT_CALL_TRUCO = "CANNOT_CALL_TRUCO",
+  NO_PENDING_CALL = "NO_PENDING_CALL",
+  NOT_CALL_RESPONDER = "NOT_CALL_RESPONDER",
+  ROUND_ALREADY_FINISHED = "ROUND_ALREADY_FINISHED",
+  MATCH_ALREADY_FINISHED = "MATCH_ALREADY_FINISHED"
+}
+
+export class GameError extends Error {
+  public readonly code: GameErrorCode;
+
+  constructor(code: GameErrorCode, message: string) {
+    super(message);
+    this.name = "GameError";
+    this.code = code;
+    Object.setPrototypeOf(this, GameError.prototype);
+  }
+}

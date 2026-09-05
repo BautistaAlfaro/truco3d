@@ -1,0 +1,14 @@
+{
+  "name": "liars-truco-monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.18.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @liars-truco/server --filter @liars-truco/web run dev",
+    "test": "pnpm -r run test",
+    "build": "pnpm -r run build",
+    "typecheck": "pnpm -r run typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

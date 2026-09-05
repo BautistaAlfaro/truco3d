@@ -1,0 +1,540 @@
+import crypto from "node:crypto";
+import { Server as SocketIOServer, Socket } from "socket.io";
+import {
+  BaseActionPayloadSchema,
+  CreateRoomPayloadSchema,
+  GameActionResponse,
+  GameError,
+  GameErrorCode,
+  JoinRoomPayloadSchema,
+  PlayCardPayloadSchema,
+  PlayerLookPayloadSchema,
+  SendChatPayloadSchema,
+  SendSignalPayloadSchema,
+  SignalType
+} from "@liars-truco/shared";
+import { GameRoom } from "../domain/game-room.js";
+import { RoomManager } from "../domain/room-manager.js";
+
+interface SocketSession {
+  roomId: string;
+  playerId: string;
+  sessionToken: string;
+}
+
+export class SocketGateway {
+  private readonly io: SocketIOServer;
+  private readonly roomManager: RoomManager;
+  private readonly socketSessions: Map<string, SocketSession> = new Map();
+
+  constructor(io: SocketIOServer, roomManager: RoomManager) {
+    this.io = io;
+    this.roomManager = roomManager;
+    this.registerHandlers();
+  }
+
+  private registerHandlers(): void {
+    this.io.on("connection", (socket: Socket) => {
+      this.handleConnection(socket);
+    });
+  }
+
+  private handleConnection(socket: Socket): void {
+    // 1. Create Room
+    socket.on("create_room", async (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const parsed = CreateRoomPayloadSchema.parse(payload);
+        const room = this.roomManager.createRoom({
+          targetScore: parsed.targetScore,
+          mode: parsed.mode
+        });
+
+        const playerId = `p_${crypto.randomUUID().substring(0, 8)}`;
+        const sessionToken = crypto.randomUUID();
+
+        const player = room.addPlayer(playerId, parsed.displayName, socket.id, sessionToken);
+        this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
+        socket.join(room.roomId);
+
+        const response = {
+          success: true,
+          roomId: room.roomId,
+          code: room.code,
+          playerId: player.id,
+          sessionToken,
+          teamId: player.teamId,
+          seat: player.seat
+        };
+
+        if (ack) ack(response);
+        this.broadcastLobbyUpdate(room);
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    // 1.1 Create Room With Bot (Instant 1v1 vs Bot)
+    socket.on("create_room_with_bot", async (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const parsed = CreateRoomPayloadSchema.parse(payload);
+        const is2v2 = parsed.mode === "2V2";
+        const room = this.roomManager.createRoom({
+          targetScore: parsed.targetScore,
+          mode: is2v2 ? "2V2" : "1V1"
+        });
+
+        const playerId = `p_${crypto.randomUUID().substring(0, 8)}`;
+        const sessionToken = crypto.randomUUID();
+
+        const human = room.addPlayer(playerId, parsed.displayName, socket.id, sessionToken);
+        human.ready = true;
+
+        if (is2v2) {
+          // Seat 1: Team B (Rival 1)
+          room.addBotPlayer("bot_bills", "Bills");
+          // Seat 2: Team A (Human's teammate)
+          room.addBotPlayer("bot_goku", "Goku");
+          // Seat 3: Team B (Rival 2)
+          room.addBotPlayer("bot_mario", "Super Mario");
+        } else {
+          room.addBotPlayer("bot_gaucho", "Freezer");
+        }
+
+        this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
+        socket.join(room.roomId);
+
+        const response = {
+          success: true,
+          roomId: room.roomId,
+          code: room.code,
+          playerId: human.id,
+          sessionToken,
+          teamId: human.teamId,
+          seat: human.seat
+        };
+
+        if (ack) ack(response);
+
+        // Auto start match vs bot immediately
+        const { events } = room.startGame();
+        this.io.to(room.roomId).emit("game_started", { events });
+        this.broadcastGameState(room);
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    // 2. Join Room (or Reconnect)
+    socket.on("join_room", async (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const parsed = JoinRoomPayloadSchema.parse(payload);
+        const room = this.roomManager.findRoom(parsed.roomId);
+
+        if (!room) {
+          if (ack) ack({ success: false, code: GameErrorCode.ROOM_NOT_FOUND, message: "Room not found" });
+          return;
+        }
+
+        let player;
+        let sessionToken = parsed.sessionToken;
+
+        // Check if reconnecting with existing session token
+        if (sessionToken && room.players.some(p => p.sessionToken === sessionToken)) {
+          player = room.reconnectPlayer(sessionToken, socket.id);
+        } else {
+          sessionToken = crypto.randomUUID();
+          const playerId = `p_${crypto.randomUUID().substring(0, 8)}`;
+          player = room.addPlayer(playerId, parsed.displayName, socket.id, sessionToken);
+        }
+
+        this.socketSessions.set(socket.id, { roomId: room.roomId, playerId: player.id, sessionToken });
+        socket.join(room.roomId);
+        this.roomManager.resetRoomInactivityTimer(room.roomId);
+
+        const response = {
+          success: true,
+          roomId: room.roomId,
+          code: room.code,
+          playerId: player.id,
+          sessionToken,
+          teamId: player.teamId,
+          seat: player.seat
+        };
+
+        if (ack) ack(response);
+
+        if (room.status === "LOBBY") {
+          this.broadcastLobbyUpdate(room);
+        } else {
+          this.broadcastGameState(room);
+        }
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    // 3. Set Ready & Start Game
+    socket.on("set_ready", async (payload: { ready: boolean }, ack?: (res: any) => void) => {
+      try {
+        const session = this.socketSessions.get(socket.id);
+        if (!session) return;
+
+        const room = this.roomManager.findRoom(session.roomId);
+        if (!room) return;
+
+        const allReady = room.setPlayerReady(session.playerId, payload.ready);
+        this.broadcastLobbyUpdate(room);
+
+        if (allReady) {
+          const { events } = room.startGame();
+          this.io.to(room.roomId).emit("game_started", { events });
+          this.broadcastGameState(room);
+        }
+
+        if (ack) ack({ success: true });
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    // 4. Play Card
+    socket.on("play_card", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
+      await this.handleGameAction(socket, ack, async (room, session) => {
+        const parsed = PlayCardPayloadSchema.parse(payload);
+        room.checkAndRegisterActionId(parsed.actionId);
+
+        const { events } = room.executeGameCommand({
+          type: "PLAY_CARD",
+          playerId: session.playerId,
+          cardId: parsed.cardId,
+          actionId: parsed.actionId
+        });
+
+        for (const ev of events) {
+          this.io.to(room.roomId).emit("domain_event", ev);
+        }
+
+        return parsed.actionId;
+      });
+    });
+
+    // 5. Calls & Responses
+    socket.on("call_envido", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
+      await this.handleGameAction(socket, ack, async (room, session) => {
+        const parsed = BaseActionPayloadSchema.parse(payload);
+        room.checkAndRegisterActionId(parsed.actionId);
+
+        const { events } = room.executeGameCommand({
+          type: "CALL_ENVIDO",
+          playerId: session.playerId,
+          actionId: parsed.actionId
+        });
+
+        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        return parsed.actionId;
+      });
+    });
+
+    socket.on("call_real_envido", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
+      await this.handleGameAction(socket, ack, async (room, session) => {
+        const parsed = BaseActionPayloadSchema.parse(payload);
+        room.checkAndRegisterActionId(parsed.actionId);
+
+        const { events } = room.executeGameCommand({
+          type: "CALL_REAL_ENVIDO",
+          playerId: session.playerId,
+          actionId: parsed.actionId
+        });
+
+        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        return parsed.actionId;
+      });
+    });
+
+    socket.on("call_falta_envido", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
+      await this.handleGameAction(socket, ack, async (room, session) => {
+        const parsed = BaseActionPayloadSchema.parse(payload);
+        room.checkAndRegisterActionId(parsed.actionId);
+
+        const { events } = room.executeGameCommand({
+          type: "CALL_FALTA_ENVIDO",
+          playerId: session.playerId,
+          actionId: parsed.actionId
+        });
+
+        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        return parsed.actionId;
+      });
+    });
+
+    socket.on("call_truco", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
+      await this.handleGameAction(socket, ack, async (room, session) => {
+        const parsed = BaseActionPayloadSchema.parse(payload);
+        room.checkAndRegisterActionId(parsed.actionId);
+
+        const { events } = room.executeGameCommand({
+          type: "CALL_TRUCO",
+          playerId: session.playerId,
+          actionId: parsed.actionId
+        });
+
+        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        return parsed.actionId;
+      });
+    });
+
+    socket.on("call_retruco", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
+      await this.handleGameAction(socket, ack, async (room, session) => {
+        const parsed = BaseActionPayloadSchema.parse(payload);
+        room.checkAndRegisterActionId(parsed.actionId);
+
+        const { events } = room.executeGameCommand({
+          type: "CALL_RETRUCO",
+          playerId: session.playerId,
+          actionId: parsed.actionId
+        });
+
+        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        return parsed.actionId;
+      });
+    });
+
+    socket.on("call_vale_cuatro", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
+      await this.handleGameAction(socket, ack, async (room, session) => {
+        const parsed = BaseActionPayloadSchema.parse(payload);
+        room.checkAndRegisterActionId(parsed.actionId);
+
+        const { events } = room.executeGameCommand({
+          type: "CALL_VALE_CUATRO",
+          playerId: session.playerId,
+          actionId: parsed.actionId
+        });
+
+        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        return parsed.actionId;
+      });
+    });
+
+    socket.on("accept_call", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
+      await this.handleGameAction(socket, ack, async (room, session) => {
+        const parsed = BaseActionPayloadSchema.parse(payload);
+        room.checkAndRegisterActionId(parsed.actionId);
+
+        const { events } = room.executeGameCommand({
+          type: "ACCEPT_CALL",
+          playerId: session.playerId,
+          actionId: parsed.actionId
+        });
+
+        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        return parsed.actionId;
+      });
+    });
+
+    socket.on("reject_call", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
+      await this.handleGameAction(socket, ack, async (room, session) => {
+        const parsed = BaseActionPayloadSchema.parse(payload);
+        room.checkAndRegisterActionId(parsed.actionId);
+
+        const { events } = room.executeGameCommand({
+          type: "REJECT_CALL",
+          playerId: session.playerId,
+          actionId: parsed.actionId
+        });
+
+        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        return parsed.actionId;
+      });
+    });
+
+    socket.on("fold", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
+      await this.handleGameAction(socket, ack, async (room, session) => {
+        const parsed = BaseActionPayloadSchema.parse(payload);
+        room.checkAndRegisterActionId(parsed.actionId);
+
+        const { events } = room.executeGameCommand({
+          type: "FOLD",
+          playerId: session.playerId,
+          actionId: parsed.actionId
+        });
+
+        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        return parsed.actionId;
+      });
+    });
+
+    // 6. Signals (2v2 Private Teammate Routing)
+    socket.on("send_signal", (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const session = this.socketSessions.get(socket.id);
+        if (!session) return;
+
+        const room = this.roomManager.findRoom(session.roomId);
+        if (!room) return;
+
+        const parsed = SendSignalPayloadSchema.parse(payload);
+        const { teammateSocketId, event } = room.handleSignal(session.playerId, parsed.signal);
+
+        // Emit strictly to teammate socket! Opponents never receive this packet.
+        this.io.to(teammateSocketId).emit("teammate_signal", event);
+
+        if (ack) ack({ success: true });
+      } catch (err: any) {
+        if (ack) {
+          ack({
+            success: false,
+            code: err instanceof GameError ? err.code : GameErrorCode.INVALID_SIGNAL,
+            message: err.message
+          });
+        }
+      }
+    });
+
+    // 6.1 Player Look (3x3 Matrix Head Sync)
+    socket.on("player_look", (payload: unknown) => {
+      try {
+        const session = this.socketSessions.get(socket.id);
+        if (!session) return;
+
+        const parsed = PlayerLookPayloadSchema.parse(payload);
+        // Broadcast to all other players in the room so their avatars rotate heads
+        socket.to(session.roomId).emit("player_look_changed", {
+          playerId: session.playerId,
+          row: parsed.row,
+          col: parsed.col
+        });
+      } catch {
+        // Ignore invalid look packet
+      }
+    });
+
+    // 6.2 Player Chat
+    socket.on("send_chat", (payload: unknown) => {
+      try {
+        const session = this.socketSessions.get(socket.id);
+        if (!session) return;
+
+        const room = this.roomManager.findRoom(session.roomId);
+        if (!room) return;
+
+        const parsed = SendChatPayloadSchema.parse(payload);
+        const player = room.players.find((p) => p.id === session.playerId);
+        const senderName = player ? player.displayName : "Jugador";
+
+        const messageEvent = {
+          id: crypto.randomUUID(),
+          senderId: session.playerId,
+          senderDisplayName: senderName,
+          text: parsed.text.trim(),
+          timestamp: Date.now(),
+          isSystem: false
+        };
+
+        this.io.to(session.roomId).emit("chat_message", messageEvent);
+      } catch {
+        // Ignore invalid chat packet
+      }
+    });
+
+    // 7. Disconnect
+    socket.on("disconnect", () => {
+      const session = this.socketSessions.get(socket.id);
+      if (!session) return;
+
+      const room = this.roomManager.findRoom(session.roomId);
+      if (room) {
+        room.disconnectPlayer(socket.id);
+        this.io.to(room.roomId).emit("player_disconnected", { playerId: session.playerId });
+
+        // If all players disconnected, ensure inactivity timer is active
+        const hasConnected = room.players.some(p => p.connected);
+        if (!hasConnected) {
+          this.roomManager.resetRoomInactivityTimer(room.roomId);
+        }
+      }
+
+      this.socketSessions.delete(socket.id);
+    });
+  }
+
+  private async handleGameAction(
+    socket: Socket,
+    ack: ((res: GameActionResponse) => void) | undefined,
+    action: (room: GameRoom, session: SocketSession) => Promise<string>
+  ): Promise<void> {
+    const session = this.socketSessions.get(socket.id);
+    if (!session) {
+      if (ack) {
+        ack({
+          success: false,
+          code: GameErrorCode.PLAYER_NOT_FOUND,
+          message: "No active session for socket"
+        });
+      }
+      return;
+    }
+
+    const room = this.roomManager.findRoom(session.roomId);
+    if (!room) {
+      if (ack) {
+        ack({
+          success: false,
+          code: GameErrorCode.ROOM_NOT_FOUND,
+          message: "Room not found"
+        });
+      }
+      return;
+    }
+
+    try {
+      const actionId = await room.enqueueCommand(() => action(room, session));
+      this.roomManager.resetRoomInactivityTimer(room.roomId);
+
+      if (ack) ack({ success: true, actionId });
+      this.broadcastGameState(room);
+    } catch (err: any) {
+      if (ack) {
+        const code = err instanceof GameError ? err.code : GameErrorCode.INVALID_CALL;
+        ack({ success: false, code, message: err.message });
+      }
+    }
+  }
+
+  private broadcastLobbyUpdate(room: GameRoom): void {
+    this.io.to(room.roomId).emit("lobby_updated", {
+      roomId: room.roomId,
+      code: room.code,
+      status: room.status,
+      config: room.config,
+      players: room.players.map(p => ({
+        id: p.id,
+        displayName: p.displayName,
+        teamId: p.teamId,
+        seat: p.seat,
+        connected: p.connected,
+        ready: p.ready
+      }))
+    });
+  }
+
+  private broadcastGameState(room: GameRoom): void {
+    if (!room.engine) return;
+
+    for (const player of room.players) {
+      if (player.connected && player.socketId) {
+        const playerView = room.getPlayerView(player.id);
+        this.io.to(player.socketId).emit("game_state_updated", playerView);
+      }
+    }
+
+    // Trigger AI bot reactions for all bots in room
+    for (const bot of room.botPlayers) {
+      bot.notifyStateChange((events) => {
+        for (const ev of events) {
+          this.io.to(room.roomId).emit("domain_event", ev);
+        }
+        this.broadcastGameState(room);
+      });
+    }
+  }
+}
