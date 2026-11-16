@@ -122,6 +122,7 @@ export const GameScene: React.FC = () => {
 
       <Canvas
         shadows
+        dpr={[1, 1.5]}
         camera={{ position: [0, 0.50, 0.98], fov: 52, near: 0.05, far: 45 }}
         className="w-full h-full"
       >
