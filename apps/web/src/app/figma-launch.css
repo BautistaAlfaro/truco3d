@@ -96,3 +96,146 @@
 }
 @media(max-width:390px){.fl-title-area h1{font-size:clamp(32px,8.7vw,37px)}.fl-header-date{font-size:9px}.fl-clock-unit{height:76px}.fl-clock-number{font-size:34px}}
 @media(prefers-reduced-motion:reduce){.fl-page *,.fl-page *::before,.fl-page *::after{animation:none!important;transition:none!important}}
+
+
+/* Desktop viewport composition:
+   keep launch copy, CTAs and countdown inside the first visible screen.
+   This layer sits at the foot of the artwork, without covering faces. */
+@media (min-width:781px) {
+  .fl-launch {
+    position: relative;
+    min-height: 0;
+    height: calc(100svh - 80px);
+    max-height: 1000px;
+    overflow: hidden;
+  }
+  .fl-stage {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+  }
+  .fl-artwork {
+    inset: -22px 0 0;
+  }
+  .fl-art-fallback {
+    background-position: center 54%;
+  }
+  .fl-video {
+    object-position: center 54%;
+  }
+  .fl-bottom-fade {
+    background: linear-gradient(
+      180deg,
+      rgba(9,10,9,0) 35%,
+      rgba(9,10,9,.06) 50%,
+      rgba(9,10,9,.63) 68%,
+      rgba(9,10,9,.92) 81%,
+      #090a09 100%
+    );
+  }
+  .fl-info {
+    position: absolute;
+    bottom: 54px;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    margin: 0;
+    padding: 12px 4% 0;
+    background: none;
+    grid-template-columns: minmax(0,1fr) minmax(325px,406px);
+    gap: clamp(16px,2vw,32px);
+  }
+  .fl-copy-and-actions {
+    max-width: 850px;
+  }
+  .fl-actions {
+    column-gap: 12px;
+    row-gap: 5px;
+  }
+  .fl-cta {
+    min-height: 48px;
+  }
+  .fl-share {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 0 0;
+  }
+  .fl-countdown {
+    min-width: 0;
+    width: 100%;
+  }
+  .fl-clock {
+    width: 100%;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    gap: 10px;
+  }
+  .fl-clock-unit::after {
+    box-shadow: none;
+  }
+  .fl-photo-caption {
+    display: none;
+  }
+  .fl-table-legend {
+    position: absolute;
+    bottom: 14px;
+    left: 4%;
+    right: 4%;
+    z-index: 5;
+    margin: 0;
+    line-height: 1.3;
+  }
+}
+@media (min-width:781px) and (max-width:1250px) {
+  .fl-info {
+    grid-template-columns: minmax(0,1fr) minmax(300px,360px);
+  }
+  .fl-cta-primary {
+    min-width: 220px;
+  }
+  .fl-cta-outline {
+    min-width: 155px;
+  }
+}
+@media (min-width:781px) and (max-height:780px) {
+  .fl-info {
+    bottom: 40px;
+    padding-top: 4px;
+  }
+  .fl-title-area h1 {
+    font-size: clamp(50px,5.5vw,78px);
+    margin-top: 8px;
+  }
+  .fl-title-ornament {
+    margin-top: 8px;
+  }
+  .fl-lead {
+    font-size: 15px;
+    margin-bottom: 5px;
+  }
+  .fl-free-tag {
+    margin-bottom: 7px;
+  }
+  .fl-cta {
+    min-height: 42px;
+    padding: 10px 14px;
+  }
+  .fl-share {
+    padding-top: 1px;
+  }
+  .fl-clock-unit {
+    height: 79px;
+    padding-bottom: 6px;
+  }
+  .fl-clock-number {
+    font-size: 43px;
+  }
+  .fl-clock-label {
+    font-size: 9px;
+  }
+  .fl-countdown {
+    gap: 7px;
+  }
+  .fl-table-legend {
+    bottom: 9px;
+  }
+}
