@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { baseSiteUrl, createWaitlistToken, normalizeEmail, waitlistReady } from "../../../../lib/waitlist";
+import { readLimitedJsonBody, RequestBodyTooLargeError } from "../../../../lib/limited-json-body";
 
 export const runtime = "nodejs";
 
@@ -33,11 +34,21 @@ export async function POST(req: NextRequest) {
     return json({ error: "La verificación anti-spam aún no está configurada." }, 503);
   }
   const type = req.headers.get("content-type") ?? "";
-  if (!type.includes("application/json") || Number(req.headers.get("content-length") || 0) > 8192) {
-    return json({ error: "Solicitud inválida." }, 400);
+  if (!type.includes("application/json")) {
+    return json({ error: "Solicitud inválida." }, 415);
   }
+  const announcedLength = Number(req.headers.get("content-length") || 0);
+  if (announcedLength > 8192) return json({ error: "Solicitud demasiado grande." }, 413);
   let body: { email?: unknown; consent?: unknown; website?: unknown; turnstileToken?: unknown };
-  try { body = await req.json(); } catch { return json({ error: "Solicitud inválida." }, 400); }
+  try {
+    const value = await readLimitedJsonBody(req,8192);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new SyntaxError("Invalid JSON root");
+    body = value as typeof body;
+  } catch (error) {
+    return error instanceof RequestBodyTooLargeError
+      ? json({ error: "Solicitud demasiado grande." }, 413)
+      : json({ error: "Solicitud inválida." }, 400);
+  }
   if (body.website) return json({ ok: true }, 202); // Honeypot: never reveal detection
   const email = normalizeEmail(body.email);
   if (!email || body.consent !== true) return json({ error: "Ingresá un correo válido y aceptá recibir el aviso." }, 422);
