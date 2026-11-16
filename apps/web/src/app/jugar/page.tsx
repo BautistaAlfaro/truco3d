@@ -2,19 +2,19 @@
 
 import React, { useEffect } from "react";
 import dynamic from "next/dynamic";
-import { socketClient } from "../network/socket-client";
-import { useGameStore } from "../store/game-store";
-import { ActionPanel } from "../components/ui/ActionPanel";
-import { ChatSidebar } from "../components/ui/ChatSidebar";
-import { LobbyView } from "../components/ui/LobbyView";
-import { RoundOutcomeBanner } from "../components/ui/RoundOutcomeBanner";
-import { RussianRouletteOverlay } from "../components/ui/RussianRouletteOverlay";
-import { ScoreBoard } from "../components/ui/ScoreBoard";
-import { SignalRadialMenu } from "../components/ui/SignalRadialMenu";
-import { TeammateSignalNotification } from "../components/ui/TeammateSignalNotification";
-import { SettingsModal } from "../components/ui/SettingsModal";
-import { PovSwitcher } from "../components/ui/PovSwitcher";
-import { CharacterSelectorModal } from "../components/ui/CharacterSelectorModal";
+import { socketClient } from "../../network/socket-client";
+import { useGameStore } from "../../store/game-store";
+import { ActionPanel } from "../../components/ui/ActionPanel";
+import { ChatSidebar } from "../../components/ui/ChatSidebar";
+import { LobbyView } from "../../components/ui/LobbyView";
+import { RoundOutcomeBanner } from "../../components/ui/RoundOutcomeBanner";
+import { RussianRouletteOverlay } from "../../components/ui/RussianRouletteOverlay";
+import { ScoreBoard } from "../../components/ui/ScoreBoard";
+import { SignalRadialMenu } from "../../components/ui/SignalRadialMenu";
+import { TeammateSignalNotification } from "../../components/ui/TeammateSignalNotification";
+import { SettingsModal } from "../../components/ui/SettingsModal";
+import { PovSwitcher } from "../../components/ui/PovSwitcher";
+import { CharacterSelectorModal } from "../../components/ui/CharacterSelectorModal";
 
 const GameScene = dynamic(
   () => import("../components/3d/GameScene").then((mod) => mod.GameScene),
