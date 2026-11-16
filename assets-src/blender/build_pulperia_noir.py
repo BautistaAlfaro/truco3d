@@ -181,10 +181,10 @@ def generate_pbr_textures():
     weave = (np.sin(u * res * 0.5 * math.pi) * np.sin(v * res * 0.5 * math.pi)) * 0.5 + 0.5
     nap = _fbm(u, v, base_freq=16, octaves=4, seed=53)
     felt_f = np.clip(nap * 0.72 + weave * 0.28, 0.0, 1.0)
-    c_felt_lo = np.array([0.048, 0.195, 0.130], dtype=np.float32)
-    c_felt_hi = np.array([0.095, 0.305, 0.200], dtype=np.float32)
+    c_felt_lo = np.array([0.042, 0.180, 0.118], dtype=np.float32)
+    c_felt_hi = np.array([0.078, 0.268, 0.175], dtype=np.float32)
     felt_rgb = c_felt_lo[None, None, :] * (1.0 - felt_f[:, :, None]) + c_felt_hi[None, None, :] * felt_f[:, :, None]
-    felt_rough = np.clip(0.79 + (1.0 - felt_f) * 0.12, 0.75, 0.94)
+    felt_rough = np.clip(0.80 + (1.0 - felt_f) * 0.12, 0.78, 0.94)
     felt_norm = _height_to_normal_rgb(felt_f, strength=0.95)
     imgs["felt_col"] = _save_and_pack_image("pulperia_felt_col", felt_rgb, is_data=False, fmt="JPEG")
     imgs["felt_rgh"] = _save_and_pack_image("pulperia_felt_rgh", felt_rough, is_data=True, fmt="JPEG")
@@ -314,7 +314,9 @@ def generate_pbr_textures():
 # ---------------------------------------------------------------------------
 
 def _make_tex_pbr_mat(name: str, col_img, rgh_img=None, nrm_img=None, metallic: float = 0.0,
-                      roughness_val: float = 0.6, normal_strength: float = 1.0) -> bpy.types.Material:
+                      roughness_val: float = 0.6, normal_strength: float = 1.0,
+                      coat_weight: float = 0.0, coat_roughness: float = 0.25,
+                      sheen_weight: float = 0.0) -> bpy.types.Material:
     mat = bpy.data.materials.new(name=name)
     nt = mat.node_tree
     nt.nodes.clear()
@@ -322,6 +324,13 @@ def _make_tex_pbr_mat(name: str, col_img, rgh_img=None, nrm_img=None, metallic: 
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Roughness"].default_value = roughness_val
+    if coat_weight > 0.0 and "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = coat_weight
+        bsdf.inputs["Coat Roughness"].default_value = coat_roughness
+    if sheen_weight > 0.0 and "Sheen Weight" in bsdf.inputs:
+        bsdf.inputs["Sheen Weight"].default_value = sheen_weight
+        if "Sheen Roughness" in bsdf.inputs:
+            bsdf.inputs["Sheen Roughness"].default_value = 0.65
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     if col_img is not None:
@@ -346,7 +355,8 @@ def _make_tex_pbr_mat(name: str, col_img, rgh_img=None, nrm_img=None, metallic: 
 
 
 def _make_glass_mat(name: str, color=(0.75, 0.85, 0.92, 1.0), alpha: float = 0.28,
-                    roughness: float = 0.08, emission=None, emission_strength: float = 0.0) -> bpy.types.Material:
+                    roughness: float = 0.06, transmission: float = 0.0,
+                    emission=None, emission_strength: float = 0.0) -> bpy.types.Material:
     mat = bpy.data.materials.new(name=name)
     mat.surface_render_method = "BLENDED"
     nt = mat.node_tree
@@ -358,6 +368,10 @@ def _make_glass_mat(name: str, color=(0.75, 0.85, 0.92, 1.0), alpha: float = 0.2
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["IOR"].default_value = 1.5
     bsdf.inputs["Alpha"].default_value = alpha
+    if transmission > 0.0 and "Transmission Weight" in bsdf.inputs:
+        bsdf.inputs["Transmission Weight"].default_value = transmission
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.65
     if emission is not None and emission_strength > 0.0:
         bsdf.inputs["Emission Color"].default_value = (*emission[:3], 1.0)
         bsdf.inputs["Emission Strength"].default_value = emission_strength
@@ -382,13 +396,15 @@ def _make_liquid_mat(name: str, color=(0.55, 0.24, 0.03, 1.0), roughness: float 
 def build_materials(imgs):
     mats = {}
     mats["mahogany"] = _make_tex_pbr_mat(
-        "Mat_Mahogany", imgs["mahog_col"], imgs["mahog_rgh"], imgs["mahog_nrm"], metallic=0.0, normal_strength=0.6
+        "Mat_Mahogany", imgs["mahog_col"], imgs["mahog_rgh"], imgs["mahog_nrm"],
+        metallic=0.0, normal_strength=0.6, coat_weight=0.25, coat_roughness=0.22
     )
     mats["plank"] = _make_tex_pbr_mat(
         "Mat_AgedPlank", imgs["plank_col"], imgs["plank_rgh"], imgs["plank_nrm"], metallic=0.0, normal_strength=0.85
     )
     mats["felt"] = _make_tex_pbr_mat(
-        "Mat_EmeraldFelt", imgs["felt_col"], imgs["felt_rgh"], imgs["felt_nrm"], metallic=0.0, normal_strength=0.55
+        "Mat_EmeraldFelt", imgs["felt_col"], imgs["felt_rgh"], imgs["felt_nrm"],
+        metallic=0.0, normal_strength=0.55, sheen_weight=0.45
     )
     mats["wall"] = _make_tex_pbr_mat(
         "Mat_PlasterBrick", imgs["wall_col"], imgs["wall_rgh"], imgs["wall_nrm"], metallic=0.0, normal_strength=0.95
@@ -411,9 +427,15 @@ def build_materials(imgs):
     mats["clock"] = _make_tex_pbr_mat(
         "Mat_ClockFace", imgs["clock_col"], None, None, metallic=0.0, roughness_val=0.55
     )
-    mats["glass_clear"] = _make_glass_mat("Mat_GlassClear", color=(0.86, 0.91, 0.94, 1.0), alpha=0.34, roughness=0.07)
-    mats["glass_green"] = _make_glass_mat("Mat_GlassGreen", color=(0.08, 0.25, 0.11, 1.0), alpha=0.72, roughness=0.10)
-    mats["glass_amber"] = _make_glass_mat("Mat_GlassAmber", color=(0.35, 0.16, 0.04, 1.0), alpha=0.75, roughness=0.12)
+    mats["glass_clear"] = _make_glass_mat(
+        "Mat_GlassClear", color=(0.88, 0.93, 0.96, 1.0), alpha=0.32, roughness=0.06, transmission=0.65
+    )
+    mats["glass_green"] = _make_glass_mat(
+        "Mat_GlassGreen", color=(0.08, 0.25, 0.11, 1.0), alpha=0.74, roughness=0.08, transmission=0.45
+    )
+    mats["glass_amber"] = _make_glass_mat(
+        "Mat_GlassAmber", color=(0.35, 0.16, 0.04, 1.0), alpha=0.76, roughness=0.09, transmission=0.45
+    )
     mats["glass_moon"] = _make_glass_mat(
         "Mat_MoonGlass", color=(0.24, 0.39, 0.62, 1.0), alpha=0.52, roughness=0.18,
         emission=(0.28, 0.44, 0.72), emission_strength=0.85
@@ -756,12 +778,12 @@ def build_pulperia_table(mats: dict, col) -> list[bpy.types.Object]:
     table_obj = tb.build(uv_mode="smart", collection=col)
     objs.append(table_obj)
 
-    # --- B. 4 Detailed Pulpería Chairs (seat top at Z = -0.23m, floor at Z = -0.66m) ---
+    # --- B. 4 Detailed Pulpería Chairs (pushed outward +0.08m & backrest reclined ~14° for zero avatar clipping) ---
     chair_specs = [
-        ("Chair_North", (0.0, 1.20, FLOOR_Z), math.pi),        # At +Y facing -Y (center)
-        ("Chair_South", (0.0, -1.20, FLOOR_Z), 0.0),           # At -Y facing +Y (center)
-        ("Chair_West", (-1.10, 0.0, FLOOR_Z), -math.pi * 0.5), # At -X facing +X (center)
-        ("Chair_East", (1.10, 0.0, FLOOR_Z), math.pi * 0.5),   # At +X facing -X (center)
+        ("Chair_North", (0.0, 1.28, FLOOR_Z), math.pi),        # At +Y facing -Y (center)
+        ("Chair_South", (0.0, -1.28, FLOOR_Z), 0.0),           # At -Y facing +Y (center)
+        ("Chair_West", (-1.18, 0.0, FLOOR_Z), -math.pi * 0.5), # At -X facing +X (center)
+        ("Chair_East", (1.18, 0.0, FLOOR_Z), math.pi * 0.5),   # At +X facing -X (center)
     ]
 
     for cname, cpos, yaw in chair_specs:
@@ -792,19 +814,19 @@ def build_pulperia_table(mats: dict, col) -> list[bpy.types.Object]:
         cb.add_cylinder((-0.158, -0.152, 0.19), (-0.158, 0.152, 0.19), 0.011, 0.011, mats["mahogany"], segs=10)
         cb.add_cylinder((0.158, -0.152, 0.19), (0.158, 0.152, 0.19), 0.011, 0.011, mats["mahogany"], segs=10)
 
-        # Backrest stiles (angled gently backward at -Y from seat Z = 0.40 up to Z = 0.90)
+        # Backrest stiles (reclined ~14 deg backward at -Y from seat Z = 0.40 up to Z = 0.89 for back clearance)
         for sx in (-1, 1):
-            cb.add_cylinder((sx * 0.155, -0.150, seat_z - 0.030), (sx * 0.172, -0.215, 0.900), 0.021, 0.018, mats["mahogany"], segs=14)
+            cb.add_cylinder((sx * 0.155, -0.162, seat_z - 0.030), (sx * 0.172, -0.282, 0.892), 0.021, 0.018, mats["mahogany"], segs=14)
             # Brass finial knob
-            cb.add_cylinder((sx * 0.172, -0.215, 0.896), (sx * 0.172, -0.215, 0.922), 0.020, 0.008, mats["brass"], segs=14)
+            cb.add_cylinder((sx * 0.172, -0.282, 0.888), (sx * 0.172, -0.288, 0.914), 0.020, 0.008, mats["brass"], segs=14)
 
-        # Curved/beveled crest rail & lower rail
-        cb.add_box((0.0, -0.208, 0.855), (0.37, 0.028, 0.078), mats["mahogany"], rot_euler=(math.radians(-8), 0, 0), bevel_width=0.006, smooth=True)
-        cb.add_box((0.0, -0.174, 0.560), (0.33, 0.022, 0.034), mats["mahogany"], rot_euler=(math.radians(-8), 0, 0), bevel_width=0.004, smooth=True)
+        # Curved/beveled crest rail & lower rail aligned to ~14 deg backrest recline
+        cb.add_box((0.0, -0.272, 0.848), (0.37, 0.028, 0.078), mats["mahogany"], rot_euler=(math.radians(-14), 0, 0), bevel_width=0.006, smooth=True)
+        cb.add_box((0.0, -0.200, 0.556), (0.33, 0.022, 0.034), mats["mahogany"], rot_euler=(math.radians(-14), 0, 0), bevel_width=0.004, smooth=True)
 
         # 3 Vertical spindle slats
         for vx in (-0.075, 0.0, 0.075):
-            cb.add_cylinder((vx, -0.174, 0.555), (vx, -0.205, 0.855), 0.011, 0.011, mats["mahogany"], segs=10)
+            cb.add_cylinder((vx, -0.200, 0.550), (vx, -0.270, 0.848), 0.011, 0.011, mats["mahogany"], segs=10)
 
         chair_obj = cb.build(uv_mode="smart", collection=col)
         chair_obj.location = cpos

@@ -1,9 +1,12 @@
 "use client";
 
 import React from "react";
-import { AlertTriangle, Trophy } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Trophy, XCircle } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
-import { socketClient } from "../../network/socket-client";
+import {
+  formatTrucoCall,
+  socketClient
+} from "../../network/socket-client";
 
 const SUIT_LABELS: Record<string, string> = {
   ESPADA: "Espada",
@@ -38,6 +41,10 @@ export const RoundOutcomeBanner: React.FC = () => {
   const wonMatch = matchWinnerTeamId === localTeamId;
 
   const trucoPoints = gameState.truco.pointsAtStake || 1;
+  const trucoLevelLabel =
+    gameState.truco.level !== "NONE"
+      ? formatTrucoCall(gameState.truco.level)
+      : "Mano simple";
 
   const envidoState = gameState.envido;
   const envidoPlayed =
@@ -46,6 +53,7 @@ export const RoundOutcomeBanner: React.FC = () => {
   const envidoWonByMe = envidoWinnerTeamId === localTeamId;
   const envidoPoints =
     envidoState.pointsAtStake || envidoState.pointsIfDeclined || 0;
+  const declaredEntries = Object.entries(envidoState.declaredValues || {});
 
   const teamA = gameState.teams.find((t) => t.id === "team_a");
   const teamB = gameState.teams.find((t) => t.id === "team_b");
@@ -60,13 +68,22 @@ export const RoundOutcomeBanner: React.FC = () => {
     socketClient.connect();
   };
 
+  const isVictoryBanner = isMatchEnd ? wonMatch : wonRound;
+  const topBorderClass = isVictoryBanner
+    ? "border-t-emerald-400"
+    : isRoundTie && !isMatchEnd
+    ? "border-t-[#c59b4f]"
+    : "border-t-rose-500";
+
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-0 top-5 z-30 flex justify-center pointer-events-none select-none px-4"
+      className="fixed inset-x-0 top-4 z-30 flex justify-center pointer-events-none select-none px-4"
     >
-      <div className="pulperia-panel rounded-2xl p-5 max-w-lg w-full text-[#f3e6cc] pointer-events-auto border-t-2 border-t-[#c59b4f]">
+      <div
+        className={`pulperia-panel rounded-2xl p-4 sm:p-5 max-w-md w-full text-[#f3e6cc] pointer-events-auto border-t-2 ${topBorderClass}`}
+      >
         <div className="text-center mb-3">
           {isMatchEnd ? (
             <div>
@@ -90,24 +107,46 @@ export const RoundOutcomeBanner: React.FC = () => {
             </div>
           ) : (
             <div>
-              <span
-                className={`text-lg font-serif font-extrabold tracking-wide uppercase ${
-                  wonRound
-                    ? "text-emerald-300"
+              <div className="flex items-center justify-center gap-2">
+                {wonRound ? (
+                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                ) : !isRoundTie ? (
+                  <XCircle className="w-5 h-5 text-rose-400" />
+                ) : null}
+                <span
+                  className={`text-lg font-serif font-extrabold tracking-wide uppercase ${
+                    wonRound
+                      ? "text-emerald-300"
+                      : isRoundTie
+                      ? "text-[#e3be74]"
+                      : "text-rose-300"
+                  }`}
+                >
+                  {wonRound
+                    ? "¡MANO GANADA!"
                     : isRoundTie
-                    ? "text-[#e3be74]"
-                    : "text-rose-300"
-                }`}
-              >
-                {wonRound
-                  ? `¡MANO GANADA! (+${trucoPoints} ${trucoPoints === 1 ? "pto" : "pts"})`
-                  : isRoundTie
-                  ? "¡MANO EMPATADA!"
-                  : `¡MANO PERDIDA! (+${trucoPoints} ${trucoPoints === 1 ? "pto" : "pts"} para Ellos)`}
-              </span>
-              <p className="text-[11px] text-[#bfa984] mt-0.5 font-mono">
-                Mano #{gameState.roundNumber} completada
-              </p>
+                    ? "¡MANO EMPATADA!"
+                    : "¡MANO PERDIDA!"}
+                </span>
+              </div>
+
+              <div className="mt-1.5 flex items-center justify-center gap-2 text-[10px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-[#120a06] border border-[#c59b4f]/35 text-[#bfa984]">
+                  Mano #{gameState.roundNumber} · {trucoLevelLabel}
+                </span>
+                {!isRoundTie && (
+                  <span
+                    className={`px-2 py-0.5 rounded border font-bold ${
+                      wonRound
+                        ? "bg-[#0f3b28] border-emerald-400/50 text-emerald-200"
+                        : "bg-[#4f1219] border-rose-400/50 text-rose-200"
+                    }`}
+                  >
+                    +{trucoPoints} {trucoPoints === 1 ? "pto" : "pts"}{" "}
+                    {wonRound ? "Nosotros" : "Ellos"}
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -126,7 +165,9 @@ export const RoundOutcomeBanner: React.FC = () => {
                     key={bazaNum}
                     className="bg-[#120a06]/80 border border-[#c59b4f]/15 rounded-lg p-2 text-[#bfa984]/60 text-xs flex flex-col justify-center"
                   >
-                    <span className="font-semibold text-[11px]">{bazaNum}ª Baza</span>
+                    <span className="font-semibold text-[11px]">
+                      {bazaNum}ª Baza
+                    </span>
                     <span className="text-[10px] italic">No jugada</span>
                   </div>
                 );
@@ -143,7 +184,8 @@ export const RoundOutcomeBanner: React.FC = () => {
 
               const cardText = winningTrickCard
                 ? `${winningTrickCard.card.value} de ${
-                    SUIT_LABELS[winningTrickCard.card.suit] || winningTrickCard.card.suit
+                    SUIT_LABELS[winningTrickCard.card.suit] ||
+                    winningTrickCard.card.suit
                   }`
                 : null;
 
@@ -162,7 +204,11 @@ export const RoundOutcomeBanner: React.FC = () => {
                     {bazaNum}ª BAZA
                   </span>
                   <span className="font-bold text-xs mt-0.5">
-                    {isTie ? "Parda" : isLocalTrickWin ? "Nosotros" : "Ellos"}
+                    {isTie
+                      ? "Parda (Empate)"
+                      : isLocalTrickWin
+                      ? "Nosotros"
+                      : "Ellos"}
                   </span>
                   {cardText && (
                     <span
@@ -185,17 +231,36 @@ export const RoundOutcomeBanner: React.FC = () => {
 
         {/* Envido Summary */}
         {envidoPlayed && envidoPoints > 0 && (
-          <div className="pulperia-card-inset rounded-lg px-3 py-1.5 mb-3 flex items-center justify-between text-xs">
-            <span className="text-[#bfa984] font-medium">Tanto Envido:</span>
-            <span
-              className={`font-semibold ${
-                envidoWonByMe ? "text-emerald-300" : "text-rose-300"
-              }`}
-            >
-              {envidoWonByMe
-                ? `+${envidoPoints} pts para Nosotros`
-                : `+${envidoPoints} pts para Ellos`}
-            </span>
+          <div className="pulperia-card-inset rounded-lg px-3 py-2 mb-3 text-xs space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[#bfa984] font-medium">Tanto Envido:</span>
+              <span
+                className={`font-semibold ${
+                  envidoWonByMe ? "text-emerald-300" : "text-rose-300"
+                }`}
+              >
+                {envidoWonByMe
+                  ? `+${envidoPoints} pts para Nosotros`
+                  : `+${envidoPoints} pts para Ellos`}
+              </span>
+            </div>
+            {declaredEntries.length > 0 && (
+              <div className="flex flex-wrap gap-2 text-[10px] font-mono text-[#e3be74]/90">
+                {declaredEntries.map(([pid, pts]) => {
+                  const pName =
+                    gameState.players.find((p) => p.id === pid)?.displayName ||
+                    "Jugador";
+                  return (
+                    <span
+                      key={pid}
+                      className="px-1.5 py-0.5 rounded bg-[#120a06] border border-[#c59b4f]/25"
+                    >
+                      {pName}: {pts}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -218,7 +283,7 @@ export const RoundOutcomeBanner: React.FC = () => {
             <button
               type="button"
               onClick={handleReturnToLobby}
-              className="w-full py-2.5 px-4 rounded-xl pulperia-baize-surface hover:brightness-110 text-[#f3e6cc] font-serif font-black text-xs rounded-xl transition tracking-[0.16em] uppercase"
+              className="w-full py-2.5 px-4 rounded-xl pulperia-baize-surface hover:brightness-110 text-[#f3e6cc] font-serif font-black text-xs transition tracking-[0.16em] uppercase"
             >
               Volver al Salón Principal
             </button>

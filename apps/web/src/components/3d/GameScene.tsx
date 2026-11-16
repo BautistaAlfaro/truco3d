@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect } from "react";
-import { Canvas } from "@react-three/fiber";
+import React, { useEffect, useRef } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { useGameStore } from "../../store/game-store";
 import { audioManager } from "../../presentation/AudioManager";
 import { AvatarLayer } from "./AvatarLayer";
@@ -22,9 +22,73 @@ import { CameraController } from "../../presentation/CameraController";
 import { LightingController } from "../../presentation/LightingController";
 import { GameEffectsDirector } from "../../presentation/GameEffectsDirector";
 
+declare global {
+  interface Window {
+    __TRUCO_PERF__?: {
+      fps: number;
+      frameTimeMs: number;
+      drawCalls: number;
+      triangles: number;
+      updatedAt: number;
+    };
+  }
+}
+
+/**
+ * Lightweight 1-second rolling WebGL telemetry sampler.
+ * Writes directly to DOM ref + window.__TRUCO_PERF__ with zero React re-renders.
+ */
+const WebGLTelemetrySampler: React.FC<{
+  badgeRef: React.RefObject<HTMLDivElement | null>;
+}> = ({ badgeRef }) => {
+  const frameCountRef = useRef(0);
+  const windowStartRef = useRef(0);
+
+  useEffect(() => {
+    windowStartRef.current = performance.now();
+  }, []);
+
+  useFrame(({ gl }) => {
+    frameCountRef.current += 1;
+    const now = performance.now();
+    const elapsed = now - windowStartRef.current;
+
+    if (elapsed >= 1000) {
+      const fps = Math.round((frameCountRef.current * 1000) / elapsed);
+      const frameTimeMs = Number((elapsed / frameCountRef.current).toFixed(1));
+      const drawCalls = gl.info.render.calls;
+      const triangles = gl.info.render.triangles;
+
+      frameCountRef.current = 0;
+      windowStartRef.current = now;
+
+      if (typeof window !== "undefined") {
+        window.__TRUCO_PERF__ = {
+          fps,
+          frameTimeMs,
+          drawCalls,
+          triangles,
+          updatedAt: now
+        };
+      }
+
+      const el = badgeRef.current;
+      if (el) {
+        el.dataset.fps = String(fps);
+        el.dataset.draws = String(drawCalls);
+        el.dataset.frametime = String(frameTimeMs);
+        el.textContent = `${fps} FPS · ${frameTimeMs}ms · ${drawCalls} draws`;
+      }
+    }
+  });
+
+  return null;
+};
+
 export const GameScene: React.FC = () => {
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
+  const telemetryBadgeRef = useRef<HTMLDivElement | null>(null);
 
   const players = gameState?.players || [];
   const currentRound = gameState?.currentRound;
@@ -33,6 +97,7 @@ export const GameScene: React.FC = () => {
   const isMyTurn = gameState?.currentTurnPlayerId === playerId;
   const isPlayingHand = gameState?.phase === "PLAYING_HAND";
   const isPunishmentActive = gameState?.phase === "RUSSIAN_ROULETTE_PUNISHMENT";
+  const is2v2 = players.length > 2 || gameState?.config?.mode === "2V2";
 
   useEffect(() => {
     const handleStartAudio = () => {
@@ -62,6 +127,8 @@ export const GameScene: React.FC = () => {
       >
         <color attach="background" args={["#090706"]} />
 
+        <WebGLTelemetrySampler badgeRef={telemetryBadgeRef} />
+
         {/* ================= Layer 1: Environment Root ================= */}
         <group name="EnvironmentRoot">
           <SaloonEnvironment />
@@ -73,7 +140,7 @@ export const GameScene: React.FC = () => {
           <TableScoreNotebook />
           <TableDeck3D />
           <TableProps />
-          <PlayZone isHighlight={isMyTurn && isPlayingHand} />
+          <PlayZone isHighlight={isMyTurn && isPlayingHand} is2v2={is2v2} />
 
           {/* Played Cards on Table */}
           {currentRound && (
@@ -86,14 +153,14 @@ export const GameScene: React.FC = () => {
             />
           )}
 
-          {/* Local Player's 3D Hand with first-person arms */}
+          {/* Local Player's 3D Hand */}
           <LocalPlayerHand
             cards={myHand}
             canPlay={availableActions?.canPlayCard ?? false}
             playableCardIds={availableActions?.playableCardIds ?? []}
           />
 
-          {/* Opponents & Avatars (GLB loader with rigged fallback) */}
+          {/* Opponents & Partner Avatars */}
           <AvatarLayer
             players={players}
             localPlayerId={playerId}
@@ -116,6 +183,18 @@ export const GameScene: React.FC = () => {
           <PostProcessingLayer />
         </group>
       </Canvas>
+
+      {/* Unobtrusive WebGL Performance Telemetry Pill (zero React per-frame state) */}
+      <div
+        ref={telemetryBadgeRef}
+        data-testid="webgl-telemetry"
+        data-fps="--"
+        data-draws="--"
+        data-frametime="--"
+        className="pointer-events-none fixed bottom-2 left-3 z-20 rounded bg-black/45 border border-amber-900/35 px-2 py-0.5 font-mono text-[10px] tracking-wider text-amber-200/70 backdrop-blur-sm"
+      >
+        -- FPS · --ms · -- draws
+      </div>
     </div>
   );
 };

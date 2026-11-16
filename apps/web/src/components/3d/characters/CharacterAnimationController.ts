@@ -90,8 +90,10 @@ export class CharacterAnimationController {
     options?: {
       skipLegKinematics?: boolean;
       skipArmKinematics?: boolean;
+      phaseOffset?: number;
     }
   ): void {
+    const pt = time + (options?.phaseOffset ?? 0);
     const now = performance.now();
     const elapsedSinceTrigger = now - this.stateStartTime;
     const isTransient = this.transientDuration > 0 && elapsedSinceTrigger < this.transientDuration;
@@ -134,8 +136,8 @@ export class CharacterAnimationController {
         targetYaw = (look.col - 1) * -0.35;
         targetPitch = (look.row - 1) * 0.25;
       } else {
-        // Natural Living Idle Micro-Saccades (glancing between cards and table)
-        const saccadeSlot = Math.floor(time / 4.2);
+        // Natural Living Idle Micro-Saccades (desynchronized per seat)
+        const saccadeSlot = Math.floor(pt / 4.2);
         const saccadeHash = Math.sin(saccadeSlot * 123.45);
         if (Math.abs(saccadeHash) > 0.4) {
           targetYaw = Math.sign(saccadeHash) * 0.12;
@@ -147,18 +149,18 @@ export class CharacterAnimationController {
       }
 
       // Add breathing subtle micro-nod
-      let yaw = targetYaw + Math.sin(time * 0.7) * 0.015;
-      let pitch = targetPitch + Math.cos(time * 1.3) * 0.012;
+      let yaw = targetYaw + Math.sin(pt * 0.7) * 0.015;
+      let pitch = targetPitch + Math.cos(pt * 1.3) * 0.012;
 
       if (activeMotion === CharacterMotionState.THINKING_CHIN) {
         yaw += 0.14;
         pitch += 0.12;
       } else if (activeMotion === CharacterMotionState.CALL_NO_QUIERO) {
-        yaw = Math.sin(time * 12) * 0.25; // Shake head "no"
+        yaw = Math.sin(pt * 12) * 0.25; // Shake head "no"
       } else if (activeMotion === CharacterMotionState.WIN_CELEBRATE) {
-        pitch += Math.sin(time * 6) * 0.14; // Proud nod
+        pitch += Math.sin(pt * 6) * 0.14; // Proud nod
       } else if (activeMotion === CharacterMotionState.LOSE_DISAPPOINT) {
-        yaw = Math.sin(time * 4.5) * 0.16; // Disappointed slow shake
+        yaw = Math.sin(pt * 4.5) * 0.16; // Disappointed slow shake
         pitch += 0.22; // Hanging head
       }
 
@@ -183,7 +185,7 @@ export class CharacterAnimationController {
 
       rig.chest.rotation.x = THREE.MathUtils.lerp(
         rig.chest.rotation.x,
-        chestLean + Math.sin(time * 1.8) * 0.02,
+        chestLean + Math.sin(pt * 1.8) * 0.02,
         0.1
       );
     }

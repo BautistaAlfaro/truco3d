@@ -867,3 +867,18 @@
 - **Required Evidence**: Final test/typecheck/build logs, `git status` clean inventory, `docs/ASSET_MANIFEST.md` verified, `reviewer` `APPROVED`.
 - **Estimation**: 0.5 day
 - **Risks**: Untracked scratch assets remaining in `public/` or root -> mitigated by full recursive asset directory diff against `docs/ASSET_MANIFEST.md`.
+
+
+---
+
+## Milestone V2 — Gameplay & Visual Polish (`LT-037`..`LT-043`)
+
+| ID | Título | Owner | Estado | Dependencias |
+| :--- | :--- | :--- | :--- | :--- |
+| **LT-037** | Real WebGL FPS & Draw-Call Telemetry Overlay | `integration3d` | `DONE` | `v1-vertical-slice` |
+| **LT-038** | 4-Sector Card Play, Trick Stack & Spanish Card Polish | `integration3d` | `DONE` | `v1-vertical-slice` |
+| **LT-039** | Don Renzo V3 Hand Grip, Seated Pose & Chair Clearance (Blender) | `dev3d` | `DONE` | `v1-vertical-slice` |
+| **LT-040** | Don Renzo V3 Exclusivity, Desynced Idle & Event Sync (R3F) | `integration3d` | `DONE` | `LT-039` |
+| **LT-041** | Clean Table Center, Physical Score Notebook & Soft Dust/Lighting | `dev3d` + `integration3d` | `DONE` | `v1-vertical-slice` |
+| **LT-042** | Pulpería Noir HUD Polish (Active Turn, Trick Winner, Call Feedback) | `frontend-ui` | `DONE` | `v1-vertical-slice` |
+| **LT-043** | V2 Full 1v1/2v2 Browser QA, RX 6700 XT FPS & Before/After Sign-off | `verifier` | `DONE` | `LT-037`..`LT-042` |

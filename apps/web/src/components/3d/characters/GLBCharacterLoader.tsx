@@ -18,7 +18,6 @@ import { presentationBus } from "../../../presentation/presentation-bus";
 import { useGameStore } from "../../../store/game-store";
 import { CHARACTER_REGISTRY } from "../../../config/character-registry";
 
-useGLTF.preload("/models/seated_player.glb");
 useGLTF.preload("/models/el_zorro_v3.glb");
 
 interface GLBCharacterLoaderProps {
@@ -34,6 +33,12 @@ interface GLBCharacterLoaderProps {
   playerId?: string;
   seat?: number;
   teamId?: string;
+}
+
+interface ExtraRigRefs {
+  earL: THREE.Object3D | null;
+  earR: THREE.Object3D | null;
+  tailTip: THREE.Object3D | null;
 }
 
 const GLBMeshRenderer: React.FC<{
@@ -62,6 +67,7 @@ const GLBMeshRenderer: React.FC<{
   const { scene, animations } = useGLTF(modelUrl);
   const groupRef = useRef<THREE.Group>(null);
   const robotScale = useGameStore((s) => s.robotScale) || 0.85;
+  const phaseOffset = seat * 1.73;
 
   const rigRefs = useRef<SkeletonRigRefs>({
     head: null,
@@ -74,6 +80,11 @@ const GLBMeshRenderer: React.FC<{
     rightUpperLeg: null,
     leftLowerLeg: null,
     rightLowerLeg: null
+  });
+  const extraRigRefs = useRef<ExtraRigRefs>({
+    earL: null,
+    earR: null,
+    tailTip: null
   });
   const morphMeshesRef = useRef<THREE.Mesh[]>([]);
   const activeOneShotRef = useRef<THREE.AnimationAction | null>(null);
@@ -96,15 +107,17 @@ const GLBMeshRenderer: React.FC<{
 
   const kinematicsOptionsRef = useRef({
     skipLegKinematics: hasEmbeddedSitting,
-    skipArmKinematics: hasEmbeddedSitting
+    skipArmKinematics: hasEmbeddedSitting,
+    phaseOffset
   });
 
   useEffect(() => {
     kinematicsOptionsRef.current.skipLegKinematics = hasEmbeddedSitting;
     kinematicsOptionsRef.current.skipArmKinematics = hasEmbeddedSitting;
-  }, [hasEmbeddedSitting]);
+    kinematicsOptionsRef.current.phaseOffset = phaseOffset;
+  }, [hasEmbeddedSitting, phaseOffset]);
 
-  const { normalizedScene, detectedRigRefs, detectedMorphMeshes } = useMemo(() => {
+  const { normalizedScene, detectedRigRefs, detectedExtraRefs, detectedMorphMeshes } = useMemo(() => {
     scene.updateMatrixWorld(true);
     const clone = skeletonClone(scene);
 
@@ -120,6 +133,11 @@ const GLBMeshRenderer: React.FC<{
       leftLowerLeg: null,
       rightLowerLeg: null
     };
+    const detectedExtra: ExtraRigRefs = {
+      earL: null,
+      earR: null,
+      tailTip: null
+    };
     const morphMeshes: THREE.Mesh[] = [];
 
     clone.traverse((obj) => {
@@ -132,7 +150,6 @@ const GLBMeshRenderer: React.FC<{
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
 
-        // Isolate morph target influences array per cloned seat instance
         if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
           mesh.morphTargetInfluences = [...mesh.morphTargetInfluences];
           morphMeshes.push(mesh);
@@ -155,15 +172,17 @@ const GLBMeshRenderer: React.FC<{
       }
 
       const n = obj.name.toLowerCase();
-      // Prefer actual Bone nodes so meshes like Zorro_Head do not shadow the head bone
       if (isBone || !detected.head) {
-        if ((isBone || !detected.head) && (n === "head" || n.includes("head") || n.includes("cabeza"))) {
+        if (n === "head" || n.includes("head") || n.includes("cabeza")) {
           if (isBone || !detected.head) detected.head = obj;
         }
       }
       if ((isBone || !detected.chest) && (n === "chest" || n.includes("chest") || n.includes("spine") || n.includes("torso"))) {
         if (isBone || !detected.chest) detected.chest = obj;
       }
+      if (isBone && n === "ear.l") detectedExtra.earL = obj;
+      if (isBone && n === "ear.r") detectedExtra.earR = obj;
+      if (isBone && (n === "tail.02" || n === "tail.03")) detectedExtra.tailTip = obj;
       if (n.includes("upper_arm.l") || n.includes("upperarm.l") || n.includes("leftarm")) detected.leftUpperArm = obj;
       if (n.includes("upper_arm.r") || n.includes("upperarm.r") || n.includes("rightarm")) detected.rightUpperArm = obj;
       if (n.includes("lower_arm.l") || n.includes("lowerarm.l") || n.includes("forearm.l") || n.includes("leftforearm")) detected.leftForearm = obj;
@@ -189,12 +208,16 @@ const GLBMeshRenderer: React.FC<{
     const isZorro = modelUrl.toLowerCase().includes("zorro");
 
     if (isZorroV3) {
-      // el_zorro_v3 faces +Z and sits with pelvis/thighs at ~0.80m above root -> scale 0.83 & Y -0.25 puts boots near floor (-0.66) and thighs on chair seat (-0.23)
       clone.scale.setScalar(0.83);
       clone.position.set(0, -0.25, 0);
       clone.rotation.y = 0;
       clone.updateMatrixWorld(true);
-      return { normalizedScene: clone, detectedRigRefs: detected, detectedMorphMeshes: morphMeshes };
+      return {
+        normalizedScene: clone,
+        detectedRigRefs: detected,
+        detectedExtraRefs: detectedExtra,
+        detectedMorphMeshes: morphMeshes
+      };
     }
 
     if (
@@ -210,10 +233,14 @@ const GLBMeshRenderer: React.FC<{
         clone.rotation.y = Math.PI;
       }
       clone.updateMatrixWorld(true);
-      return { normalizedScene: clone, detectedRigRefs: detected, detectedMorphMeshes: morphMeshes };
+      return {
+        normalizedScene: clone,
+        detectedRigRefs: detected,
+        detectedExtraRefs: detectedExtra,
+        detectedMorphMeshes: morphMeshes
+      };
     }
 
-    // Auto-normalize standing GLBs to fit seated proportions
     const box = new THREE.Box3().setFromObject(clone);
     const size = box.getSize(new THREE.Vector3());
     const targetHeight = 1.05 * robotScale;
@@ -227,13 +254,19 @@ const GLBMeshRenderer: React.FC<{
     clone.position.z = -center.z * scaleFactor;
     clone.updateMatrixWorld(true);
 
-    return { normalizedScene: clone, detectedRigRefs: detected, detectedMorphMeshes: morphMeshes };
+    return {
+      normalizedScene: clone,
+      detectedRigRefs: detected,
+      detectedExtraRefs: detectedExtra,
+      detectedMorphMeshes: morphMeshes
+    };
   }, [scene, robotScale, modelUrl, hasEmbeddedSitting, isZorroV3]);
 
   useLayoutEffect(() => {
     rigRefs.current = detectedRigRefs;
+    extraRigRefs.current = detectedExtraRefs;
     morphMeshesRef.current = detectedMorphMeshes;
-  }, [detectedRigRefs, detectedMorphMeshes]);
+  }, [detectedRigRefs, detectedExtraRefs, detectedMorphMeshes]);
 
   const { actions, names, mixer } = useAnimations(animations, normalizedScene);
 
@@ -250,13 +283,17 @@ const GLBMeshRenderer: React.FC<{
     idleActionRef.current = idleAction ?? null;
 
     if (idleAction) {
+      const clipDuration = idleAction.getClip().duration || 2.5;
       idleAction
         .reset()
         .setLoop(THREE.LoopRepeat, Infinity)
         .setEffectiveTimeScale(1)
         .setEffectiveWeight(1)
         .play();
+      // Desynchronize initial Sitting phase across seats so 2v2 avatars never breathe in lockstep
+      idleAction.time = phaseOffset % clipDuration;
       mixer.update(0);
+
       if (!hasEmbeddedSitting) {
         if (detectedRigRefs.leftUpperLeg) detectedRigRefs.leftUpperLeg.rotation.x = -1.48;
         if (detectedRigRefs.rightUpperLeg) detectedRigRefs.rightUpperLeg.rotation.x = -1.48;
@@ -290,7 +327,7 @@ const GLBMeshRenderer: React.FC<{
       idleAction?.stop();
       mixer.stopAllAction();
     };
-  }, [actions, names, mixer, normalizedScene, hasEmbeddedSitting, detectedRigRefs]);
+  }, [actions, names, mixer, normalizedScene, hasEmbeddedSitting, detectedRigRefs, phaseOffset]);
 
   const triggerEmbeddedClip = useMemo(() => {
     return (clipCandidates: string[]): boolean => {
@@ -313,7 +350,6 @@ const GLBMeshRenderer: React.FC<{
     };
   }, [actions]);
 
-  // React to presentation bus events (Turns, card drops, Truco/Envido calls, Round & Match outcomes)
   useEffect(() => {
     const unsubCard = presentationBus.on("CARD_PLAYED", (data) => {
       if (data.playerId === playerId) {
@@ -411,27 +447,36 @@ const GLBMeshRenderer: React.FC<{
 
   useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
+    const pt = t + phaseOffset;
     const now = performance.now();
 
-    // Subtle turn-focus micro-elevation
     if (groupRef.current) {
       groupRef.current.position.y = isCurrentTurn
-        ? position[1] + Math.sin(t * 4) * 0.015
+        ? position[1] + Math.sin(pt * 3.8) * 0.012
         : position[1];
     }
 
-    // 1. Skeletal motion: let embedded one-shot clips (PlayCard / Celebrate / LoseReaction) play uncontested;
-    //    for embedded Sitting idle, apply additive head gaze without overwriting mixer keyframes.
     if (!activeOneShotRef.current) {
       if (hasEmbeddedSitting) {
-        const targetYaw = look ? (look.col - 1) * -0.32 : Math.sin(t * 0.55 + seat * 1.1) * 0.06;
-        const targetPitch = look ? (look.row - 1) * 0.22 : 0.04;
+        const targetYaw = look ? (look.col - 1) * -0.32 : Math.sin(pt * 0.55) * 0.07;
+        const targetPitch = look ? (look.row - 1) * 0.22 : 0.04 + Math.cos(pt * 0.9) * 0.015;
         const lookAlpha = Math.min(1, delta * 6);
         headYawOffsetRef.current = THREE.MathUtils.lerp(headYawOffsetRef.current, targetYaw, lookAlpha);
         headPitchOffsetRef.current = THREE.MathUtils.lerp(headPitchOffsetRef.current, targetPitch, lookAlpha);
+
         if (rigRefs.current.head) {
           rigRefs.current.head.rotation.y += headYawOffsetRef.current;
           rigRefs.current.head.rotation.x += headPitchOffsetRef.current;
+        }
+        // Subtle desynced ear & tail twitch over Sitting idle
+        if (extraRigRefs.current.earL) {
+          extraRigRefs.current.earL.rotation.z += Math.sin(pt * 1.9) * 0.045;
+        }
+        if (extraRigRefs.current.earR) {
+          extraRigRefs.current.earR.rotation.z -= Math.sin(pt * 1.9 + 0.4) * 0.045;
+        }
+        if (extraRigRefs.current.tailTip) {
+          extraRigRefs.current.tailTip.rotation.y += Math.sin(pt * 1.3) * 0.06;
         }
       } else {
         animController.update(t, rigRefs.current, look, activeSignal, cardCount, kinematicsOptionsRef.current);
@@ -451,10 +496,9 @@ const GLBMeshRenderer: React.FC<{
       }
     }
 
-    // 2. Drive Morph Targets on Zorro_Head & Zorro_Eyelids (plus V2 fallback names)
     if (morphMeshesRef.current.length > 0) {
       const hasActiveReaction = now < reactionMorphUntilRef.current.expiresAt;
-      const blinkCycle = (t + seat * 1.37) % 4.1;
+      const blinkCycle = pt % 4.1;
       const naturalBlink =
         activeSignal === SignalType.WINK
           ? 0
@@ -496,7 +540,6 @@ const GLBMeshRenderer: React.FC<{
           }
         };
 
-        // Don Renzo V3 canonical morph target names
         setTarget("blink", naturalBlink);
         setTarget("winkLeft", winkTarget);
         setTarget("browRaise", browTarget);
@@ -504,39 +547,35 @@ const GLBMeshRenderer: React.FC<{
         setTarget("mouthRight", mouthRightTarget);
         setTarget("smirk", smirkTarget);
 
-        // V2 morph target fallback names
         setTarget("wink_L", winkTarget);
         setTarget("brow_raise_both", browTarget);
         setTarget("mouth_side_L", mouthLeftTarget);
         setTarget("mouth_side_R", mouthRightTarget);
-        if (activeSignal === SignalType.KISS) {
-          setTarget("mouth_pout", 1.0);
-        } else {
-          setTarget("mouth_pout", 0.0);
-        }
+        setTarget("mouth_pout", activeSignal === SignalType.KISS ? 1.0 : 0.0);
       }
     }
   });
 
-  const heldCardsPos: [number, number, number] = isZorroV3 ? [0, 0.78, 0.38] : [0, 0.76, 0.42];
+  // Aligned directly with Don Renzo V3's curled left hand (handL [0.13, 0.71, 0.004], index03L [0.085, 0.757, 0.057])
+  const heldCardsPos: [number, number, number] = isZorroV3 ? [0.10, 0.76, 0.075] : [0, 0.76, 0.42];
+  const heldCardsRot: [number, number, number] = isZorroV3 ? [-0.14, -0.22, 0.08] : [-0.16, 0, 0];
 
   return (
     <group ref={groupRef} position={position} rotation={rotation}>
       <primitive object={normalizedScene} />
 
-      {/* Cards in Hand positioned cleanly above the tabletop in front of the seated avatar's hands */}
       {cardCount > 0 && (
-        <group position={heldCardsPos} rotation={[-0.16, 0, 0]}>
+        <group position={heldCardsPos} rotation={heldCardsRot}>
           {Array.from({ length: cardCount }).map((_, cIdx) => {
             const center = (cardCount - 1) / 2;
             const offset = cIdx - center;
-            const cardX = offset * 0.068;
-            const cardY = -Math.abs(offset) * 0.012;
-            const cardZ = -Math.abs(offset) * 0.015;
-            const rotZ = -offset * 0.16;
+            const cardX = offset * 0.052;
+            const cardY = -Math.abs(offset) * 0.01;
+            const cardZ = -Math.abs(offset) * 0.012;
+            const rotZ = -offset * 0.18;
 
             return (
-              <group key={cIdx} position={[cardX, cardY, cardZ]} rotation={[0, 0, rotZ]} scale={[1.0, 1.0, 1.0]}>
+              <group key={cIdx} position={[cardX, cardY, cardZ]} rotation={[0, 0, rotZ]} scale={[0.92, 0.92, 0.92]}>
                 <Card3D position={[0, 0, 0]} rotation={[0, 0, 0]} isFaceDown={true} isPlayable={false} />
               </group>
             );

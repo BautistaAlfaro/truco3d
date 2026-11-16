@@ -149,10 +149,10 @@ export const LobbyView: React.FC = () => {
         type="button"
         onClick={() => setCharacterModalOpen(true)}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1a0f0a]/90 hover:bg-[#2a1810] border border-[#c59b4f]/40 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-medium transition shadow-lg backdrop-blur-md"
-        title="Elegir personajes 3D"
+        title="Elenco Pulpería Noir: Don Renzo V3"
       >
         <Users className="w-3.5 h-3.5 text-[#c59b4f]" />
-        <span>Elenco</span>
+        <span>Don Renzo V3</span>
       </button>
 
       <button
@@ -202,7 +202,7 @@ export const LobbyView: React.FC = () => {
     const canEditRules = lobbyInfo.players.length <= 1 && !isReady && !loading;
 
     return (
-      <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0e0704]/55 backdrop-blur-[3px] p-4 select-none overflow-y-auto">
+      <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0e0704]/55 backdrop-blur-[3px] p-4 pt-16 select-none overflow-y-auto">
         {renderTopUtilityBar()}
 
         <section

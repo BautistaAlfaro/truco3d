@@ -148,26 +148,69 @@ export const ActionPanel: React.FC = () => {
 
   if (!isResponding && !hasMainBarActions) return null;
 
-  const pendingCallLabel = gameState.pendingCall
-    ? gameState.pendingCall.type === "ENVIDO"
-      ? formatEnvidoCall(gameState.pendingCall.call)
-      : formatTrucoCall(gameState.pendingCall.call)
+  const pendingCall = gameState.pendingCall;
+  const pendingCallLabel = pendingCall
+    ? pendingCall.type === "ENVIDO"
+      ? formatEnvidoCall(pendingCall.call)
+      : formatTrucoCall(pendingCall.call)
     : null;
+
+  const pendingCallerId =
+    pendingCall?.type === "ENVIDO"
+      ? gameState.envido.callerPlayerId
+      : pendingCall?.type === "TRUCO"
+      ? gameState.truco.calledByPlayerId
+      : null;
+
+  const pendingCallerName = pendingCallerId
+    ? gameState.players.find((p) => p.id === pendingCallerId)?.displayName
+    : null;
+
+  const pendingPointsAtStake =
+    pendingCall?.type === "ENVIDO"
+      ? gameState.envido.pointsAtStake
+      : pendingCall?.type === "TRUCO"
+      ? gameState.truco.pointsAtStake
+      : null;
+
+  const awaitingOpponentResponse =
+    !isResponding &&
+    (gameState.truco.status === "PENDING_RESPONSE" ||
+      gameState.envido.status === "PENDING_RESPONSE");
 
   return (
     <div
       role="region"
       aria-label="Acciones de Juego"
-      className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 select-none pointer-events-auto max-w-[96vw]"
+      className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 select-none pointer-events-auto max-w-[92vw]"
     >
+      {/* Subtle Pending/Response Status Pill */}
+      {(isPending || awaitingOpponentResponse) && (
+        <div className="px-3 py-1 rounded-full bg-[#1a0f0a]/95 border border-[#c59b4f]/55 text-[10px] font-mono uppercase tracking-[0.18em] text-[#e3be74] shadow-lg">
+          {isPending
+            ? "Enviando jugada..."
+            : "Esperando respuesta al canto..."}
+        </div>
+      )}
+
       {/* Response Bar (Quiero / No Quiero) */}
       {isResponding && (
-        <div className="pulperia-panel rounded-2xl px-3.5 py-2.5 flex flex-col items-center gap-2 border-[#c59b4f]/70">
+        <div className="pulperia-panel rounded-2xl px-4 py-2.5 flex flex-col items-center gap-2 border-[#c59b4f]/80 shadow-[0_0_30px_rgba(197,155,79,0.22)]">
           {pendingCallLabel && (
-            <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#e3be74] font-bold">
-              Canto pendiente: {pendingCallLabel}
-            </span>
+            <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.2em]">
+              <span className="text-[#e3be74] font-bold">
+                {pendingCallerName
+                  ? `${pendingCallerName} cantó ${pendingCallLabel}`
+                  : `Canto pendiente: ${pendingCallLabel}`}
+              </span>
+              {pendingPointsAtStake ? (
+                <span className="px-1.5 py-0.5 rounded bg-[#0f3b28] border border-[#c59b4f]/45 text-[#f3e6cc]">
+                  {pendingPointsAtStake} pts
+                </span>
+              ) : null}
+            </div>
           )}
+
           <div className="flex items-center gap-2.5">
             {actions.canAcceptCall && (
               <button
@@ -205,7 +248,6 @@ export const ActionPanel: React.FC = () => {
       {/* Main Action Bar */}
       {hasMainBarActions && (
         <div className="pulperia-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2">
-          {/* Truco Escalation */}
           {actions.canCallTruco && (
             <button
               type="button"
@@ -246,7 +288,6 @@ export const ActionPanel: React.FC = () => {
             </button>
           )}
 
-          {/* Envido Calls */}
           {actions.canCallEnvido && (
             <button
               type="button"
@@ -287,7 +328,6 @@ export const ActionPanel: React.FC = () => {
             </button>
           )}
 
-          {/* Fold (Al Mazo) */}
           {actions.canFold && (
             <button
               type="button"
@@ -303,7 +343,6 @@ export const ActionPanel: React.FC = () => {
             </button>
           )}
 
-          {/* 2v2 Signal Wheel Trigger */}
           {is2v2 && (
             <button
               type="button"

@@ -250,52 +250,39 @@ export const AshtrayWithSmoke: React.FC<{
 
 export const TableProps: React.FC = () => {
   return (
-    <group>
-      {/* Revolver 1: Local Player (South) resting right on the table edge */}
+    <group name="TableRimProps">
+      {/* All props placed strictly on the outer mahogany rim (R ~ 0.745m, Y >= 0.022m), leaving the emerald center felt completely clear for cards */}
+
+      {/* Revolver 1: Local Player (South-East rim) */}
       <Revolver3D
-        position={[0.38, 0.002, 0.50]}
-        rotation={[-Math.PI / 2, 0, -0.65]}
-        scale={0.32}
+        position={[0.28, 0.036, 0.69]}
+        rotation={[-Math.PI / 2, 0, -0.35]}
+        scale={0.30}
       />
 
-      {/* Revolver 2: West Player (Left Flank) */}
+      {/* Revolver 2: South-West rim */}
       <Revolver3D
-        position={[-0.50, 0.002, -0.15]}
-        rotation={[-Math.PI / 2, 0, Math.PI / 2 + 0.4]}
-        scale={0.32}
+        position={[-0.52, 0.036, 0.53]}
+        rotation={[-Math.PI / 2, 0, 0.75]}
+        scale={0.30}
       />
 
-      {/* Revolver 3: North Player (Across) */}
-      <Revolver3D
-        position={[-0.38, 0.002, -0.50]}
-        rotation={[-Math.PI / 2, 0, Math.PI - 0.5]}
-        scale={0.32}
-      />
-
-      {/* Revolver 4: East Player (Right Flank) */}
-      <Revolver3D
-        position={[0.50, 0.002, 0.15]}
-        rotation={[-Math.PI / 2, 0, -Math.PI / 2 + 0.4]}
-        scale={0.32}
-      />
-
-      {/* Whiskey Glasses on Brass Coasters */}
-      <group scale={[0.55, 0.55, 0.55]}>
-        <WhiskeyGlass position={[-0.72, 0.004, 0.58]} />
-        <WhiskeyGlass position={[0.72, 0.004, -0.58]} />
+      {/* Whiskey Glass on Brass Coaster (North-East rim, clear of North-West bottle) */}
+      <group scale={[0.52, 0.52, 0.52]}>
+        <WhiskeyGlass position={[1.26, 0.042, -0.65]} />
       </group>
 
-      {/* Argentine Matchbox with Loose Matches near Local Seat */}
-      <group scale={[0.55, 0.55, 0.55]}>
+      {/* Argentine Matchbox with Loose Matches on South-West rim */}
+      <group scale={[0.52, 0.52, 0.52]}>
         <Matchbox3D
-          position={[-0.60, 0.004, 0.72]}
-          rotation={[0, 0.25, 0]}
+          position={[-0.54, 0.042, 1.32]}
+          rotation={[0, 0.35, 0]}
         />
       </group>
 
-      {/* Cast Iron Ashtray with Smoldering Cigar & Animated Smoke */}
-      <group scale={[0.50, 0.50, 0.50]}>
-        <AshtrayWithSmoke position={[-0.62, 0.004, -0.52]} />
+      {/* Cast Iron Ashtray with Smoldering Cigar on North-East rim */}
+      <group scale={[0.48, 0.48, 0.48]}>
+        <AshtrayWithSmoke position={[1.10, 0.046, -1.08]} />
       </group>
     </group>
   );

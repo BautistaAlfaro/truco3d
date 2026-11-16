@@ -143,18 +143,18 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
     };
   }, [handlePlayCard, clearSuppressNextClickSoon]);
 
-  // Dynamic Card Fan Transforms
+  // Dynamic Card Fan Transforms (spaced so corner indices & suits stay legible across all 3 cards)
   const getCardFanTransform = useCallback(
     (index: number, total: number) => {
       if (total === 1) {
         return { posX: 0, posY: 0, posZ: 0, rotZ: 0, rotY: 0 };
       }
       const offset = index - centerIndex;
-      const posX = offset * 0.075;
-      const posY = -Math.abs(offset) * 0.008;
-      const posZ = Math.abs(offset) * 0.006;
-      const rotZ = -offset * 0.08;
-      const rotY = offset * 0.04;
+      const posX = offset * 0.082;
+      const posY = -Math.abs(offset) * 0.009;
+      const posZ = Math.abs(offset) * 0.008;
+      const rotZ = -offset * 0.11;
+      const rotY = offset * 0.045;
       return { posX, posY, posZ, rotZ, rotY };
     },
     [centerIndex]
@@ -169,14 +169,14 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
       const breathOffset = Math.sin(t * 1.8) * 0.0025;
 
       let targetX = 0;
-      let targetY = 0.175;
-      let targetZ = 0.65;
+      let targetY = 0.195;
+      let targetZ = 0.68;
       let targetRotX = -0.22;
 
       if (activePov === 2) {
         targetX = 0;
-        targetY = 0.175;
-        targetZ = 0.65;
+        targetY = 0.21;
+        targetZ = 0.72;
         targetRotX = -0.26;
       } else if (activePov === 3) {
         targetX = 0;

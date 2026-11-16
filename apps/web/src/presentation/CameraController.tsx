@@ -45,9 +45,9 @@ export const POV_PRESETS: Record<number, PovPreset> = {
     name: "Cinematográfica",
     shortName: "Cinemática",
     description: "Plano amplio de la pulpería enmarcando todos los asientos y la barra.",
-    baseCam: [0, 0.92, 2.10],
-    baseLook: [0, 0.05, -0.45],
-    fov: 64
+    baseCam: [0, 0.70, 1.40],
+    baseLook: [0, 0.08, -0.65],
+    fov: 60
   },
   3: {
     id: 3,

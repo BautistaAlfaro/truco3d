@@ -18,8 +18,21 @@ import bmesh
 from mathutils import Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-SKILLS_RIG_DIR = os.path.join(ROOT, ".agents", "skills", "blender-character-rigging", "scripts")
-SKILLS_QA_DIR = os.path.join(ROOT, ".agents", "skills", "blender-asset-qa", "scripts")
+_MAIN_ROOT = r"C:\Users\bauti\Desktop\PROYECTOS\truco3d"
+SKILLS_RIG_DIR = next(
+    (p for p in [
+        os.path.join(ROOT, ".agents", "skills", "blender-character-rigging", "scripts"),
+        os.path.join(_MAIN_ROOT, ".agents", "skills", "blender-character-rigging", "scripts"),
+    ] if os.path.isdir(p)),
+    os.path.join(ROOT, ".agents", "skills", "blender-character-rigging", "scripts"),
+)
+SKILLS_QA_DIR = next(
+    (p for p in [
+        os.path.join(ROOT, ".agents", "skills", "blender-asset-qa", "scripts"),
+        os.path.join(_MAIN_ROOT, ".agents", "skills", "blender-asset-qa", "scripts"),
+    ] if os.path.isdir(p)),
+    os.path.join(ROOT, ".agents", "skills", "blender-asset-qa", "scripts"),
+)
 sys.path.insert(0, SKILLS_RIG_DIR)
 sys.path.insert(0, SKILLS_QA_DIR)
 
@@ -514,23 +527,48 @@ def build_truco_animations(arm_obj):
 
     def apply_seated_base():
         clear_pose()
-        # Seated pose: pelvis drops 0.34m; aim thighs forward (-Y), shins straight down (-Z),
-        # upper arms forward/down (-Y, -Z), forearms bent forward/inward holding cards
+        # Seated pose: pelvis drops 0.34m; aim thighs forward (-Y), shins straight down (-Z)
         pb["pelvis"].location = (0.0, 0.0, -0.34)
-        # With GLOBAL_POS_Z roll: +X swings thighs forward (-Y), +X on shin bends knees DOWN (-Z)!
+        # With GLOBAL_POS_Z roll: +X swings thighs forward (-Y), +X on shin bends knees DOWN (-Z)
         set_rot("thigh.L", 82, 0, 8)
         set_rot("thigh.R", 82, 0, -8)
         set_rot("shin.L", 86, 0, 0)
         set_rot("shin.R", 86, 0, 0)
         set_rot("foot.L", -8, 0, 0)
         set_rot("foot.R", -8, 0, 0)
-        # Arms: bring upper arms forward (-Y) and inward, bend forearms up/inward toward chest
-        set_rot("upper_arm.L", 0, -32, -38)
-        set_rot("forearm.L", 0, -68, -22)
-        set_rot("hand.L", 0, 0, -15)
-        set_rot("upper_arm.R", 0, 32, 38)
-        set_rot("forearm.R", 0, 68, 22)
-        set_rot("hand.R", 0, 0, 15)
+
+        # Left arm: tucked forward in front of chest, palm turned inward to grip a 3-card fan
+        set_rot("upper_arm.L", -10, -22, -38)
+        set_rot("forearm.L", -20, -48, -44)
+        set_rot("hand.L", 4, 32, -16)
+        # Curl left fingers around the back/side of the card fan (-X closes toward palm)
+        for fn, b_c, m_c, t_c in [
+            ("index", -42, -52, -38),
+            ("middle", -48, -58, -42),
+            ("ring", -54, -64, -46),
+        ]:
+            set_rot(f"{fn}.01.L", b_c, 0, 0)
+            set_rot(f"{fn}.02.L", m_c, 0, 0)
+            set_rot(f"{fn}.03.L", t_c, 0, 0)
+        # Left thumb opposing fingers cleanly to pinch the card fan
+        set_rot("thumb.01.L", 12, 16, -28)
+        set_rot("thumb.02.L", -18, 8, -22)
+
+        # Right arm: relaxed slightly forward over the table rim
+        set_rot("upper_arm.R", -12, 22, 32)
+        set_rot("forearm.R", -12, 42, 32)
+        set_rot("hand.R", 12, -18, 12)
+        for fn, b_c, m_c, t_c in [
+            ("index", -20, -24, -18),
+            ("middle", -24, -28, -20),
+            ("ring", -28, -32, -22),
+        ]:
+            set_rot(f"{fn}.01.R", b_c, 0, 0)
+            set_rot(f"{fn}.02.R", m_c, 0, 0)
+            set_rot(f"{fn}.03.R", t_c, 0, 0)
+        set_rot("thumb.01.R", -12, 10, -18)
+        set_rot("thumb.02.R", -14, 0, -10)
+
         set_rot("tail.01", -15, 0, 14)
         set_rot("tail.02", -10, 0, 10)
 
@@ -547,24 +585,33 @@ def build_truco_animations(arm_obj):
         strip.action_frame_end = f_end
         arm_obj.animation_data.action = None
 
-    # 1. Sitting (60 frames looping idle + gentle breathing + subtle tail/head sway)
+    # 1. Sitting (60 frames looping idle + gentle breathing + subtle ear/head/tail micro-motion)
     def kf_sitting():
-        for f, breath, sway in [(1, 0.0, 0.0), (30, 1.0, 1.0), (60, 0.0, 0.0)]:
+        for f, breath, sway, ear_t in [
+            (1, 0.0, 0.0, 0.0),
+            (16, 0.7, 0.6, 1.0),
+            (30, 1.0, 1.0, 0.2),
+            (46, 0.4, -0.5, -0.7),
+            (60, 0.0, 0.0, 0.0),
+        ]:
             apply_seated_base()
-            set_rot("chest", 2.0 * breath, 0.0, 2.0 * sway)
-            set_rot("head", -2.0 * breath, 2.5 * sway, 0.0)
+            set_rot("chest", 2.2 * breath, 0.0, 1.8 * sway)
+            set_rot("head", -2.0 * breath, 2.2 * sway, 0.8 * sway)
+            set_rot("ear.L", 2.0 * ear_t, 1.5 * sway, -3.5 * ear_t)
+            set_rot("ear.R", -2.0 * ear_t, -1.5 * sway, 3.5 * ear_t)
             set_rot("tail.02", -10 + 4 * sway, 0, 10 + 6 * sway)
             key_all(f)
 
-    # 2. PlayCard (36 frames: right arm lifts & snaps card onto table)
+    # 2. PlayCard (36 frames: right arm reaches forward & snaps card onto table while left holds cards)
     def kf_play_card():
         apply_seated_base()
         key_all(1)
         apply_seated_base()
-        set_rot("chest", 6, 0, -8)
-        set_rot("upper_arm.R", 58, -10, -12)
-        set_rot("forearm.R", 24, 0, -5)
-        set_rot("hand.R", -18, 0, 0)
+        set_rot("chest", 6, 0, -6)
+        set_rot("head", 4, 0, 0)
+        set_rot("upper_arm.R", -24, 12, 54)
+        set_rot("forearm.R", -10, 18, 14)
+        set_rot("hand.R", 14, -8, -12)
         key_all(16)
         apply_seated_base()
         key_all(36)

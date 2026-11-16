@@ -5,7 +5,6 @@ import { PlayerPublicDto } from "@liars-truco/shared";
 import { useGameStore } from "../../store/game-store";
 import { GLBCharacterLoader } from "./characters/GLBCharacterLoader";
 import { CHARACTER_REGISTRY } from "../../config/character-registry";
-
 import { SeatTurnHighlight } from "./SeatTurnHighlight";
 
 /** Unit (x, z) direction from table center toward a seat position. */
@@ -20,20 +19,27 @@ interface AvatarLayerProps {
   currentTurnPlayerId: string | null;
 }
 
-// Seat transforms matching pulperia_table.glb chairs (Floor Y = -0.66m, Seat Y = -0.23m)
+// Seat transforms aligned with V2 pulperia_table.glb chairs (chairs at ±1.28 / ±1.18 with 14° reclined backrest -> zero clipping)
 const NORTH_SEAT = {
-  pos: [0, -0.66, -1.20] as [number, number, number],
+  pos: [0, -0.66, -1.21] as [number, number, number],
   rot: [0, 0, 0] as [number, number, number]
 };
 const WEST_SEAT = {
-  pos: [-1.10, -0.66, 0] as [number, number, number],
+  pos: [-1.11, -0.66, 0] as [number, number, number],
   rot: [0, Math.PI / 2, 0] as [number, number, number]
 };
 const EAST_SEAT = {
-  pos: [1.10, -0.66, 0] as [number, number, number],
+  pos: [1.11, -0.66, 0] as [number, number, number],
   rot: [0, -Math.PI / 2, 0] as [number, number, number]
 };
-const SOUTH_SEAT_POS: [number, number, number] = [0, -0.66, 1.20];
+const SOUTH_SEAT_POS: [number, number, number] = [0, -0.66, 1.21];
+
+const resolveActiveCharacterId = (rawId: string | undefined): string => {
+  if (rawId && CHARACTER_REGISTRY.some((c) => c.id === rawId && c.hasRealGLB)) {
+    return rawId;
+  }
+  return CHARACTER_REGISTRY[0]?.id ?? "el_zorro";
+};
 
 export const AvatarLayer: React.FC<AvatarLayerProps> = ({
   players,
@@ -64,31 +70,22 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
         const relSeat = (opp.seat - localSeat + 4) % 4;
 
         let transform = NORTH_SEAT;
-        let selectedCharId = "seated_player";
+        let selectedCharId = resolveActiveCharacterId(seatCharacters.partner);
 
         if (is2v2) {
           if (isTeammate || relSeat === 2) {
-            // Partner seated directly across at North
             transform = NORTH_SEAT;
-            selectedCharId = seatCharacters.partner || "el_zorro";
+            selectedCharId = resolveActiveCharacterId(seatCharacters.partner);
           } else if (relSeat === 1) {
-            // Left rival seated at West
             transform = WEST_SEAT;
-            selectedCharId = seatCharacters.rivalLeft || "el_zorro";
+            selectedCharId = resolveActiveCharacterId(seatCharacters.rivalLeft);
           } else {
-            // Right rival seated at East
             transform = EAST_SEAT;
-            selectedCharId = seatCharacters.rivalRight || "el_zorro";
+            selectedCharId = resolveActiveCharacterId(seatCharacters.rivalRight);
           }
         } else {
-          // 1v1: single opponent seated at North opposite the local player
           transform = NORTH_SEAT;
-          selectedCharId =
-            seatCharacters.partner !== "el_zorro"
-              ? seatCharacters.partner
-              : seatCharacters.rivalLeft !== "el_zorro"
-              ? seatCharacters.rivalLeft
-              : seatCharacters.partner || "el_zorro";
+          selectedCharId = resolveActiveCharacterId(seatCharacters.partner);
         }
 
         const isSignalingPlayer = activeSignal && activeSignal.senderPlayerId === opp.id;
@@ -109,7 +106,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
                 rotation={transform.rot}
                 modelUrl={
                   CHARACTER_REGISTRY.find((c) => c.id === selectedCharId)?.modelUrl ??
-                  `/models/${selectedCharId}.glb`
+                  "/models/el_zorro_v3.glb"
                 }
                 playerId={opp.id}
                 seat={opp.seat}

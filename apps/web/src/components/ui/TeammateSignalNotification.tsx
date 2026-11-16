@@ -126,7 +126,7 @@ export const TeammateSignalNotification: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-44 right-4 z-40 pointer-events-none transition-all duration-300"
+      className="fixed top-4 right-[308px] z-40 pointer-events-none transition-all duration-300"
     >
       <div className="pulperia-baize-surface rounded-xl px-4 py-3 flex items-center gap-3 text-[#f3e6cc]">
         <div className="w-10 h-10 rounded-lg bg-[#1a0f0a] border border-[#c59b4f]/60 flex items-center justify-center shrink-0 shadow-inner">

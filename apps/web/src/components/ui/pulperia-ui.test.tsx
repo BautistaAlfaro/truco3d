@@ -10,6 +10,7 @@ import { PovSwitcher } from "./PovSwitcher";
 import { SignalRadialMenu } from "./SignalRadialMenu";
 import { ChatSidebar } from "./ChatSidebar";
 import { RoundOutcomeBanner } from "./RoundOutcomeBanner";
+import { CharacterSelectorModal } from "./CharacterSelectorModal";
 
 vi.mock("../../store/game-store", async () => {
   const actual = await vi.importActual<typeof import("../../store/game-store")>(
@@ -78,13 +79,19 @@ function makeBaseGameState(
     myHand: [],
     currentRound: {
       roundNumber: 2,
-      trickNumber: 1,
+      trickNumber: 3,
       tricks: [
         {
           trickNumber: 1,
           cards: [],
           winnerPlayerId: "p1",
           winnerTeamId: "team_a"
+        },
+        {
+          trickNumber: 2,
+          cards: [],
+          winnerPlayerId: null,
+          winnerTeamId: "TIE"
         }
       ],
       currentTrickCards: [],
@@ -193,7 +200,7 @@ describe("Pulpería Noir UI Components (SSR & State Contracts)", () => {
     expect(html).toContain("Listo / Iniciar Partida");
   });
 
-  it("ActionPanel strictly reflects availableActions without illegal buttons", () => {
+  it("ActionPanel strictly reflects availableActions and shows caller context", () => {
     useGameStore.setState({
       gameState: makeBaseGameState({
         availableActions: {
@@ -209,6 +216,15 @@ describe("Pulpería Noir UI Components (SSR & State Contracts)", () => {
           canRejectCall: true,
           canFold: false
         },
+        truco: {
+          level: "TRUCO",
+          status: "PENDING_RESPONSE",
+          calledByPlayerId: "p2",
+          calledByTeamId: "team_b",
+          awaitingResponseFromTeamId: "team_a",
+          pointsAtStake: 2,
+          pointsIfDeclined: 1
+        },
         pendingCall: { type: "TRUCO", call: "TRUCO" }
       })
     });
@@ -216,24 +232,53 @@ describe("Pulpería Noir UI Components (SSR & State Contracts)", () => {
     const html = renderToStaticMarkup(<ActionPanel />);
     expect(html).toContain("QUIERO");
     expect(html).toContain("NO QUIERO");
-    expect(html).toContain("Canto pendiente: Truco");
+    expect(html).toContain("Don Renzo cantó Truco");
+    expect(html).toContain("2 pts");
     expect(html).not.toContain(">TRUCO<");
     expect(html).not.toContain(">ENVIDO<");
     expect(html).not.toContain("AL MAZO");
     expect(html).not.toContain("SEÑAS");
   });
 
-  it("ScoreBoard renders Nos vs Ellos scores, stage labels, and round pips", () => {
+  it("ScoreBoard renders active turn, explicit trick winners (Nosotros/Parda), and stake badges", () => {
     useGameStore.setState({
       roomCode: "MESA01",
-      gameState: makeBaseGameState()
+      gameState: makeBaseGameState({
+        currentTurnPlayerId: "p2",
+        truco: {
+          level: "RETRUCO",
+          status: "ACCEPTED",
+          calledByPlayerId: "p2",
+          calledByTeamId: "team_b",
+          awaitingResponseFromTeamId: null,
+          pointsAtStake: 3,
+          pointsIfDeclined: 2
+        },
+        envido: {
+          status: "ACCEPTED",
+          calls: ["ENVIDO"],
+          callerPlayerId: "p1",
+          callerTeamId: "team_a",
+          responderTeamId: "team_b",
+          pointsAtStake: 2,
+          pointsIfDeclined: 1,
+          pointsAwardedToTeamId: "team_a",
+          winnerPlayerId: "p1",
+          declaredValues: { p1: 31, p2: 26 }
+        }
+      })
     });
 
     const html = renderToStaticMarkup(<ScoreBoard />);
+    expect(html).toContain("Turno de Don Renzo");
     expect(html).toContain("NOSOTROS");
     expect(html).toContain("ELLOS");
-    expect(html).toContain("MESA01");
     expect(html).toContain("Baza 1: Ganada por Nosotros");
+    expect(html).toContain("Baza 2: Parda (Empate)");
+    expect(html).toContain("Parda");
+    expect(html).toContain("En juego");
+    expect(html).toContain("Retruco · 3 pts");
+    expect(html).toContain("Envido Nos (+2)");
   });
 
   it("PovSwitcher renders POV 1 Jugador, POV 2 Cinematográfica, POV 3 Mesa", () => {
@@ -259,7 +304,7 @@ describe("Pulpería Noir UI Components (SSR & State Contracts)", () => {
     expect(html2v2).toContain("Guiño");
   });
 
-  it("ChatSidebar and RoundOutcomeBanner render concisely", () => {
+  it("ChatSidebar and RoundOutcomeBanner render concisely with declared Envido values", () => {
     useGameStore.setState({
       isChatOpen: true,
       chatMessages: [
@@ -272,7 +317,41 @@ describe("Pulpería Noir UI Components (SSR & State Contracts)", () => {
           isSystem: true
         }
       ],
-      gameState: makeBaseGameState({ phase: GamePhase.ROUND_END })
+      gameState: makeBaseGameState({
+        phase: GamePhase.ROUND_END,
+        currentRound: {
+          roundNumber: 2,
+          trickNumber: 2,
+          tricks: [
+            {
+              trickNumber: 1,
+              cards: [],
+              winnerPlayerId: "p1",
+              winnerTeamId: "team_a"
+            },
+            {
+              trickNumber: 2,
+              cards: [],
+              winnerPlayerId: "p1",
+              winnerTeamId: "team_a"
+            }
+          ],
+          currentTrickCards: [],
+          roundWinnerTeamId: "team_a"
+        },
+        envido: {
+          status: "ACCEPTED",
+          calls: ["ENVIDO"],
+          callerPlayerId: "p1",
+          callerTeamId: "team_a",
+          responderTeamId: "team_b",
+          pointsAtStake: 2,
+          pointsIfDeclined: 1,
+          pointsAwardedToTeamId: "team_a",
+          winnerPlayerId: "p1",
+          declaredValues: { p1: 31, p2: 26 }
+        }
+      })
     });
 
     const chatHtml = renderToStaticMarkup(<ChatSidebar />);
@@ -280,6 +359,27 @@ describe("Pulpería Noir UI Components (SSR & State Contracts)", () => {
     expect(chatHtml).toContain("Don Renzo cantó Truco.");
 
     const bannerHtml = renderToStaticMarkup(<RoundOutcomeBanner />);
-    expect(bannerHtml).toContain("Resultado de las Bazas");
+    expect(bannerHtml).toContain("¡MANO GANADA!");
+    expect(bannerHtml).toContain("Gaucho: 31");
+    expect(bannerHtml).toContain("Don Renzo: 26");
+  });
+
+  it("CharacterSelectorModal restricts selection to Don Renzo V3 and hides pop-culture roster", () => {
+    useGameStore.setState({
+      isCharacterModalOpen: true,
+      currentScreen: "GAME_TABLE",
+      seatCharacters: {
+        partner: "el_zorro",
+        rivalLeft: "el_zorro",
+        rivalRight: "el_zorro"
+      }
+    });
+
+    const html = renderToStaticMarkup(<CharacterSelectorModal />);
+    expect(html).toContain("Don Renzo V3");
+    expect(html).toContain("Próximamente");
+    expect(html).not.toContain("Goku");
+    expect(html).not.toContain("Spider-Man");
+    expect(html).not.toContain("Pikachu");
   });
 });

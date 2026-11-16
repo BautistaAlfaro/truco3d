@@ -1,8 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
 import { PlayerPublicDto, TrickCard, TrickResult } from "@liars-truco/shared";
 import { Card3D } from "./Card3D";
+import { PLAY_SECTOR_TRANSFORMS } from "./PlayZone";
 
 interface PlayedCardsProps {
   tricks: readonly TrickResult[];
@@ -12,17 +15,104 @@ interface PlayedCardsProps {
   players: readonly PlayerPublicDto[];
 }
 
-interface TrickSlotConfig {
-  slotNum: 1 | 2 | 3;
-  baseX: number;
-  baseZ: number;
+const SEAT_ORIGINS: Record<0 | 1 | 2 | 3, [number, number, number]> = {
+  0: [0, 0.16, 0.56],     // South (Local Hand)
+  1: [-0.72, 0.13, 0],    // West
+  2: [0, 0.13, -0.72],    // North
+  3: [0.72, 0.13, 0]      // East
+};
+
+const BAZA_PILE_SLOTS: Record<1 | 2 | 3, [number, number, number]> = {
+  1: [-0.37, 0.002, -0.24],
+  2: [-0.40, 0.002, -0.05],
+  3: [-0.37, 0.002, 0.14]
+};
+
+interface AnimatedTrickCardProps {
+  trickCard: TrickCard;
+  originPos: [number, number, number];
+  targetPos: [number, number, number];
+  targetRotZ: number;
+  isWinnerHighlight: boolean;
+  isTieHighlight: boolean;
 }
 
-const TRICK_SLOTS: TrickSlotConfig[] = [
-  { slotNum: 1, baseX: -0.22, baseZ: 0.0 },
-  { slotNum: 2, baseX: 0.0, baseZ: 0.0 },
-  { slotNum: 3, baseX: 0.22, baseZ: 0.0 }
-];
+const AnimatedTrickCard: React.FC<AnimatedTrickCardProps> = ({
+  trickCard,
+  originPos,
+  targetPos,
+  targetRotZ,
+  isWinnerHighlight,
+  isTieHighlight
+}) => {
+  const groupRef = useRef<THREE.Group>(null);
+  const currentPos = useRef(new THREE.Vector3(...originPos));
+  const targetVec = useRef(new THREE.Vector3(...targetPos));
+  const initializedRef = useRef(false);
+  const flightAgeRef = useRef(0);
+
+  useEffect(() => {
+    targetVec.current.set(targetPos[0], targetPos[1], targetPos[2]);
+  }, [targetPos]);
+
+  useFrame((_, delta) => {
+    if (!groupRef.current) return;
+    if (!initializedRef.current) {
+      currentPos.current.set(originPos[0], originPos[1], originPos[2]);
+      groupRef.current.position.copy(currentPos.current);
+      initializedRef.current = true;
+    }
+
+    flightAgeRef.current += delta;
+    const alpha = Math.min(1, delta * 9.5);
+    currentPos.current.lerp(targetVec.current, alpha);
+
+    // Subtle arc lift while card is mid-flight toward target
+    const dist = currentPos.current.distanceTo(targetVec.current);
+    const arcLift = Math.min(0.055, dist * 0.14);
+
+    groupRef.current.position.set(
+      currentPos.current.x,
+      currentPos.current.y + arcLift,
+      currentPos.current.z
+    );
+    groupRef.current.rotation.y = THREE.MathUtils.lerp(
+      groupRef.current.rotation.y,
+      targetRotZ,
+      alpha
+    );
+  });
+
+  return (
+    <group>
+      {/* Subtle winner / parda marker beneath resolved card */}
+      {(isWinnerHighlight || isTieHighlight) && (
+        <mesh
+          position={[targetPos[0], 0.0018, targetPos[2]]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <ringGeometry args={[0.056, 0.068, 32]} />
+          <meshBasicMaterial
+            color={isTieHighlight ? "#fbbf24" : "#10b981"}
+            transparent
+            opacity={0.72}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
+
+      <group ref={groupRef} position={originPos}>
+        <Card3D
+          card={trickCard.card}
+          position={[0, 0, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          isPlayable={false}
+          disableMountDrop={true}
+        />
+      </group>
+    </group>
+  );
+};
 
 export const PlayedCards: React.FC<PlayedCardsProps> = ({
   tricks,
@@ -36,131 +126,207 @@ export const PlayedCards: React.FC<PlayedCardsProps> = ({
   const localTeamId = localPlayer?.teamId ?? "team_a";
   const is2v2 = players.length > 2;
 
-  return (
-    <group>
-      {TRICK_SLOTS.map(({ slotNum, baseX, baseZ }) => {
-        const completedTrick = tricks.find((t) => t.trickNumber === slotNum);
-        const isActiveTrick = !completedTrick && trickNumber === slotNum;
-        const cardsToRender = completedTrick
-          ? completedTrick.cards
-          : isActiveTrick
-          ? currentTrickCards
-          : [];
+  // Keep resolved tricks in their play sectors briefly (~650ms) before gathering into resolution piles
+  const [gatheredTricks, setGatheredTricks] = useState<Record<number, boolean>>({});
+  const scheduledTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
-        // Winner status for completed tricks
-        const isTie = completedTrick?.winnerTeamId === "TIE";
-        const isLocalWin = completedTrick && !isTie && completedTrick.winnerTeamId === localTeamId;
-        const isOpponentWin = completedTrick && !isTie && completedTrick.winnerTeamId !== localTeamId;
+  useEffect(() => {
+    const activeNums = new Set(tricks.map((t) => t.trickNumber));
+
+    // Reset if a new round cleared tricks
+    if (tricks.length === 0) {
+      Object.values(scheduledTimersRef.current).forEach(clearTimeout);
+      scheduledTimersRef.current = {};
+      setGatheredTricks((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+      return;
+    }
+
+    tricks.forEach((trick) => {
+      if (!gatheredTricks[trick.trickNumber] && !scheduledTimersRef.current[trick.trickNumber]) {
+        scheduledTimersRef.current[trick.trickNumber] = setTimeout(() => {
+          setGatheredTricks((prev) => ({ ...prev, [trick.trickNumber]: true }));
+          delete scheduledTimersRef.current[trick.trickNumber];
+        }, 650);
+      }
+    });
+
+    // Clean stale timers
+    Object.keys(scheduledTimersRef.current).forEach((k) => {
+      const num = Number(k);
+      if (!activeNums.has(num)) {
+        clearTimeout(scheduledTimersRef.current[num]);
+        delete scheduledTimersRef.current[num];
+      }
+    });
+  }, [tricks, gatheredTricks]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(scheduledTimersRef.current).forEach(clearTimeout);
+      scheduledTimersRef.current = {};
+    };
+  }, []);
+
+  const getSectorForPlayer = useMemo(() => {
+    return (pid: string, fallbackIdx: number): 0 | 1 | 2 | 3 => {
+      if (!is2v2) {
+        return pid === localPlayerId ? 0 : 2;
+      }
+      const p = players.find((pl) => pl.id === pid);
+      const seat = p ? p.seat : fallbackIdx;
+      return (((seat - localSeat + 4) % 4) as 0 | 1 | 2 | 3);
+    };
+  }, [is2v2, localPlayerId, localSeat, players]);
+
+  // Flatten all cards from completed tricks + current active trick with stable keys by card.id
+  const renderedCards = useMemo(() => {
+    const items: Array<{
+      key: string;
+      trickCard: TrickCard;
+      originPos: [number, number, number];
+      targetPos: [number, number, number];
+      targetRotZ: number;
+      isWinnerHighlight: boolean;
+      isTieHighlight: boolean;
+    }> = [];
+
+    tricks.forEach((completed) => {
+      const slot = (completed.trickNumber as 1 | 2 | 3) || 1;
+      const isGathered = Boolean(gatheredTricks[slot]);
+      const pileAnchor = BAZA_PILE_SLOTS[slot];
+      const isTie = completed.winnerTeamId === "TIE";
+      const total = completed.cards.length;
+      const nonWinnerOrder = completed.cards.filter(
+        (c) => c.playerId !== completed.winnerPlayerId
+      );
+
+      completed.cards.forEach((tc, idx) => {
+        const sectorKey = getSectorForPlayer(tc.playerId, idx);
+        const sector = PLAY_SECTOR_TRANSFORMS[sectorKey];
+        const origin = SEAT_ORIGINS[sectorKey];
+
+        if (!isGathered) {
+          items.push({
+            key: tc.card.id,
+            trickCard: tc,
+            originPos: origin,
+            targetPos: [sector.pos[0], 0.003 + idx * 0.0018, sector.pos[2]],
+            targetRotZ: sector.rotZ,
+            isWinnerHighlight: false,
+            isTieHighlight: false
+          });
+          return;
+        }
+
+        if (isTie) {
+          // Pardas: display tied cards side-by-side neatly in the baza pile
+          const center = (total - 1) / 2;
+          const offset = idx - center;
+          items.push({
+            key: tc.card.id,
+            trickCard: tc,
+            originPos: origin,
+            targetPos: [
+              pileAnchor[0] + offset * 0.036,
+              0.003 + idx * 0.0018,
+              pileAnchor[2] + offset * 0.01
+            ],
+            targetRotZ: -offset * 0.14,
+            isWinnerHighlight: false,
+            isTieHighlight: idx === total - 1
+          });
+        } else {
+          const isWinningCard = completed.winnerPlayerId === tc.playerId;
+          const stackRank = isWinningCard
+            ? total - 1
+            : Math.max(0, nonWinnerOrder.indexOf(tc));
+          const microJitter = ((idx % 2 === 0 ? 1 : -1) * 0.006);
+
+          items.push({
+            key: tc.card.id,
+            trickCard: tc,
+            originPos: origin,
+            targetPos: [
+              pileAnchor[0] + (isWinningCard ? 0 : microJitter),
+              0.003 + stackRank * 0.0022,
+              pileAnchor[2] + (isWinningCard ? 0 : -microJitter * 0.7)
+            ],
+            targetRotZ: isWinningCard ? 0.04 : ((idx % 2 === 0 ? 1 : -1) * 0.16),
+            isWinnerHighlight: isWinningCard,
+            isTieHighlight: false
+          });
+        }
+      });
+    });
+
+    // Active trick cards flying into their cardinal sectors
+    currentTrickCards.forEach((tc, idx) => {
+      const sectorKey = getSectorForPlayer(tc.playerId, idx);
+      const sector = PLAY_SECTOR_TRANSFORMS[sectorKey];
+      const origin = SEAT_ORIGINS[sectorKey];
+
+      items.push({
+        key: tc.card.id,
+        trickCard: tc,
+        originPos: origin,
+        targetPos: [sector.pos[0], 0.0035 + idx * 0.0018, sector.pos[2]],
+        targetRotZ: sector.rotZ,
+        isWinnerHighlight: false,
+        isTieHighlight: false
+      });
+    });
+
+    return items;
+  }, [tricks, currentTrickCards, gatheredTricks, getSectorForPlayer]);
+
+  return (
+    <group name="PlayedCardsRoot">
+      {/* Subtle Resolution Pile Mats & Outcome Tokens for Completed Bazas */}
+      {([1, 2, 3] as const).map((slotNum) => {
+        const completed = tricks.find((t) => t.trickNumber === slotNum);
+        const isActive = !completed && trickNumber === slotNum;
+        const pilePos = BAZA_PILE_SLOTS[slotNum];
+        const isTie = completed?.winnerTeamId === "TIE";
+        const isLocalWin =
+          completed && !isTie && completed.winnerTeamId === localTeamId;
 
         return (
-          <group key={`trick_slot_${slotNum}`}>
-            {/* Subtle Felt Zone Mat */}
-            <mesh position={[baseX, 0.0015, baseZ]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[0.18, 0.24]} />
-              <meshStandardMaterial
+          <group key={`baza_pile_${slotNum}`} position={[pilePos[0], 0.0014, pilePos[2]]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[0.068, 28]} />
+              <meshBasicMaterial
                 color={
-                  isActiveTrick
-                    ? "#3b82f6"
-                    : completedTrick
-                    ? isLocalWin
+                  completed
+                    ? isTie
+                      ? "#fbbf24"
+                      : isLocalWin
                       ? "#10b981"
-                      : isOpponentWin
-                      ? "#f43f5e"
-                      : "#fbbf24"
-                    : "#14532d"
+                      : "#f43f5e"
+                    : isActive
+                    ? "#c59b4f"
+                    : "#0a2a1d"
                 }
-                roughness={0.9}
                 transparent
-                opacity={isActiveTrick ? 0.28 : completedTrick ? 0.22 : 0.08}
+                opacity={completed ? 0.24 : isActive ? 0.16 : 0.1}
+                depthWrite={false}
               />
             </mesh>
-
-            {/* Completed Trick Winner Token */}
-            {completedTrick && (
-              <group position={[baseX, 0.005, baseZ]}>
-                <mesh castShadow receiveShadow>
-                  <cylinderGeometry args={[0.024, 0.024, 0.004, 24]} />
-                  <meshStandardMaterial
-                    color={isLocalWin ? "#10b981" : isOpponentWin ? "#f43f5e" : "#fbbf24"}
-                    metalness={0.6}
-                    roughness={0.3}
-                  />
-                </mesh>
-                {/* Brass Edge Ring */}
-                <mesh position={[0, 0.0025, 0]}>
-                  <ringGeometry args={[0.020, 0.024, 24]} />
-                  <meshStandardMaterial color="#fef08a" metalness={0.8} roughness={0.2} />
-                </mesh>
-              </group>
-            )}
-
-            {/* Cards Played in this Trick */}
-            {cardsToRender.map((trickCard, idx) => {
-              const cardPlayer = players.find((p) => p.id === trickCard.playerId);
-              const cardSeat = cardPlayer ? cardPlayer.seat : idx;
-              const relSeat = (cardSeat - localSeat + 4) % 4;
-
-              let cardX = baseX;
-              let cardZ = baseZ;
-              let rotY = 0;
-
-              if (!is2v2) {
-                // 1v1: South (local) vs North (opponent)
-                const isLocal = trickCard.playerId === localPlayerId;
-                cardX = baseX + (isLocal ? 0.015 : -0.015);
-                cardZ = baseZ + (isLocal ? 0.045 : -0.045);
-                rotY = isLocal ? 0.05 : -0.05;
-              } else {
-                // 2v2: 4 Cardinal Directions
-                switch (relSeat) {
-                  case 0: // South (Local)
-                    cardX = baseX;
-                    cardZ = baseZ + 0.05;
-                    rotY = 0.05;
-                    break;
-                  case 1: // West (Rival Left)
-                    cardX = baseX - 0.05;
-                    cardZ = baseZ;
-                    rotY = Math.PI / 2 + 0.05;
-                    break;
-                  case 2: // North (Teammate in front)
-                    cardX = baseX;
-                    cardZ = baseZ - 0.05;
-                    rotY = Math.PI - 0.05;
-                    break;
-                  case 3: // East (Rival Right)
-                    cardX = baseX + 0.05;
-                    cardZ = baseZ;
-                    rotY = -Math.PI / 2 - 0.05;
-                    break;
-                }
-              }
-
-              const cardY = 0.003 + idx * 0.0012;
-              const isWinningCard = completedTrick?.winnerPlayerId === trickCard.playerId;
-
-              return (
-                <group key={`${trickCard.card.id}_trick_${slotNum}_${idx}`}>
-                  {/* Glowing Laurel Ring for Winning Card */}
-                  {isWinningCard && (
-                    <mesh position={[cardX, 0.002, cardZ]} rotation={[-Math.PI / 2, 0, 0]}>
-                      <ringGeometry args={[0.06, 0.075, 32]} />
-                      <meshBasicMaterial color="#fbbf24" transparent opacity={0.8} />
-                    </mesh>
-                  )}
-
-                  <Card3D
-                    card={trickCard.card}
-                    position={[cardX, cardY, cardZ]}
-                    rotation={[-Math.PI / 2, 0, rotY]}
-                    isPlayable={false}
-                  />
-                </group>
-              );
-            })}
           </group>
         );
       })}
+
+      {/* Animated Played Cards */}
+      {renderedCards.map((item) => (
+        <AnimatedTrickCard
+          key={item.key}
+          trickCard={item.trickCard}
+          originPos={item.originPos}
+          targetPos={item.targetPos}
+          targetRotZ={item.targetRotZ}
+          isWinnerHighlight={item.isWinnerHighlight}
+          isTieHighlight={item.isTieHighlight}
+        />
+      ))}
     </group>
   );
 };

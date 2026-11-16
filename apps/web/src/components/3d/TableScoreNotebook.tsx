@@ -1,79 +1,54 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useGameStore } from "../../store/game-store";
 
-// A single 3D wooden matchstick with a red sulfur head
-// A single 3D wooden matchstick with a red sulfur head (Scaled to real 3.5cm match)
-const MatchStick: React.FC<{
-  position: [number, number, number];
-  rotation: [number, number, number];
-}> = ({ position, rotation }) => {
-  return (
-    <group position={position} rotation={rotation}>
-      {/* Wooden Stick */}
-      <mesh castShadow position={[0, 0.017, 0]}>
-        <boxGeometry args={[0.0025, 0.034, 0.0025]} />
-        <meshStandardMaterial color="#d4a373" roughness={0.8} />
-      </mesh>
-      {/* Red Sulfur Head */}
-      <mesh castShadow position={[0, 0.035, 0]}>
-        <sphereGeometry args={[0.0022, 8, 8]} />
-        <meshStandardMaterial color="#dc2626" roughness={0.4} />
-      </mesh>
-    </group>
-  );
-};
+function drawTallyBox(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  points: number,
+  strokeColor: string
+) {
+  const half = size / 2;
 
-// Generates up to 5 matchsticks for a traditional Truco tally box
-const MatchBox: React.FC<{
-  count: number; // 0 to 5
-  center: [number, number, number];
-}> = ({ count, center }) => {
-  const [cx, cy, cz] = center;
-  const d = 0.015;
+  // Faint chalk/pencil guide square
+  ctx.save();
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(cx - half, cy - half, size, size);
 
-  return (
-    <group>
-      {/* 1: Left Vertical */}
-      {count >= 1 && (
-        <MatchStick
-          position={[cx - d, cy, cz - d]}
-          rotation={[0, 0, 0]}
-        />
-      )}
-      {/* 2: Top Horizontal */}
-      {count >= 2 && (
-        <MatchStick
-          position={[cx - d, cy + 0.0005, cz - d]}
-          rotation={[0, 0, -Math.PI / 2]}
-        />
-      )}
-      {/* 3: Right Vertical */}
-      {count >= 3 && (
-        <MatchStick
-          position={[cx + d, cy + 0.001, cz - d]}
-          rotation={[0, 0, 0]}
-        />
-      )}
-      {/* 4: Bottom Horizontal */}
-      {count >= 4 && (
-        <MatchStick
-          position={[cx - d, cy + 0.0015, cz + d]}
-          rotation={[0, 0, -Math.PI / 2]}
-        />
-      )}
-      {/* 5: Diagonal Cross */}
-      {count >= 5 && (
-        <MatchStick
-          position={[cx - d * 0.9, cy + 0.002, cz - d * 0.9]}
-          rotation={[0, 0, -Math.PI / 4]}
-        />
-      )}
-    </group>
-  );
-};
+  if (points <= 0) {
+    ctx.restore();
+    return;
+  }
+
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 6.5;
+  ctx.lineCap = "round";
+
+  const drawStroke = (x1: number, y1: number, x2: number, y2: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  };
+
+  // 1: Left vertical
+  if (points >= 1) drawStroke(cx - half, cy - half, cx - half, cy + half);
+  // 2: Top horizontal
+  if (points >= 2) drawStroke(cx - half, cy - half, cx + half, cy - half);
+  // 3: Right vertical
+  if (points >= 3) drawStroke(cx + half, cy - half, cx + half, cy + half);
+  // 4: Bottom horizontal
+  if (points >= 4) drawStroke(cx - half, cy + half, cx + half, cy + half);
+  // 5: Diagonal slash (fósforo)
+  if (points >= 5) drawStroke(cx - half - 4, cy + half + 4, cx + half + 4, cy - half - 4);
+
+  ctx.restore();
+}
 
 export const TableScoreNotebook: React.FC = () => {
   const gameState = useGameStore((s) => s.gameState);
@@ -90,7 +65,6 @@ export const TableScoreNotebook: React.FC = () => {
   const scoreEllos = localTeamId === "team_a" ? teamB?.score ?? 0 : teamA?.score ?? 0;
   const target = gameState?.config.targetScore ?? 15;
 
-  // Generate procedural canvas texture for the notebook page
   const pageTexture = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
@@ -99,101 +73,120 @@ export const TableScoreNotebook: React.FC = () => {
     if (!ctx) return null;
 
     // Aged cream paper background
-    ctx.fillStyle = "#faf5ea";
+    ctx.fillStyle = "#f7f0df";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Subtle blue margin line
-    ctx.strokeStyle = "#cbd5e1";
+    // Subtle ruled lines
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
     ctx.lineWidth = 2;
-    for (let y = 80; y < canvas.height - 40; y += 36) {
+    for (let y = 138; y < canvas.height - 32; y += 44) {
       ctx.beginPath();
-      ctx.moveTo(30, y);
-      ctx.lineTo(canvas.width - 30, y);
+      ctx.moveTo(28, y);
+      ctx.lineTo(canvas.width - 28, y);
       ctx.stroke();
     }
 
     // Center vertical dividing line
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(canvas.width / 2, 40);
-    ctx.lineTo(canvas.width / 2, canvas.height - 40);
+    ctx.moveTo(canvas.width / 2, 64);
+    ctx.lineTo(canvas.width / 2, canvas.height - 28);
     ctx.stroke();
 
-    // Column Headers
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "bold 32px 'Courier New', monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("NOSOTROS", canvas.width * 0.26, 68);
-    ctx.fillText("ELLOS", canvas.width * 0.74, 68);
+    // Header underline
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(28, 128);
+    ctx.lineTo(canvas.width - 28, 128);
+    ctx.stroke();
 
-    // Target Score Subtitle
-    ctx.font = "italic 18px 'Courier New', monospace";
-    ctx.fillStyle = "#64748b";
-    ctx.fillText(`A ${target} PTS`, canvas.width / 2, 34);
+    // Target subtitle
+    ctx.fillStyle = "#78350f";
+    ctx.font = "bold 22px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`TRUCO · A ${target} PTS`, canvas.width / 2, 42);
+
+    // Column Headers + Live Numeric Scores
+    ctx.font = "900 38px Georgia, serif";
+    ctx.fillStyle = "#0f3b28";
+    ctx.fillText(`NOS (${scoreNos})`, canvas.width * 0.25, 108);
+
+    ctx.fillStyle = "#7f1d1d";
+    ctx.fillText(`ELLOS (${scoreEllos})`, canvas.width * 0.75, 108);
+
+    // Buenas / Malas divider when playing to 30
+    if (target === 30) {
+      const divY = 428;
+      ctx.strokeStyle = "#991b1b";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.moveTo(28, divY);
+      ctx.lineTo(canvas.width - 28, divY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#991b1b";
+      ctx.font = "bold 18px Georgia, serif";
+      ctx.fillText("MALAS ▲   |   BUENAS ▼", canvas.width / 2, divY - 8);
+    }
+
+    // Draw 5-point Truco tally boxes (3 boxes for 15 pts; 6 boxes for 30 pts)
+    const totalBoxes = Math.ceil(target / 5);
+    const boxSize = target === 30 ? 64 : 88;
+    const startY = target === 30 ? 185 : 210;
+    const rowStep = target === 30 ? 94 : 155;
+
+    for (let i = 0; i < totalBoxes; i++) {
+      const extraBuenasGap = target === 30 && i >= 3 ? 26 : 0;
+      const cy = startY + i * rowStep + extraBuenasGap;
+      const nosPts = Math.max(0, Math.min(5, scoreNos - i * 5));
+      const ellosPts = Math.max(0, Math.min(5, scoreEllos - i * 5));
+
+      drawTallyBox(ctx, canvas.width * 0.25, cy, boxSize, nosPts, "#0f3b28");
+      drawTallyBox(ctx, canvas.width * 0.75, cy, boxSize, ellosPts, "#7f1d1d");
+    }
 
     const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
+    texture.needsUpdate = true;
     return texture;
-  }, [target]);
+  }, [scoreNos, scoreEllos, target]);
 
-  // Position: On the right side of the local player's POV on the felt
-  // Real notebook dimensions: 0.16m x 0.22m (16cm x 22cm)
+  useEffect(() => {
+    return () => {
+      pageTexture?.dispose();
+    };
+  }, [pageTexture]);
+
   return (
-    <group position={[0.38, 0.003, 0.28]} rotation={[-Math.PI / 2, 0, -0.22]}>
-      {/* Wooden Cover / Notebook Base */}
-      <mesh castShadow receiveShadow position={[0, -0.003, 0]}>
-        <boxGeometry args={[0.16, 0.006, 0.22]} />
-        <meshStandardMaterial color="#451a03" roughness={0.7} />
+    <group position={[0.46, 0.003, 0.22]} rotation={[-Math.PI / 2, 0, -0.34]}>
+      {/* Leather/wood cover backing */}
+      <mesh castShadow receiveShadow position={[0, 0, -0.003]}>
+        <boxGeometry args={[0.155, 0.215, 0.005]} />
+        <meshStandardMaterial color="#3b1a0a" roughness={0.72} />
       </mesh>
 
-      {/* Spiral Wire Top Rings */}
+      {/* Spiral wire top rings */}
       {Array.from({ length: 9 }).map((_, i) => (
-        <mesh key={i} position={[-0.06 + i * 0.015, 0.003, -0.108]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.005, 0.001, 8, 16]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.2} />
+        <mesh key={i} position={[-0.058 + i * 0.0145, 0.106, 0.001]} rotation={[0, Math.PI / 2, 0]}>
+          <torusGeometry args={[0.0045, 0.001, 8, 16]} />
+          <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.22} />
         </mesh>
       ))}
 
       {/* Paper Page Surface */}
-      <mesh receiveShadow position={[0, 0.0005, 0]}>
-        <planeGeometry args={[0.15, 0.21]} />
+      <mesh receiveShadow position={[0, 0, 0.0005]}>
+        <planeGeometry args={[0.145, 0.205]} />
         {pageTexture ? (
-          <meshStandardMaterial map={pageTexture} roughness={0.9} />
+          <meshStandardMaterial map={pageTexture} roughness={0.85} polygonOffset polygonOffsetFactor={-1} />
         ) : (
-          <meshStandardMaterial color="#faf5ea" roughness={0.9} />
+          <meshStandardMaterial color="#f7f0df" roughness={0.85} />
         )}
       </mesh>
-
-      {/* Matchsticks for NOSOTROS (Left Column on Page) */}
-      <group position={[-0.038, 0.0015, -0.04]}>
-        {Array.from({ length: Math.ceil(target / 5) }).map((_, boxIdx) => {
-          const pointsInBox = Math.max(0, Math.min(5, scoreNos - boxIdx * 5));
-          if (pointsInBox <= 0) return null;
-          return (
-            <MatchBox
-              key={`nos_box_${boxIdx}`}
-              count={pointsInBox}
-              center={[0, 0, boxIdx * 0.055]}
-            />
-          );
-        })}
-      </group>
-
-      {/* Matchsticks for ELLOS (Right Column on Page) */}
-      <group position={[0.038, 0.0015, -0.04]}>
-        {Array.from({ length: Math.ceil(target / 5) }).map((_, boxIdx) => {
-          const pointsInBox = Math.max(0, Math.min(5, scoreEllos - boxIdx * 5));
-          if (pointsInBox <= 0) return null;
-          return (
-            <MatchBox
-              key={`ellos_box_${boxIdx}`}
-              count={pointsInBox}
-              center={[0, 0, boxIdx * 0.055]}
-            />
-          );
-        })}
-      </group>
     </group>
   );
 };

@@ -16,7 +16,7 @@ export type LightingMood =
   | "LOSE";
 
 const BASE_AMBIENT = 0.28;
-const BASE_SPOT = 4.2;
+const BASE_SPOT = 4.6;
 
 export const LightingController: React.FC = () => {
   const currentMood = useRef<LightingMood>("NORMAL");
@@ -179,7 +179,14 @@ export const LightingController: React.FC = () => {
       <directionalLight
         position={[-4.5, 3.2, -3.5]}
         color="#6488c8"
-        intensity={0.95}
+        intensity={1.05}
+      />
+
+      {/* Subtle Warm Key Fill from South-East to keep Don Renzo's face, eyes & cards crisp */}
+      <directionalLight
+        position={[1.8, 1.9, 2.6]}
+        color="#ffe8c2"
+        intensity={0.48}
       />
     </group>
   );

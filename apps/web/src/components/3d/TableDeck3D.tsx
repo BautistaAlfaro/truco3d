@@ -2,9 +2,9 @@
 
 import React, { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { useGameStore } from "../../store/game-store";
+import { getCardBackTexture } from "./CardTexture";
 
 export const TableDeck3D: React.FC = () => {
   const gameState = useGameStore((s) => s.gameState);
@@ -14,7 +14,7 @@ export const TableDeck3D: React.FC = () => {
   const targetPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0.36, 0.012, 0.46));
   const targetRotRef = useRef<THREE.Euler>(new THREE.Euler(-Math.PI / 2, 0, 0.25));
 
-  const backTexture = useTexture("/cards/back.png");
+  const backTexture = useMemo(() => getCardBackTexture(), []);
 
   const players = gameState?.players || [];
   const localPlayer = players.find((p) => p.id === playerId);

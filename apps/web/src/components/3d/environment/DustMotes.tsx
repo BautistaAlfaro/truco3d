@@ -1,29 +1,54 @@
 "use client";
 
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
-const PARTICLE_COUNT = 150;
+const PARTICLE_COUNT = 80;
 
 export const DustMotes: React.FC = () => {
   const pointsRef = useRef<THREE.Points>(null);
 
-  // Initialize random particle positions and velocities in a cone/cylinder volume under the table lamp
+  // Soft circular radial alpha sprite texture (eliminates square WebGL points)
+  const spriteTexture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, "rgba(255, 240, 196, 1)");
+      grad.addColorStop(0.35, "rgba(255, 224, 150, 0.55)");
+      grad.addColorStop(1, "rgba(255, 207, 122, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      spriteTexture.dispose();
+    };
+  }, [spriteTexture]);
+
   const { positions, velocities } = useMemo(() => {
     const pos = new Float32Array(PARTICLE_COUNT * 3);
     const vel = new Float32Array(PARTICLE_COUNT * 3);
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const radius = Math.random() * 2.2;
+      const radius = Math.random() * 2.1;
       pos[i * 3] = Math.cos(angle) * radius;
-      pos[i * 3 + 1] = 0.2 + Math.random() * 3.6;
+      pos[i * 3 + 1] = -0.3 + Math.random() * 2.6;
       pos[i * 3 + 2] = Math.sin(angle) * radius;
 
-      vel[i * 3] = (Math.random() - 0.5) * 0.04;
-      vel[i * 3 + 1] = 0.02 + Math.random() * 0.04; // Slow upward float
-      vel[i * 3 + 2] = (Math.random() - 0.5) * 0.04;
+      vel[i * 3] = (Math.random() - 0.5) * 0.025;
+      vel[i * 3 + 1] = 0.015 + Math.random() * 0.025;
+      vel[i * 3 + 2] = (Math.random() - 0.5) * 0.025;
     }
 
     return { positions: pos, velocities: vel };
@@ -38,16 +63,14 @@ export const DustMotes: React.FC = () => {
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const idx = i * 3;
-      // Gentle micro-swirl with sine wave
-      arr[idx] += (velocities[idx] + Math.sin(t * 0.5 + i) * 0.02) * delta;
+      arr[idx] += (velocities[idx] + Math.sin(t * 0.45 + i) * 0.012) * delta;
       arr[idx + 1] += velocities[idx + 1] * delta;
-      arr[idx + 2] += (velocities[idx + 2] + Math.cos(t * 0.4 + i) * 0.02) * delta;
+      arr[idx + 2] += (velocities[idx + 2] + Math.cos(t * 0.35 + i) * 0.012) * delta;
 
-      // Loop particles if they rise too high or drift too far
-      if (arr[idx + 1] > 3.8) {
-        arr[idx + 1] = 0.2;
+      if (arr[idx + 1] > 2.4) {
+        arr[idx + 1] = -0.3;
         const angle = Math.random() * Math.PI * 2;
-        const radius = Math.random() * 2.0;
+        const radius = Math.random() * 1.9;
         arr[idx] = Math.cos(angle) * radius;
         arr[idx + 2] = Math.sin(angle) * radius;
       }
@@ -67,10 +90,13 @@ export const DustMotes: React.FC = () => {
         />
       </bufferGeometry>
       <pointsMaterial
-        size={0.015}
-        color="#fef08a"
+        map={spriteTexture}
+        size={0.018}
+        sizeAttenuation
+        color="#ffcf7a"
         transparent
-        opacity={0.24}
+        opacity={0.18}
+        alphaTest={0.01}
         blending={THREE.AdditiveBlending}
         depthWrite={false}
       />

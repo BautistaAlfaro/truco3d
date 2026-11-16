@@ -1,13 +1,53 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { bindLayer, checkedAttrs, openAttrs } from "@ui-sdk/core";
-import { Check, Users, X } from "lucide-react";
-import {
-  CHARACTER_REGISTRY,
-  CharacterDefinition
-} from "../../config/character-registry";
+import { announce, bindLayer, checkedAttrs, openAttrs } from "@ui-sdk/core";
+import { Check, Lock, Users, X } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
+
+interface RosterEntry {
+  id: string;
+  name: string;
+  moniker: string;
+  subtitle: string;
+  color: string;
+  available: boolean;
+}
+
+const PULPERIA_ROSTER: RosterEntry[] = [
+  {
+    id: "el_zorro",
+    name: "Don Renzo V3",
+    moniker: "El Zorro",
+    subtitle: "Modelo 3D Pulpería Noir activo",
+    color: "#c59b4f",
+    available: true
+  },
+  {
+    id: "el_carpincho",
+    name: "Don Severo Morales",
+    moniker: "El Carpincho",
+    subtitle: "Próximamente en la Pulpería",
+    color: "#3f4f3c",
+    available: false
+  },
+  {
+    id: "el_yaguarete",
+    name: "Mateo Luna",
+    moniker: "El Yaguareté",
+    subtitle: "Próximamente en la Pulpería",
+    color: "#7c3f1c",
+    available: false
+  },
+  {
+    id: "la_lechuza",
+    name: "Doña Clara Varela",
+    moniker: "La Lechuza",
+    subtitle: "Próximamente en la Pulpería",
+    color: "#3b4252",
+    available: false
+  }
+];
 
 export const CharacterSelectorModal: React.FC = () => {
   const isOpen = useGameStore((s) => s.isCharacterModalOpen);
@@ -33,13 +73,13 @@ export const CharacterSelectorModal: React.FC = () => {
 
   return (
     <>
-      {/* Floating Toggle Tab on Right Edge in GAME_TABLE (below ScoreBoard) */}
+      {/* Bottom-Right Toggle Tab in GAME_TABLE (never overlaps ScoreBoard) */}
       {!isOpen && currentScreen === "GAME_TABLE" && (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed top-60 right-0 z-20 pulperia-panel border-r-0 px-3 py-2.5 rounded-l-2xl flex items-center gap-2 transition active:scale-95 group"
-          title="Personalizar Personajes 3D"
+          className="fixed bottom-6 right-4 z-20 pulperia-panel px-3 py-2 rounded-xl flex items-center gap-2 transition active:scale-95 group"
+          title="Elenco de la Mesa (Don Renzo V3)"
         >
           <Users className="w-4 h-4 text-[#c59b4f] group-hover:scale-110 transition-transform" />
           <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#f3e6cc]">
@@ -64,10 +104,10 @@ export const CharacterSelectorModal: React.FC = () => {
             <Users className="w-5 h-5 text-[#c59b4f]" />
             <div>
               <h2 className="text-xs font-mono font-bold uppercase tracking-[0.2em] text-[#f3e6cc]">
-                Elenco de la Mesa
+                Elenco Pulpería Noir
               </h2>
               <p className="text-[10px] text-[#bfa984]">
-                Personalización en tiempo real
+                Don Renzo V3 disponible en mesa
               </p>
             </div>
           </div>
@@ -120,14 +160,14 @@ export const CharacterSelectorModal: React.FC = () => {
           </div>
         </div>
 
-        {/* Characters List */}
+        {/* Restricted Pulpería Noir Roster (Don Renzo V3 active) */}
         <div
           role="radiogroup"
-          aria-label="Personajes disponibles"
-          className="flex-1 overflow-y-auto p-4 space-y-2 pulperia-scroll"
+          aria-label="Personajes de Pulpería"
+          className="flex-1 overflow-y-auto p-4 space-y-2.5 pulperia-scroll"
         >
-          {CHARACTER_REGISTRY.map((char: CharacterDefinition) => {
-            const isSelected = selectedCharId === char.id;
+          {PULPERIA_ROSTER.map((char) => {
+            const isSelected = char.available && selectedCharId === char.id;
 
             return (
               <button
@@ -135,36 +175,62 @@ export const CharacterSelectorModal: React.FC = () => {
                 type="button"
                 role="radio"
                 aria-checked={isSelected}
+                aria-disabled={!char.available}
+                disabled={!char.available}
                 {...checkedAttrs(isSelected)}
-                onClick={() => setSeatCharacter(activeSeat, char.id)}
-                className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between group ${
-                  isSelected
-                    ? "bg-[#0f3b28]/60 border-[#c59b4f] shadow-[0_0_16px_rgba(197,155,79,0.22)]"
-                    : "pulperia-card-inset hover:border-[#c59b4f]/60"
+                onClick={() => {
+                  if (!char.available) return;
+                  setSeatCharacter(activeSeat, char.id);
+                  announce(`${char.name} asignado al asiento`, {
+                    priority: "polite"
+                  });
+                }}
+                className={`w-full text-left p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                  !char.available
+                    ? "bg-[#120a06]/60 border-[#c59b4f]/15 opacity-60 cursor-not-allowed"
+                    : isSelected
+                    ? "bg-[#0f3b28]/65 border-[#c59b4f] shadow-[0_0_16px_rgba(197,155,79,0.22)]"
+                    : "pulperia-card-inset hover:border-[#c59b4f]/70"
                 }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className="w-8 h-8 rounded-lg flex items-center justify-center font-serif font-bold text-xs shadow-inner border border-[#c59b4f]/40"
+                    className="w-9 h-9 rounded-lg flex items-center justify-center font-serif font-bold text-sm shadow-inner border border-[#c59b4f]/40 shrink-0"
                     style={{ backgroundColor: char.color, color: "#f3e6cc" }}
                   >
                     {char.name[0]}
                   </div>
 
-                  <div>
-                    <span className="block text-xs font-serif font-bold text-[#f3e6cc] group-hover:text-[#e3be74]">
-                      {char.name}
-                    </span>
-                    <span className="text-[10px] font-mono text-[#bfa984]">
-                      {char.franchise}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-serif font-bold text-[#f3e6cc] truncate">
+                        {char.name}
+                      </span>
+                      <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-[#1a0f0a] border border-[#c59b4f]/35 text-[#e3be74] shrink-0">
+                        {char.moniker}
+                      </span>
+                    </div>
+                    <span className="block text-[10px] font-mono text-[#bfa984] mt-0.5">
+                      {char.subtitle}
                     </span>
                   </div>
                 </div>
 
-                {isSelected && (
-                  <div className="w-6 h-6 rounded-full bg-[#c59b4f] flex items-center justify-center text-[#1a0f0a]">
-                    <Check className="w-3.5 h-3.5 stroke-[3]" />
-                  </div>
+                {char.available ? (
+                  isSelected ? (
+                    <div className="w-6 h-6 rounded-full bg-[#c59b4f] flex items-center justify-center text-[#1a0f0a] shrink-0">
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                    </div>
+                  ) : (
+                    <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded-full border border-[#c59b4f]/40 text-[#e3be74] shrink-0">
+                      Activo
+                    </span>
+                  )
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[9px] font-mono uppercase px-2 py-0.5 rounded-full border border-[#c59b4f]/20 text-[#bfa984] shrink-0">
+                    <Lock className="w-2.5 h-2.5" />
+                    Próximamente
+                  </span>
                 )}
               </button>
             );

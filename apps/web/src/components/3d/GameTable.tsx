@@ -57,10 +57,10 @@ const PulperiaTableModel: React.FC = () => {
 };
 
 const CHAIR_TRANSFORMS: Array<{ pos: [number, number, number]; rotY: number }> = [
-  { pos: [0, -0.66, -1.20], rotY: 0 },
-  { pos: [0, -0.66, 1.20], rotY: Math.PI },
-  { pos: [-1.10, -0.66, 0], rotY: Math.PI / 2 },
-  { pos: [1.10, -0.66, 0], rotY: -Math.PI / 2 }
+  { pos: [0, -0.66, -1.28], rotY: 0 },
+  { pos: [0, -0.66, 1.28], rotY: Math.PI },
+  { pos: [-1.18, -0.66, 0], rotY: Math.PI / 2 },
+  { pos: [1.18, -0.66, 0], rotY: -Math.PI / 2 }
 ];
 
 /** Clean fallback table + 4 chairs matching exact pulperia_table.glb coordinates (felt Y=0, floor Y=-0.66). */
