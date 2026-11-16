@@ -7,7 +7,7 @@ const GA_ID = process.env.NEXT_PUBLIC_GA4_ID ?? "";
 
 export type LandingEvent = "landing_view" | "click_calendar" | "click_play" | "share_whatsapp"
   | "waitlist_submit" | "waitlist_confirmed" | "trailer_open" | "trailer_complete"
-  | "easter_egg" | "seo_page_view";
+  | "easter_egg" | "seo_page_view" | "waitlist_cta";
 
 declare global {
   interface Window { gtag?: (...args: unknown[]) => void; dataLayer?: unknown[]; }
@@ -20,7 +20,7 @@ export function trackLandingEvent(eventName: LandingEvent) {
   }
 }
 
-export function AnalyticsConsent() {
+export function AnalyticsConsent({ pageType = "landing" }: { pageType?: "landing" | "seo" }) {
   const [decision, setDecision] = useState<"yes" | "no" | null>(null);
   useEffect(() => {
     const value = window.localStorage.getItem("liars_analytics_consent");
@@ -39,7 +39,7 @@ export function AnalyticsConsent() {
       {decision === "yes" && (
         <>
           <Script src={"https://www.googletagmanager.com/gtag/js?id=" + GA_ID} strategy="afterInteractive" />
-          <Script id="liars-ga4-init" strategy="afterInteractive" onReady={() => trackLandingEvent("landing_view")}>{init}</Script>
+          <Script id="liars-ga4-init" strategy="afterInteractive" onReady={() => trackLandingEvent(pageType === "landing" ? "landing_view" : "seo_page_view")}>{init}</Script>
         </>
       )}
       {decision === null && (
