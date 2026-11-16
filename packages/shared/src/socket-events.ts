@@ -10,14 +10,14 @@ export enum SignalType {
 }
 
 export const JoinRoomPayloadSchema = z.object({
-  roomId: z.string().min(1).max(32),
-  displayName: z.string().min(1).max(24),
-  sessionToken: z.string().optional()
+  roomId: z.string().trim().min(1).max(32),
+  displayName: z.string().trim().min(1).max(24),
+  sessionToken: z.string().uuid().optional()
 });
 export type JoinRoomPayload = z.infer<typeof JoinRoomPayloadSchema>;
 
 export const CreateRoomPayloadSchema = z.object({
-  displayName: z.string().min(1).max(24),
+  displayName: z.string().trim().min(1).max(24),
   targetScore: z.union([z.literal(15), z.literal(30)]).default(15),
   mode: z.union([z.literal("1V1"), z.literal("2V2")]).default("1V1")
 });
@@ -29,7 +29,8 @@ export const SetReadyPayloadSchema = z.object({
 export type SetReadyPayload = z.infer<typeof SetReadyPayloadSchema>;
 
 export const PlayCardPayloadSchema = z.object({
-  cardId: z.string().min(2).max(10),
+  // All 40 canonical IDs use <value>_<suit> (e.g. 7_espada).
+  cardId: z.string().regex(/^(?:[1-7]|1[0-2])_(?:espada|basto|oro|copa)$/),
   actionId: z.string().min(1).max(64)
 });
 export type PlayCardPayload = z.infer<typeof PlayCardPayloadSchema>;
@@ -76,7 +77,7 @@ export interface PlayerLookEvent {
 }
 
 export const SendChatPayloadSchema = z.object({
-  text: z.string().min(1).max(250)
+  text: z.string().trim().min(1).max(250)
 });
 export type SendChatPayload = z.infer<typeof SendChatPayloadSchema>;
 
