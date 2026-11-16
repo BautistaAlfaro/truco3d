@@ -66,7 +66,7 @@ export function FigmaLaunchButtons() {
 
   return (
     <div className="fl-actions">
-      <a className="fl-cta fl-cta-primary" href={GAME_LIVE ? "/jugar" : WAITLIST_LIVE ? "#lista-de-espera" : calendar.toString()} target={GAME_LIVE || WAITLIST_LIVE ? undefined : "_blank"} rel={GAME_LIVE || WAITLIST_LIVE ? undefined : "noopener noreferrer"} onClick={() => trackLandingEvent(GAME_LIVE ? "click_play" : "click_calendar")}>
+      <a className="fl-cta fl-cta-primary" href={GAME_LIVE ? "/jugar" : WAITLIST_LIVE ? "#lista-de-espera" : calendar.toString()} target={GAME_LIVE || WAITLIST_LIVE ? undefined : "_blank"} rel={GAME_LIVE || WAITLIST_LIVE ? undefined : "noopener noreferrer"} onClick={() => trackLandingEvent(GAME_LIVE ? "click_play" : WAITLIST_LIVE ? "waitlist_cta" : "click_calendar")}>
         {GAME_LIVE ? "ENTRAR A LA PULPERÍA" : "RESERVÁ TU LUGAR EN LA MESA"}
       </a>
       <a className="fl-cta fl-cta-outline" href="#el-juego">CONOCÉ EL JUEGO</a>
