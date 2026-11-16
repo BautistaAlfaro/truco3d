@@ -33,9 +33,9 @@ export default function LandingPage() {
         <div className="launch-hero-light" aria-hidden="true" />
         <div className="launch-hero-art" role="img" aria-label="Ilustración original de una mesa de Truco en una pulpería nocturna: un zorro de traje espera entre cartas españolas y luz de faroles" />
         <div className="launch-hero-content">
-          <p className="launch-eyebrow"><span className="launch-line" /> UNA NUEVA FORMA DE JUGAR AL TRUCO</p>
+          <p className="launch-eyebrow"><span className="launch-line" /> LA PULPERÍA ABRE EL 1 DE DICIEMBRE</p>
           <p className="launch-chapter">ARGENTINA · 2026</p>
-          <h1 id="hero-title">LA NOCHE<br/>TIENE <em>TRUCO.</em></h1>
+          <h1 id="hero-title">LIAR'S <em>TRUCO.</em></h1>
           <p className="launch-hero-subtitle">Las cartas son sagradas.<br/><strong>Tus amigos, no tanto.</strong></p>
           <p className="launch-hero-description">Un bar perdido en la noche. Una mesa para cuatro. Y demasiadas cosas para mentir. El Truco argentino llega al 3D.</p>
           <a href="#contador" className="launch-text-link">DESCUBRÍ CUÁNDO ABRIMOS <span aria-hidden="true">↓</span></a>
