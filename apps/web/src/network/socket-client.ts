@@ -1,4 +1,5 @@
 import { io, Socket } from "socket.io-client";
+import { buildResumeSession } from "./resume-session";
 import {
   ChatMessageEvent,
   EnvidoCall,
@@ -200,7 +201,46 @@ class SocketClient {
     });
 
     this.socket.on("connect", () => {
-      useGameStore.getState().setConnected(true);
+      const store = useGameStore.getState();
+      store.setConnected(true);
+      const resume = buildResumeSession(store);
+      if (!resume) return;
+
+      // Transport reconnects do not automatically restore a server-side
+      // SocketGateway session. Ask the server to validate the original token.
+      this.socket?.timeout(8000).emit("join_room", {
+        roomId: resume.roomId,
+        displayName: resume.displayName,
+        sessionToken: resume.sessionToken
+      }, (error: Error | null, result: RoomSessionResponse | undefined) => {
+        const current = useGameStore.getState();
+        // Ignore an outdated ACK if the user has switched or left the table.
+        if (current.roomId !== resume.roomId || current.sessionToken !== resume.sessionToken) return;
+
+        if (error) {
+          current.setLastError("No se pudo reconectar a la mesa. Revisá tu conexión.");
+          return;
+        }
+        if (!result?.success || result.playerId !== resume.expectedPlayerId) {
+          // A restarted server or expired room must never silently assign a
+          // different seat to the returning player.
+          const message = !result?.success ? (result?.message || "La sala ya no está disponible.")
+            : "La sesión anterior ya no es válida.";
+          current.resetGame();
+          useGameStore.setState({ sessionToken: null, playerId: null, teamId: null, seat: null, displayName: "" });
+          useGameStore.getState().setLastError(message);
+          return;
+        }
+        current.setSession({
+          roomId: result.roomId,
+          roomCode: result.code,
+          sessionToken: result.sessionToken,
+          playerId: result.playerId,
+          teamId: result.teamId,
+          seat: result.seat,
+          displayName: resume.displayName
+        });
+      });
     });
 
     this.socket.on("disconnect", () => {
