@@ -531,6 +531,14 @@ export class SocketGateway {
       }
     }
 
+    // Advance between rounds deterministically for human-only and mixed rooms
+    room.scheduleRoundAdvanceIfNeeded((events) => {
+      for (const ev of events) {
+        this.io.to(room.roomId).emit("domain_event", ev);
+      }
+      this.broadcastGameState(room);
+    });
+
     // Trigger AI bot reactions for all bots in room
     for (const bot of room.botPlayers) {
       bot.notifyStateChange((events) => {

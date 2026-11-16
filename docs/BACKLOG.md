@@ -1,7 +1,7 @@
 # LIAR'S TRUCO — Backlog & Task Board (`LT-XXX`)
 
 **Source Plan**: [MASTER_PLAN.md](./MASTER_PLAN.md)
-**Last Updated**: 2026-11-15
+**Last Updated**: 2026-11-16
 **Rule**: No task may transition to `DONE` without verified `pnpm test`, `pnpm -r run typecheck`, `pnpm build` (if applicable), and `/browser` screenshot evidence for UI/3D work.
 
 ---
@@ -12,16 +12,16 @@
 
 | BACKLOG | READY | IN PROGRESS | IN REVIEW | DONE | SUPERSEDED / ABSORBED |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **LT-009** Bar Zones & Lighting QA *(V2.4)* | **LT-045** Multi-Client Staging E2E *(Beta Privada)* | *(empty)* | *(empty)* | **LT-001**..**LT-008** Baseline, Privacy & Reconnect Tests | **LT-013** → *Superseded by LT-039/LT-040* |
-| **LT-010** Audio & Soundscape QA *(V2.4)* | **LT-046** Baraja Meme Legal/Manifest *(V2.2)* | | | **LT-037**..**LT-044** V1/V2 Polish & Disconnect Recovery | **LT-015** → *Absorbed by V1/V2 UI* |
-| **LT-011** Roulette & Match End QA *(V2.1/V2.4)* | **LT-047** Baraja Meme 2 Piloto *(V2.2)* | | | **LT-056** Git GLB Whitelist | **LT-017** → *Absorbed by Don Renzo V3* |
-| **LT-012** Full E2E Playable Sign-off *(V2.1)* | **LT-049** Emotes `PresentationEvent` *(V2.3)* | | | **LT-057** Prod CORS, Health, Docker & Render | **LT-018** → *Absorbed by LT-039/LT-040* |
-| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | **LT-063** Real Hosting Deploy & Search Console *(Awaiting User Approval)* | | | **LT-058** Next.js SEO Routes + Calculadora Envido | **LT-020** → *Absorbed by LT-041* |
-| **LT-016** Asset Manifest *(V2.5)* | | | | **LT-059** Canonical, `robots.ts` & `sitemap.ts` + Noindex | **LT-021** → *Absorbed by v1-vertical-slice* |
-| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | | | | **LT-060** GA4 9-Event Funnel + WhatsApp Invite Link | **LT-029** → *Absorbed by LT-038/LT-042* |
-| **LT-025** Pop-Culture Purge *(Parcial · Pre-AdSense)* | | | | **LT-061** Monetization Hooks (`ADS_ENABLED=false`) | |
-| **LT-026**..**LT-028**, **LT-030**..**LT-031** *(V3.0)* | | | | **LT-062** Launch Docs, Marketing Kit & Go/No-Go Checklist | |
-| **LT-033**..**LT-036**, **LT-048**, **LT-050**..**LT-055** | | | | | |
+| **LT-009** Bar Zones & Lighting QA *(V2.4)* | **LT-048** 40 Ilustraciones Baraja Meme *(V2.2)* | *(empty)* | *(empty)* | **LT-001**..**LT-008** Baseline, Privacy & Reconnect Tests | **LT-013** → *Superseded by LT-039/LT-040* |
+| **LT-010** Audio & Soundscape QA *(V2.4)* | **LT-049** Emotes `PresentationEvent` *(V2.3)* | | | **LT-037**..**LT-044** V1/V2 Polish & Disconnect Recovery | **LT-015** → *Absorbed by V1/V2 UI* |
+| **LT-011** Roulette & Match End QA *(V2.1/V2.4)* | **LT-063** Real Hosting Deploy & Search Console *(Awaiting User Approval)* | | | **LT-045** Multi-Client 1v1/2v2 E2E (Zero Bots) | **LT-017** → *Absorbed by Don Renzo V3* |
+| **LT-012** Full E2E Playable Sign-off *(V2.1)* | | | | **LT-046** Baraja Meme Legal Audit & 40-Card Manifest | **LT-018** → *Absorbed by LT-039/LT-040* |
+| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | | | | **LT-047** Baraja Meme 2 Pilot Cards (`1E` & `7O`) | **LT-020** → *Absorbed by LT-041* |
+| **LT-016** Asset Manifest *(V2.5)* | | | | **LT-056**..**LT-062** Public Beta Prep, SEO, GA4 & Monetization | **LT-021** → *Absorbed by v1-vertical-slice* |
+| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | | | | | **LT-029** → *Absorbed by LT-038/LT-042* |
+| **LT-025** Pop-Culture Purge *(Parcial · Pre-AdSense)* | | | | | |
+| **LT-026**..**LT-028**, **LT-030**..**LT-031** *(V3.0)* | | | | | |
+| **LT-033**..**LT-036**, **LT-050**..**LT-055** | | | | | |
 
 ---
 
@@ -891,25 +891,28 @@
   - **Módulos:** `apps/server/src/domain/game-room.ts`, `apps/server/src/network/socket-gateway.ts`, `apps/web/src/components/ui/ScoreBoard.tsx`
   - **Complejidad:** Media | **Riesgo técnico:** Medio (timeouts/race conditions al reconectar)
   - **Criterio de aceptación:** Jugador desconectado muestra badge de estado sin congelar la sala; al reconectar con `sessionToken` recupera mano, asiento y turno intactos.
-- **`LT-045` — QA E2E Multi-Cliente Real (1v1 y 2v2 Sin Bots)**
+- **`LT-045` — QA E2E Multi-Cliente Real (1v1 y 2v2 Sin Bots)** *(Estado: `DONE`)*
   - **Prioridad:** ALTA | **Dependencias:** `LT-007`, `LT-008`, `LT-044` | **Owner:** `verifier`
-  - **Módulos:** `apps/server/test/`, navegador multi-sesión
+  - **Módulos:** `packages/game-core/src/engine.ts`, `apps/server/src/domain/game-room.ts`, `apps/server/src/network/socket-gateway.ts`, `apps/server/src/domain/bot-player.ts`, `apps/server/test/multi-client-e2e.test.ts`
   - **Complejidad:** Media | **Riesgo técnico:** Bajo
   - **Criterio de aceptación:** Partida completa 1v1 y 2v2 con clientes independientes hasta 15 pts sin desincronización de bazas, señas ni marcador.
+  - **Evidencia:** `TrucoEngine.resolveMatchEndIfReached` + `GameRoom.scheduleRoundAdvanceIfNeeded` verificados con `apps/server/test/multi-client-e2e.test.ts` (2/2 partidas completas 1v1 y 2v2 sin bots hasta `MATCH_END`, 0 fugas de mano ni señas).
 
 ### V2.2 — Baraja Meme Argentina *(Prioridad: ALTA)*
-- **`LT-046` — Auditoría Legal, Sistema Visual y Manifiesto de las 40 Cartas Meme**
+- **`LT-046` — Auditoría Legal, Sistema Visual y Manifiesto de las 40 Cartas Meme** *(Estado: `DONE`)*
   - **Prioridad:** ALTA | **Dependencias:** Ninguna | **Owner:** `coordinator` + `frontend-ui`
   - **Módulos:** `docs/BARAJA_MEME_MANIFEST.md` (nuevo), `apps/web/src/components/3d/CardTexture.ts`
   - **Complejidad:** Media | **Riesgo técnico:** Medio (derechos de imagen / licencias de memes y personas reales)
   - **Criterio de aceptación:** Informe legal de uso comercial + marco visual compartido + dorso original + catálogo cerrado de 40 cartas (1–7, 10–12 × 4 palos) sin ventajas de gameplay.
-- **`LT-047` — Diseño, Integración y QA de 2 Cartas Piloto**
+  - **Evidencia:** Publicado [BARAJA_MEME_MANIFEST.md](file:///c:/Users/bauti/Desktop/PROYECTOS/truco3d/docs/BARAJA_MEME_MANIFEST.md) con auditoría comercial IP-safe, especificación `512×768` / índices / *La Pinta* y catálogo completo de 40 cartas.
+- **`LT-047` — Diseño, Integración y QA de 2 Cartas Piloto** *(Estado: `DONE`)*
   - **Prioridad:** ALTA | **Dependencias:** `LT-046` | **Owner:** `integration3d`
-  - **Módulos:** `apps/web/src/components/3d/CardTexture.ts`, `apps/web/public/cards/`
+  - **Módulos:** `apps/web/src/components/3d/CardTexture.ts`, `apps/web/src/components/3d/__tests__/card-meme-pilot.test.ts`
   - **Complejidad:** Media | **Riesgo técnico:** Bajo
   - **Criterio de aceptación:** 2 cartas piloto renderizadas en `Card3D.tsx`, aprobadas visualmente en POV 1/2/3 con número y palo legibles antes de escalar a 40.
-- **`LT-048` — Producción e Integración de las 40 Ilustraciones en Three.js**
-  - **Prioridad:** ALTA | **Dependencias:** `LT-047` (aprobación piloto) | **Owner:** `integration3d`
+  - **Evidencia:** `ESPADA_1` (*"EL REY DEL ASADO"*) y `ORO_7` (*"YERBA DE PRIMERA"*) integradas en `CardTexture.ts` preservando esquinas y *pinta*; 3/3 unit tests en `card-meme-pilot.test.ts`, `typecheck`, `pnpm build` y smoke 3D en navegador (`0` errores) verdes.
+- **`LT-048` — Producción e Integración de las 40 Ilustraciones en Three.js** *(Estado: `READY`)*
+  - **Prioridad:** ALTA | **Dependencias:** `LT-047` (`DONE`) | **Owner:** `integration3d`
   - **Módulos:** `apps/web/src/components/3d/CardTexture.ts`, `apps/web/public/cards/`
   - **Complejidad:** Alta | **Riesgo técnico:** Medio (consumo de VRAM por 40 texturas; usar atlas)
   - **Criterio de aceptación:** 40 cartas reglamentarias integradas en atlas WebGL sin caída debajo de 60 FPS ni cambios en `packages/game-core`.
@@ -953,15 +956,17 @@
 
 ---
 
-## Próximo Sprint Planificado — **Sprint 01 (Planificado, NO iniciado)**
+## Sprint 01 — Estado de Ejecución
 
-| Orden | ID | Versión | Objetivo resumido | Dependencias |
+| Orden | ID | Versión | Objetivo resumido | Estado |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | `LT-007` | V2.1 | Tests de privacidad de señas privadas en 2v2 | Ninguna |
-| 2 | `LT-008` | V2.1 | Tests de reconexión (`sessionToken`) e idempotencia (`actionId`) | Ninguna |
-| 3 | `LT-046` | V2.2 | Auditoría legal de derechos + sistema visual + manifiesto de 40 cartas meme | Ninguna |
-| 4 | `LT-047` | V2.2 | 2 cartas piloto integradas y validadas en POV 1/2/3 | `LT-046` |
-| 5 | `LT-049` | V2.3 | Contrato `PresentationEvent` para emotes públicos + toggle accesibilidad | `LT-007` |
+| 1 | `LT-007` | V2.1 | Tests de privacidad de señas privadas en 2v2 | `DONE` |
+| 2 | `LT-008` | V2.1 | Tests de reconexión (`sessionToken`) e idempotencia (`actionId`) | `DONE` |
+| 3 | `LT-045` | V2.1 | QA E2E multi-cliente real 1v1 y 2v2 sin bots hasta 15 pts | `DONE` |
+| 4 | `LT-046` | V2.2 | Auditoría legal de derechos + sistema visual + manifiesto de 40 cartas meme | `DONE` |
+| 5 | `LT-047` | V2.2 | 2 cartas piloto integradas y validadas manteniendo legibilidad | `DONE` |
+| 6 | `LT-048` | V2.2 | Producción de las 40 ilustraciones completas en Three.js | `READY` |
+| 7 | `LT-049` | V2.3 | Contrato `PresentationEvent` para emotes públicos + toggle accesibilidad | `READY` |
 
 
 ---

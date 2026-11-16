@@ -28,17 +28,6 @@ export class BotPlayer {
       this.thinkTimer = null;
     }
 
-    // Auto-advance if round has ended
-    if (state.phase === "ROUND_END" && state.winnerTeamId === null) {
-      this.thinkTimer = setTimeout(() => {
-        if (this.room.engine && this.room.engine.getState().phase === "ROUND_END") {
-          const { events } = this.room.engine.startNewRound();
-          onEvents(events);
-        }
-      }, 4500);
-      return;
-    }
-
     if (state.phase !== "PLAYING_HAND") return;
 
     const botPlayer = this.room.players.find(p => p.id === this.id);

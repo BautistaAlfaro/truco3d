@@ -357,25 +357,8 @@ export class TrucoEngine {
     });
 
     // Check match completion
-    const matchWinnerTeam = newTeams.find(t => t.score >= this.state.config.targetScore);
-    let matchWinnerTeamId: TeamId | null = null;
-    let newPhase: GamePhase = GamePhase.ROUND_END;
-
-    if (matchWinnerTeam) {
-      matchWinnerTeamId = matchWinnerTeam.id;
-      newPhase = GamePhase.MATCH_END;
-
-      const finalScoreRecord: Record<TeamId, number> = {};
-      for (const t of newTeams) {
-        finalScoreRecord[t.id] = t.score;
-      }
-
-      events.push({
-        type: "MATCH_COMPLETED",
-        winnerTeamId: matchWinnerTeam.id,
-        finalScore: finalScoreRecord
-      });
-    }
+    const matchWinnerTeamId = this.resolveMatchEndIfReached(newTeams, events);
+    const newPhase: GamePhase = matchWinnerTeamId ? GamePhase.MATCH_END : GamePhase.ROUND_END;
 
     this.state = {
       ...this.state,
@@ -394,6 +377,24 @@ export class TrucoEngine {
     };
 
     return { state: this.state, events };
+  }
+
+  private resolveMatchEndIfReached(newTeams: Team[], events: GameDomainEvent[]): TeamId | null {
+    const matchWinnerTeam = newTeams.find(t => t.score >= this.state.config.targetScore);
+    if (!matchWinnerTeam) return null;
+
+    const finalScoreRecord: Record<TeamId, number> = {};
+    for (const t of newTeams) {
+      finalScoreRecord[t.id] = t.score;
+    }
+
+    events.push({
+      type: "MATCH_COMPLETED",
+      winnerTeamId: matchWinnerTeam.id,
+      finalScore: finalScoreRecord
+    });
+
+    return matchWinnerTeam.id;
   }
 
   public callEnvido(playerId: PlayerId, call: EnvidoCall): { state: InternalGameState; events: GameDomainEvent[] } {
@@ -583,10 +584,15 @@ export class TrucoEngine {
         points: pointsWon
       });
 
+      const matchWinnerTeamId = this.resolveMatchEndIfReached(newTeams, events);
+
       this.state = {
         ...this.state,
+        phase: matchWinnerTeamId ? GamePhase.MATCH_END : this.state.phase,
         teams: newTeams,
         pendingCall: null,
+        currentTurnPlayerId: matchWinnerTeamId ? null : this.state.currentTurnPlayerId,
+        winnerTeamId: matchWinnerTeamId ?? this.state.winnerTeamId,
         envido: {
           ...this.state.envido,
           status: "ACCEPTED",
@@ -662,10 +668,15 @@ export class TrucoEngine {
         winnerTeamId: winningTeamId
       });
 
+      const matchWinnerTeamId = this.resolveMatchEndIfReached(newTeams, events);
+
       this.state = {
         ...this.state,
+        phase: matchWinnerTeamId ? GamePhase.MATCH_END : this.state.phase,
         teams: newTeams,
         pendingCall: null,
+        currentTurnPlayerId: matchWinnerTeamId ? null : this.state.currentTurnPlayerId,
+        winnerTeamId: matchWinnerTeamId ?? this.state.winnerTeamId,
         envido: {
           ...this.state.envido,
           status: "REJECTED",
@@ -707,12 +718,15 @@ export class TrucoEngine {
         pointsAwarded: pointsWon
       });
 
+      const matchWinnerTeamId = this.resolveMatchEndIfReached(newTeams, events);
+
       this.state = {
         ...this.state,
-        phase: GamePhase.ROUND_END,
+        phase: matchWinnerTeamId ? GamePhase.MATCH_END : GamePhase.ROUND_END,
         teams: newTeams,
         pendingCall: null,
         currentTurnPlayerId: null,
+        winnerTeamId: matchWinnerTeamId ?? this.state.winnerTeamId,
         truco: {
           ...this.state.truco,
           status: "REJECTED"
@@ -769,12 +783,15 @@ export class TrucoEngine {
       }
     ];
 
+    const matchWinnerTeamId = this.resolveMatchEndIfReached(newTeams, events);
+
     this.state = {
       ...this.state,
-      phase: GamePhase.ROUND_END,
+      phase: matchWinnerTeamId ? GamePhase.MATCH_END : GamePhase.ROUND_END,
       teams: newTeams,
       currentTurnPlayerId: null,
       pendingCall: null,
+      winnerTeamId: matchWinnerTeamId ?? this.state.winnerTeamId,
       currentRound: {
         ...this.state.currentRound,
         roundWinnerTeamId: opposingTeam.id

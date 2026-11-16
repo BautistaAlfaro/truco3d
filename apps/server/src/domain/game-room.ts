@@ -44,6 +44,7 @@ export class GameRoom {
   private commandQueue: Promise<unknown> = Promise.resolve();
   private readonly processedActionIds: Set<string> = new Set();
   private readonly signalTimestamps: Map<PlayerId, number> = new Map();
+  private roundAdvanceTimer: NodeJS.Timeout | null = null;
   private static readonly SIGNAL_COOLDOWN_MS = 3000;
 
   constructor(roomId: string, code: string, config: MatchConfig) {
@@ -244,8 +245,49 @@ export class GameRoom {
 
     if (state.phase === "MATCH_END") {
       this.status = "FINISHED";
+      this.clearTimers();
     }
 
     return { events };
+  }
+
+  public clearTimers(): void {
+    if (this.roundAdvanceTimer) {
+      clearTimeout(this.roundAdvanceTimer);
+      this.roundAdvanceTimer = null;
+    }
+  }
+
+  public scheduleRoundAdvanceIfNeeded(onEvents: (events: GameDomainEvent[]) => void): void {
+    if (!this.engine || this.status !== "PLAYING") {
+      this.clearTimers();
+      return;
+    }
+
+    const state = this.engine.getState();
+    if (state.phase !== "ROUND_END" || state.winnerTeamId !== null) {
+      this.clearTimers();
+      return;
+    }
+
+    if (this.roundAdvanceTimer) {
+      return;
+    }
+
+    const rawDelay = process.env.ROUND_ADVANCE_DELAY_MS;
+    const parsedDelay = rawDelay !== undefined ? Number(rawDelay) : 3500;
+    const delayMs = Number.isFinite(parsedDelay) && parsedDelay >= 0 ? parsedDelay : 3500;
+
+    this.roundAdvanceTimer = setTimeout(() => {
+      this.roundAdvanceTimer = null;
+      this.enqueueCommand(() => {
+        if (!this.engine || this.status !== "PLAYING") return;
+        const latest = this.engine.getState();
+        if (latest.phase === "ROUND_END" && latest.winnerTeamId === null) {
+          const { events } = this.engine.startNewRound();
+          onEvents(events);
+        }
+      }).catch(() => {});
+    }, delayMs);
   }
 }

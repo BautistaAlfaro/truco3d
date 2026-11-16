@@ -17,6 +17,50 @@ const SUIT_META: Record<
   [Suit.COPA]: { label: "COPAS", primary: "#991b1b", accent: "#d4a64a", dark: "#5c1111" }
 };
 
+export type PilotMemeMotif = "parrilla" | "mate";
+
+export interface MemeCardSpec {
+  readonly key: string;
+  readonly suit: Suit;
+  readonly value: Card["value"];
+  readonly title: string;
+  readonly caption: string;
+  readonly motif: PilotMemeMotif;
+  readonly legalVerified: true;
+}
+
+export const PILOT_MEME_CARDS: Record<string, MemeCardSpec> = {
+  ESPADA_1: {
+    key: "ESPADA_1",
+    suit: Suit.ESPADA,
+    value: 1,
+    title: "EL REY DEL ASADO",
+    caption: "No perdona ni el vacío",
+    motif: "parrilla",
+    legalVerified: true
+  },
+  ORO_7: {
+    key: "ORO_7",
+    suit: Suit.ORO,
+    value: 7,
+    title: "YERBA DE PRIMERA",
+    caption: "Nunca se lava",
+    motif: "mate",
+    legalVerified: true
+  }
+};
+
+/** Return the Baraja Meme specification when a card is part of the approved pilot deck. */
+export function getPilotMemeCardSpec(card: Card): MemeCardSpec | null {
+  const key = `${card.suit}_${card.value}`;
+  return PILOT_MEME_CARDS[key] ?? null;
+}
+
+/** Whether the card currently uses an approved pilot meme plate illustration. */
+export function isPilotMemeCard(card: Card): boolean {
+  return getPilotMemeCardSpec(card) !== null;
+}
+
 function roundRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -253,6 +297,247 @@ function getPipLayout(value: number): Array<[number, number]> {
   }
 }
 
+function drawParrillaArtwork(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  // Glowing charcoal embers under iron grill bars
+  const emberGrad = ctx.createRadialGradient(cx, cy + 78, 6, cx, cy + 78, 108);
+  emberGrad.addColorStop(0, "rgba(250, 204, 21, 0.92)");
+  emberGrad.addColorStop(0.42, "rgba(234, 88, 12, 0.72)");
+  emberGrad.addColorStop(1, "rgba(127, 29, 29, 0)");
+  ctx.fillStyle = emberGrad;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 76, 110, 44, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Iron parrilla grill grate bars
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 4;
+  for (let gx = -84; gx <= 84; gx += 28) {
+    ctx.beginPath();
+    ctx.moveTo(cx + gx, cy + 44);
+    ctx.lineTo(cx + gx * 0.85, cy + 96);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#64748b";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 94, cy + 54);
+  ctx.lineTo(cx + 94, cy + 54);
+  ctx.stroke();
+
+  // Gold heraldic wreath behind crossed gaucho utensils
+  ctx.strokeStyle = "#d4a853";
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 6, 98, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Crossed stainless facon & brass asador fork
+  for (const angle of [-0.52, 0.52]) {
+    ctx.save();
+    ctx.translate(cx, cy - 6);
+    ctx.rotate(angle);
+    ctx.fillStyle = "#5c2e14";
+    ctx.fillRect(-5, 34, 10, 42);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
+    if (angle < 0) {
+      // Facon blade
+      ctx.beginPath();
+      ctx.moveTo(0, -96);
+      ctx.lineTo(9, -62);
+      ctx.lineTo(7, 34);
+      ctx.lineTo(-7, 34);
+      ctx.lineTo(-9, -62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Two-prong asador fork
+      ctx.fillRect(-4, -36, 8, 70);
+      ctx.fillRect(-16, -42, 32, 8);
+      ctx.fillRect(-16, -94, 6, 56);
+      ctx.fillRect(10, -94, 6, 56);
+    }
+    ctx.restore();
+  }
+
+  // Primary ceremonial Ancho de Espadas emblem
+  drawSuitIcon(ctx, Suit.ESPADA, cx, cy - 6, 178);
+
+  // Sizzling sparks
+  ctx.fillStyle = "#fde047";
+  for (const [sx, sy, sr] of [
+    [-68, -42, 3.5],
+    [72, -32, 3],
+    [-54, 48, 4],
+    [60, 56, 3.5]
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cx + sx, cy + sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawMateArtwork(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  // Subtle golden rays behind orbiting coins
+  ctx.save();
+  ctx.strokeStyle = "rgba(250, 204, 21, 0.25)";
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 16; i++) {
+    const rad = (i * Math.PI) / 8;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(rad) * 34, cy - 8 + Math.sin(rad) * 34);
+    ctx.lineTo(cx + Math.cos(rad) * 118, cy - 8 + Math.sin(rad) * 118);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Ring of 6 orbiting gold coins + 1 crowning coin = 7 Oros visually preserved
+  for (let i = 0; i < 6; i++) {
+    const angle = (i * Math.PI) / 3 - Math.PI / 6;
+    drawSuitIcon(
+      ctx,
+      Suit.ORO,
+      cx + Math.cos(angle) * 86,
+      cy - 6 + Math.sin(angle) * 86,
+      46
+    );
+  }
+  drawSuitIcon(ctx, Suit.ORO, cx, cy - 92, 52);
+
+  // Gleaming silver bombilla emerging diagonally from mate
+  ctx.save();
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 9;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(cx + 8, cy + 8);
+  ctx.lineTo(cx + 58, cy - 78);
+  ctx.stroke();
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx + 10, cy + 6);
+  ctx.lineTo(cx + 56, cy - 76);
+  ctx.stroke();
+  ctx.restore();
+
+  // Rising warm steam curls
+  ctx.strokeStyle = "rgba(254, 243, 199, 0.7)";
+  ctx.lineWidth = 2.5;
+  for (const offset of [-18, 2, 22]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + offset, cy - 18);
+    ctx.bezierCurveTo(cx + offset - 8, cy - 34, cx + offset + 10, cy - 48, cx + offset, cy - 64);
+    ctx.stroke();
+  }
+
+  // Carved criollo calabaza mate gourd + yerba mound + gold virola rim
+  ctx.fillStyle = "#5c2e14";
+  ctx.strokeStyle = "#291709";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 36, 48, 44, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Gold virola collar
+  ctx.fillStyle = "#d4a64a";
+  ctx.strokeStyle = "#784c0a";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - 2, 42, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Fresh green yerba mate fill inside gourd
+  ctx.fillStyle = "#3f6212";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - 4, 34, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawPilotMemeCardArtwork(
+  ctx: CanvasRenderingContext2D,
+  card: Card,
+  spec: MemeCardSpec
+) {
+  const meta = SUIT_META[card.suit] || SUIT_META[Suit.ESPADA];
+  const plateX = 114;
+  const plateY = 176;
+  const plateW = CARD_W - 228;
+  const plateH = CARD_H - 352;
+
+  ctx.save();
+
+  // Dramatic Pulperia Noir inner vignette frame (keeps all 4 corners crystal clear for indices)
+  const plateGrad = ctx.createRadialGradient(
+    CARD_W / 2,
+    CARD_H / 2 - 10,
+    24,
+    CARD_W / 2,
+    CARD_H / 2,
+    210
+  );
+  if (spec.motif === "parrilla") {
+    plateGrad.addColorStop(0, "#1e293b");
+    plateGrad.addColorStop(1, "#0b1120");
+  } else {
+    plateGrad.addColorStop(0, "#451a03");
+    plateGrad.addColorStop(1, "#1c1208");
+  }
+  ctx.fillStyle = plateGrad;
+  ctx.strokeStyle = meta.accent;
+  ctx.lineWidth = 6;
+  roundRectPath(ctx, plateX, plateY, plateW, plateH, 24);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner brass hair-line trim
+  ctx.strokeStyle = "#fef3c7";
+  ctx.lineWidth = 1.5;
+  roundRectPath(ctx, plateX + 9, plateY + 9, plateW - 18, plateH - 18, 17);
+  ctx.stroke();
+
+  // Upper Archetype Ribbon Banner
+  ctx.fillStyle = meta.primary;
+  ctx.strokeStyle = meta.accent;
+  ctx.lineWidth = 2.5;
+  roundRectPath(ctx, plateX + 14, plateY + 16, plateW - 28, 48, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#fef3c7";
+  ctx.font = "bold 22px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(spec.title, CARD_W / 2, plateY + 41, plateW - 44);
+
+  // Central custom artwork plate
+  if (spec.motif === "parrilla") {
+    drawParrillaArtwork(ctx, CARD_W / 2, CARD_H / 2 + 2);
+  } else {
+    drawMateArtwork(ctx, CARD_W / 2, CARD_H / 2 + 12);
+  }
+
+  // Lower Criollo Caption Scroll
+  ctx.fillStyle = "#f5ead2";
+  ctx.strokeStyle = "#784c0a";
+  ctx.lineWidth = 2;
+  roundRectPath(ctx, plateX + 18, plateY + plateH - 58, plateW - 36, 40, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#291709";
+  ctx.font = "italic bold 19px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(spec.caption, CARD_W / 2, plateY + plateH - 38, plateW - 52);
+
+  ctx.restore();
+}
+
 function drawCardFrontCanvas(card: Card): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = CARD_W;
@@ -319,8 +604,11 @@ function drawCardFrontCanvas(card: Card): HTMLCanvasElement {
   drawCornerIndex(false);
   drawCornerIndex(true);
 
-  // Center Artwork: Ace crest, Pips (2-7), or Spanish Court Medallion (10, 11, 12)
-  if (card.value === 1) {
+  // Center Artwork: Pilot Meme Illustration, Ace crest, Pips (2-7), or Spanish Court Medallion (10, 11, 12)
+  const pilotSpec = getPilotMemeCardSpec(card);
+  if (pilotSpec) {
+    drawPilotMemeCardArtwork(ctx, card, pilotSpec);
+  } else if (card.value === 1) {
     // Ornate Ace wreath + oversized suit emblem
     ctx.save();
     ctx.strokeStyle = meta.accent;
