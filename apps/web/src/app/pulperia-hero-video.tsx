@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { shouldPlayHeroVideo } from "../lib/hero-playback";
 
 /** Graceful local video fallback: image is still visible until the video can play. */
 export function PulperiaHeroVideo() {
@@ -11,17 +12,36 @@ export function PulperiaHeroVideo() {
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
-    const onVisibility = () => {
-      if (document.hidden) video.pause();
-      else if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let onScreen = true;
+
+    const synchronize = () => {
+      if (shouldPlayHeroVideo({
+        pageVisible: !document.hidden,
+        onScreen,
+        prefersReducedMotion: reducedMotion.matches
+      })) {
         void video.play().catch(() => undefined);
+      } else {
+        video.pause();
       }
     };
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      video.pause();
-    }
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+
+    const observer = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(entries => {
+          onScreen = entries.some(entry => entry.isIntersecting);
+          synchronize();
+        }, { threshold: 0.05 })
+      : null;
+    observer?.observe(video);
+    document.addEventListener("visibilitychange", synchronize);
+    reducedMotion.addEventListener?.("change", synchronize);
+    synchronize();
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", synchronize);
+      reducedMotion.removeEventListener?.("change", synchronize);
+    };
   }, []);
 
   return (
