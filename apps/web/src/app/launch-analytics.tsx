@@ -30,6 +30,7 @@ export function AnalyticsConsent({ pageType = "landing" }: { pageType?: "landing
   if (!GA_ID) return null;
   const choose = (value: "yes" | "no") => {
     window.localStorage.setItem("liars_analytics_consent", value);
+    (window as unknown as Record<string, boolean>)["ga-disable-" + GA_ID] = value === "no";
     setDecision(value);
   };
 
@@ -42,6 +43,7 @@ export function AnalyticsConsent({ pageType = "landing" }: { pageType?: "landing
           <Script id="liars-ga4-init" strategy="afterInteractive" onReady={() => trackLandingEvent(pageType === "landing" ? "landing_view" : "seo_page_view")}>{init}</Script>
         </>
       )}
+      {decision !== null && <button type="button" className="lg-privacy-trigger" onClick={() => setDecision(null)}>PREFERENCIAS DE PRIVACIDAD</button>}
       {decision === null && (
         <aside className="lg-consent" aria-label="Preferencias de analíticas">
           <p>Usamos analíticas opcionales para mejorar el lanzamiento, sin registrar tus cartas ni datos de partidas. <a href="/privacidad">Privacidad</a>.</p>
