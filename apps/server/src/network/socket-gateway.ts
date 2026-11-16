@@ -42,6 +42,10 @@ export class SocketGateway {
   private handleConnection(socket: Socket): void {
     // 1. Create Room
     socket.on("create_room", async (payload: unknown, ack?: (res: any) => void) => {
+      if (this.socketSessions.has(socket.id)) {
+        if (ack) ack({ success: false, message: "Ya estás conectado a una sala. Desconectate para cambiar de mesa." });
+        return;
+      }
       try {
         const parsed = CreateRoomPayloadSchema.parse(payload);
         const room = this.roomManager.createRoom({
@@ -75,6 +79,10 @@ export class SocketGateway {
 
     // 1.1 Create Room With Bot (Instant 1v1 vs Bot)
     socket.on("create_room_with_bot", async (payload: unknown, ack?: (res: any) => void) => {
+      if (this.socketSessions.has(socket.id)) {
+        if (ack) ack({ success: false, message: "Ya estás conectado a una sala. Desconectate para cambiar de mesa." });
+        return;
+      }
       try {
         const parsed = CreateRoomPayloadSchema.parse(payload);
         const is2v2 = parsed.mode === "2V2";
@@ -126,6 +134,10 @@ export class SocketGateway {
 
     // 2. Join Room (or Reconnect)
     socket.on("join_room", async (payload: unknown, ack?: (res: any) => void) => {
+      if (this.socketSessions.has(socket.id)) {
+        if (ack) ack({ success: false, message: "Ya estás conectado a una sala. Desconectate para cambiar de mesa." });
+        return;
+      }
       try {
         const parsed = JoinRoomPayloadSchema.parse(payload);
         const room = this.roomManager.findRoom(parsed.roomId);
