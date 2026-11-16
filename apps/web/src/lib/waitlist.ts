@@ -45,11 +45,12 @@ export function verifyWaitlistToken(token: unknown, purpose: TokenPurpose): stri
 
 export function waitlistReady(): boolean {
   return Boolean(
-    process.env.WAITLIST_SIGNING_SECRET &&
+    (process.env.WAITLIST_SIGNING_SECRET?.length ?? 0) >= 32 &&
     process.env.WAITLIST_SUPABASE_URL &&
     process.env.WAITLIST_SUPABASE_SERVICE_ROLE_KEY &&
     process.env.WAITLIST_RESEND_API_KEY &&
     process.env.WAITLIST_FROM_EMAIL &&
+    process.env.NEXT_PUBLIC_CONTACT_EMAIL &&
     process.env.NEXT_PUBLIC_SITE_URL
   );
 }
