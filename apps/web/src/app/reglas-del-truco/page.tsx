@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default function ReglasPage() {
-  return <SeoShell>
+  return <SeoShell current="/reglas-del-truco">
     <article>
       <header className="seo-hero"><p className="seo-eyebrow">APRENDÉ A JUGAR · GUÍA GRATUITA</p><h1>REGLAS DEL TRUCO ARGENTINO.</h1><p>El Truco es un juego de cartas españolas en el que la estrategia, los cantos y el engaño importan tanto como las cartas que te tocaron. Esta guía explica una variante muy habitual en Argentina.</p></header>
       <nav className="seo-card" aria-label="Contenido de la guía"><strong>En esta guía</strong><ul><li><a href="#preparacion">Preparación</a></li><li><a href="#bazas">Cómo se gana una mano</a></li><li><a href="#cantos">Truco, Retruco y Vale Cuatro</a></li><li><a href="#envido">Envido</a></li><li><a href="#puntos">Puntuación</a></li></ul></nav>
