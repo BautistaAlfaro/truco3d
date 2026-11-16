@@ -42,8 +42,8 @@ export function PulperiaHeroVideo() {
           onError={() => setFailed(true)}
           aria-hidden="true"
         >
-          <source src="/launch/hero-pulperia.webm" type="video/webm" />
           <source src="/launch/hero-pulperia.mp4" type="video/mp4" />
+          <source src="/launch/hero-pulperia.webm" type="video/webm" />
         </video>
       )}
     </div>
