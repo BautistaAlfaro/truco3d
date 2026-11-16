@@ -1,4 +1,5 @@
 import { io, Socket } from "socket.io-client";
+import { createActionId } from "./action-id";
 import {
   ChatMessageEvent,
   EnvidoCall,
@@ -419,7 +420,7 @@ class SocketClient {
   }
 
   public async playCard(cardId: string): Promise<void> {
-    const actionId = `act_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const actionId = createActionId();
     return this.emitGameCommand("play_card", { cardId, actionId });
   }
 
@@ -435,7 +436,7 @@ class SocketClient {
       | "reject_call"
       | "fold"
   ): Promise<void> {
-    const actionId = `act_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const actionId = createActionId();
     return this.emitGameCommand(eventName, { actionId });
   }
 
