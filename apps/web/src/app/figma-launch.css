@@ -14,8 +14,9 @@
 .fl-launch{max-width:1440px;min-height:850px;margin:auto;position:relative}
 .fl-stage{position:relative;height:clamp(545px,54vw,788px);isolation:isolate;overflow:hidden}
 .fl-artwork{position:absolute;inset:-22px 0 0;z-index:-3;overflow:hidden;background:#0a0b09}
-.fl-art-fallback{position:absolute;inset:0;background-image:url("/launch/hero-pulperia.png"),url("/launch/scene.svg");background-size:cover;background-position:center 55%;background-repeat:no-repeat}
-.fl-video{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;object-position:center 55%;filter:saturate(.97) contrast(1.04);z-index:1}
+.fl-art-fallback{position:absolute;inset:0;background-image:url("/launch/hero-pulperia.png"),url("/launch/scene.svg");background-size:cover;background-position:center 55%;background-repeat:no-repeat;filter:blur(18px) brightness(.40) saturate(.72);transform:scale(1.10)}
+.fl-video{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;object-position:center 55%;filter:blur(18px) brightness(.40) saturate(.72);transform:scale(1.10);z-index:1}
+.fl-artwork::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,10,9,.55) 0%,rgba(9,10,9,.35) 28%,rgba(9,10,9,.55) 100%),radial-gradient(circle at center,rgba(0,0,0,.08),rgba(0,0,0,.35));z-index:2;pointer-events:none}
 .fl-top-shadow,.fl-bottom-fade,.fl-side-vignette{position:absolute;inset:0;pointer-events:none}
 .fl-top-shadow{background:linear-gradient(180deg,rgba(9,10,9,.90),rgba(9,10,9,.53) 12%,transparent 30%);z-index:-1}
 .fl-bottom-fade{background:linear-gradient(180deg,transparent 73%,rgba(9,10,9,.32) 86%,#090a09 100%);z-index:-1}
