@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import config from "../../../next.config.mjs";
+import config from "../../next.config.mjs";
 
 describe("private email-link pages",()=>{
   it("never expose confirmation and unsubscribe token URLs to referrers or search",async()=>{
