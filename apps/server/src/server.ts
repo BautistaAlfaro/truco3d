@@ -15,13 +15,15 @@ export interface ServerInstance {
 
 export function createServer(): ServerInstance {
   const app = express();
+  // Do not disclose the framework and bound unauthenticated JSON uploads.
+  app.disable("x-powered-by");
   const clientOrigin = process.env.CLIENT_ORIGIN || "http://localhost:3000";
 
   app.use(cors({
     origin: clientOrigin,
     credentials: true
   }));
-  app.use(express.json());
+  app.use(express.json({ limit: "16kb", strict: true }));
 
   const roomManager = new RoomManager();
 
