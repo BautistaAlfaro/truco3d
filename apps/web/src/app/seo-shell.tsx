@@ -1,5 +1,6 @@
 import Link from "next/link";
 import "./seo-pages.css";
+import { AnalyticsConsent } from "./launch-analytics";
 
 const links = [
   { href: "/reglas-del-truco", name: "Reglas" },
@@ -18,5 +19,6 @@ export function SeoShell({ children }: { children: React.ReactNode }) {
       <Link href="/" className="seo-cta">VOLVER A LA PULPERÍA</Link>
       <p>Reglas del Truco argentino. El juego online 3D estará disponible próximamente.</p>
     </footer>
+    <AnalyticsConsent pageType="seo" />
   </main>;
 }
