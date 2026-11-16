@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { FigmaLaunchButtons, FigmaLaunchCountdown } from "./figma-launch-client";
+import { PulperiaHeroVideo } from "./pulperia-hero-video";
+import "./figma-launch.css";
 
 export const metadata: Metadata = {
   title: "Liar's Truco — No es suerte. Es saber mentir.",
@@ -25,9 +27,7 @@ export default function LandingPage() {
 
       <section className="fl-launch" aria-labelledby="fl-headline">
         <div className="fl-stage">
-          <div className="fl-artwork" role="img" aria-label="Cuatro animales antropomórficos reunidos jugando Truco argentino en una pulpería iluminada por lámparas cálidas, con un cartel de neón Liar's Truco">
-            <div className="fl-art-fallback" aria-hidden="true" />
-          </div>
+          <PulperiaHeroVideo />
           <div className="fl-top-shadow" aria-hidden="true" />
           <div className="fl-bottom-fade" aria-hidden="true" />
           <div className="fl-side-vignette" aria-hidden="true" />
