@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { FigmaLaunchButtons, FigmaLaunchCountdown } from "./figma-launch-client";
 import { PulperiaHeroVideo } from "./pulperia-hero-video";
 import "./figma-launch.css";
-import "./launch-growth.css";
 import { WaitlistSignup } from "./waitlist-signup";
 import { LaunchTrailer, DonRenzoEasterEgg } from "./launch-interactions";
 import { AnalyticsConsent } from "./launch-analytics";
