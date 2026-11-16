@@ -1,7 +1,9 @@
 import type { MetadataRoute } from "next";
+import { isSearchPreview } from "../lib/deployment-stage";
 import { normalizeSiteOrigin } from "../lib/site-origin";
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  if (isSearchPreview(process.env)) return [];
   const origin = normalizeSiteOrigin(process.env.NEXT_PUBLIC_SITE_URL, process.env.NODE_ENV === "production");
   if (!origin) return [];
   const now = new Date();

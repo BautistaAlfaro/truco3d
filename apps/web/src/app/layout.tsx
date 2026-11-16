@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./launch-growth.css";
+import { isSearchPreview } from "../lib/deployment-stage";
 
 const base = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
 
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
   title: { default: "Liar's Truco — Truco argentino 3D", template: "%s | Liar's Truco" },
   description: "Jugá al Truco argentino online con amigos en una pulpería 3D. La beta pública está prevista para diciembre de 2026.",
   applicationName: "Liar's Truco",
-  robots: { index: true, follow: true },
+  robots: isSearchPreview(process.env) ? { index: false, follow: false } : { index: true, follow: true },
   icons: { icon: "/launch/scene.svg" }
 };
 
