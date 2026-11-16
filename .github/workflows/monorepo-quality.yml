@@ -1,0 +1,53 @@
+name: Monorepo Quality Gates
+
+on:
+  pull_request:
+    branches:
+      - main
+      - feat/cinematic-launch-landing
+      - feat/launch-growth-pack
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck / Tests / Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - name: Install workspace
+        run: pnpm install --frozen-lockfile
+      - name: Check TypeScript
+        run: pnpm typecheck
+      - name: Run all workspace tests
+        run: pnpm test
+      - name: Run optional Node tool tests
+        shell: bash
+        run: |
+          shopt -s nullglob
+          specs=(scripts/*.test.mjs)
+          if (( ${#specs[@]} > 0 )); then
+            node --test "${specs[@]}"
+          else
+            echo "No standalone script tests in this branch"
+          fi
+      - name: Build all packages
+        run: pnpm build
