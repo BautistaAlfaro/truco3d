@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Script from "next/script";
+import { readAnalyticsPreference, saveAnalyticsPreference } from "../lib/analytics-consent-storage";
 
 const GA_ID = process.env.NEXT_PUBLIC_GA4_ID ?? "";
 
@@ -15,22 +16,27 @@ declare global {
 
 export function trackLandingEvent(eventName: LandingEvent) {
   // Never transmit emails, room codes, cards or other private data.
-  if (typeof window !== "undefined" && window.localStorage.getItem("liars_analytics_consent") === "yes") {
+  if (typeof window !== "undefined" && readAnalyticsPreference(safeStorage()) === "yes") {
     window.gtag?.("event", eventName);
   }
+}
+
+function safeStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try { return window.localStorage; } catch { return null; }
 }
 
 export function AnalyticsConsent({ pageType = "landing" }: { pageType?: "landing" | "seo" }) {
   const [decision, setDecision] = useState<"yes" | "no" | null>(null);
   useEffect(() => {
-    const value = window.localStorage.getItem("liars_analytics_consent");
-    setDecision(value === "yes" || value === "no" ? value : null);
+    setDecision(readAnalyticsPreference(safeStorage()));
   }, []);
 
   if (!GA_ID) return null;
   const choose = (value: "yes" | "no") => {
-    window.localStorage.setItem("liars_analytics_consent", value);
+    saveAnalyticsPreference(safeStorage(), value);
     (window as unknown as Record<string, boolean>)["ga-disable-" + GA_ID] = value === "no";
+    if (value === "no") window.gtag?.("consent", "update", { analytics_storage: "denied" });
     setDecision(value);
   };
 
