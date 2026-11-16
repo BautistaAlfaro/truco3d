@@ -4,6 +4,7 @@ import express, { Express } from "express";
 import { Server as SocketIOServer } from "socket.io";
 import { RoomManager } from "./domain/room-manager.js";
 import { SocketGateway } from "./network/socket-gateway.js";
+import { isAllowedBrowserOrigin, parseAllowedOrigins } from "./origin-policy.js";
 
 export interface ServerInstance {
   app: Express;
@@ -13,23 +14,14 @@ export interface ServerInstance {
   socketGateway: SocketGateway;
 }
 
-export function parseAllowedOrigins(rawOrigin?: string): string[] {
-  if (!rawOrigin || !rawOrigin.trim()) {
-    return ["http://localhost:3000"];
-  }
-  return rawOrigin
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-}
+export { parseAllowedOrigins } from "./origin-policy.js";
 
 export function createServer(): ServerInstance {
   const app = express();
-  const allowedOrigins = parseAllowedOrigins(process.env.CLIENT_ORIGIN);
-  const corsOrigin = allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins;
+  const clientOrigins = parseAllowedOrigins(process.env.CLIENT_ORIGIN, process.env.NODE_ENV === "production");
 
   app.use(cors({
-    origin: corsOrigin,
+    origin: clientOrigins,
     credentials: true
   }));
   app.use(express.json());
@@ -60,13 +52,15 @@ export function createServer(): ServerInstance {
 
   const io = new SocketIOServer(httpServer, {
     cors: {
-      origin: corsOrigin,
+      origin: clientOrigins,
       methods: ["GET", "POST"],
       credentials: true
     },
     // A Truco command is tiny: reject unbounded Engine.IO packets before parsing.
     maxHttpBufferSize: 16 * 1024,
     perMessageDeflate: false,
+    // Engine.IO can upgrade to WebSocket; the CORS response alone does not reject origins.
+    allowRequest: (req, callback) => callback(null, isAllowedBrowserOrigin(req.headers.origin, clientOrigins)),
     pingInterval: 10000,
     pingTimeout: 5000
   });
