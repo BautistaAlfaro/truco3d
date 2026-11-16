@@ -19,17 +19,17 @@ export const RussianRouletteOverlay: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 pointer-events-none flex flex-col items-center justify-between p-8 bg-radial-vignette select-none">
       {/* Top Warning Banner */}
-      <div className="pulperia-panel border-2 border-[#c23b4b] px-6 py-3 rounded-2xl shadow-[0_0_40px_rgba(143,37,50,0.6)]">
+      <div className="pulperia-panel border-2 border-[#c23b4b] px-6 py-3 rounded-xl shadow-[0_0_40px_rgba(143,37,50,0.6)]">
         <div className="flex items-center justify-center gap-2">
           <AlertTriangle className="w-5 h-5 text-rose-400" />
-          <h2 className="text-[#f3e6cc] font-serif font-black tracking-[0.18em] text-base uppercase text-center">
+          <h2 className="text-[#f5e6ca] font-display tracking-[0.12em] text-xl uppercase text-center">
             Castigo: Ruleta Rusa Clandestina
           </h2>
           <AlertTriangle className="w-5 h-5 text-rose-400" />
         </div>
-        <p className="text-xs text-rose-200 font-mono text-center mt-1">
+        <p className="text-xs text-rose-200 text-center mt-1">
           El revólver apunta a:{" "}
-          <span className="font-bold text-[#f3e6cc] underline underline-offset-2">
+          <span className="font-bold text-[#ff9b54] underline underline-offset-2">
             {targetPlayer?.displayName || "Jugador"}
           </span>
         </p>

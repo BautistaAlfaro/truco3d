@@ -93,14 +93,14 @@ export const ScoreBoard: React.FC = () => {
       aria-label="Tanteador de la Partida"
       className="fixed top-4 right-4 z-20 flex flex-col gap-2 select-none pointer-events-auto"
     >
-      <div className="pulperia-panel rounded-2xl p-3.5 text-[#f3e6cc] w-[280px]">
+      <div className="pulperia-panel rounded-xl p-3.5 text-[#f5e6ca] w-[280px]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#c59b4f]/25 pb-2 mb-2.5">
+        <div className="flex items-center justify-between border-b border-[#8d603b]/40 pb-2 mb-2.5">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono tracking-[0.2em] text-[#c59b4f] font-bold uppercase">
+            <span className="text-[10px] tracking-[0.2em] text-[#ff9b54] font-bold uppercase">
               Sala {roomCode || "—"}
             </span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#0f3b28] border border-[#c59b4f]/40 text-[#f3e6cc] font-mono">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#18110d] border border-[#8d603b]/60 text-[#f5e6ca] font-bold tabular-nums">
               {target} PTS
             </span>
           </div>
@@ -110,7 +110,7 @@ export const ScoreBoard: React.FC = () => {
             aria-label="Configuración"
             title="Configuración"
             onClick={() => setSettingsOpen(true)}
-            className="p-1 rounded-lg text-[#bfa984] hover:text-[#f3e6cc] hover:bg-[#2a1810] transition"
+            className="p-1 rounded-lg text-[#c1b7a5] hover:text-[#f5e6ca] hover:bg-[#312015] transition"
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -120,20 +120,20 @@ export const ScoreBoard: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className={`mb-2.5 px-2.5 py-1.5 rounded-xl border flex items-center justify-between gap-2 text-[11px] font-mono transition-colors ${
+          className={`mb-2.5 px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[11px] transition-colors ${
             isMyTurn && gameState.phase === "PLAYING_HAND"
-              ? "bg-[#0f3b28]/90 border-[#c59b4f] text-[#f3e6cc] shadow-[0_0_16px_rgba(197,155,79,0.28)]"
-              : "bg-[#120a06]/85 border-[#c59b4f]/30 text-[#e3be74]"
+              ? "bg-[#193225]/90 border-[#ff9b54]/80 text-[#f5e6ca] shadow-[0_0_16px_rgba(255,155,84,0.22)]"
+              : "bg-[#100c0a]/90 border-[#8d603b]/45 text-[#ff9b54]"
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 isMyTurn && gameState.phase === "PLAYING_HAND"
-                  ? "bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+                  ? "bg-[#ff9b54] animate-pulse shadow-[0_0_8px_rgba(255,155,84,0.9)]"
                   : isTurnTeamMine
-                  ? "bg-emerald-400/70"
-                  : "bg-[#c59b4f]"
+                  ? "bg-emerald-400/80"
+                  : "bg-[#a1744c]"
               }`}
             />
             <span className="truncate font-bold">{turnHeadline}</span>
@@ -153,40 +153,40 @@ export const ScoreBoard: React.FC = () => {
 
         {/* Nos vs Ellos Scores */}
         <div className="grid grid-cols-2 gap-3 text-center">
-          <div className="flex flex-col border-r border-[#c59b4f]/20 pr-2">
+          <div className="flex flex-col border-r border-[#8d603b]/35 pr-2">
             <div className="flex items-center justify-center gap-1">
-              <span className="text-[11px] tracking-wider font-bold text-emerald-300">
+              <span className="text-[11px] tracking-[0.12em] font-bold text-[#ff9b54]">
                 NOSOTROS
               </span>
-              <span className="text-[9px] font-mono text-[#bfa984]">
+              <span className="text-[9px] text-[#c1b7a5]">
                 ({getStageLabel(myScore)})
               </span>
             </div>
-            <span className="text-3xl font-serif font-black tabular-nums text-[#f3e6cc] mt-0.5">
+            <span className="text-4xl font-display tabular-nums text-[#f5e6ca] mt-0.5 leading-none">
               {myScore}
             </span>
           </div>
 
           <div className="flex flex-col pl-2">
             <div className="flex items-center justify-center gap-1">
-              <span className="text-[11px] tracking-wider font-bold text-rose-300">
+              <span className="text-[11px] tracking-[0.12em] font-bold text-[#c1b7a5]">
                 ELLOS
               </span>
-              <span className="text-[9px] font-mono text-[#bfa984]">
+              <span className="text-[9px] text-[#c1b7a5]">
                 ({getStageLabel(oppScore)})
               </span>
             </div>
-            <span className="text-3xl font-serif font-black tabular-nums text-[#d7c6a5] mt-0.5">
+            <span className="text-4xl font-display tabular-nums text-[#dec69f] mt-0.5 leading-none">
               {oppScore}
             </span>
           </div>
         </div>
 
         {/* Hand / Trick Winner Breakdown (Baza 1 / 2 / 3) */}
-        <div className="mt-2.5 pt-2.5 border-t border-[#c59b4f]/20">
-          <div className="flex items-center justify-between mb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#bfa984]">
+        <div className="mt-2.5 pt-2.5 border-t border-[#8d603b]/35">
+          <div className="flex items-center justify-between mb-1.5 text-[10px] uppercase tracking-[0.16em] text-[#c1b7a5]">
             <span>Mano #{gameState.roundNumber}</span>
-            <span className="text-[#c59b4f]">Bazas</span>
+            <span className="text-[#ff9b54] font-bold">Bazas</span>
           </div>
 
           <div className="grid grid-cols-3 gap-1.5" aria-label="Bazas de la mano">

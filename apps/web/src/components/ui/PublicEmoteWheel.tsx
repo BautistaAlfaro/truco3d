@@ -159,15 +159,15 @@ export const PublicEmoteWheel: React.FC = () => {
           aria-live="polite"
           className="fixed top-3 left-3 lg:top-16 lg:left-1/2 lg:-translate-x-1/2 z-40 pointer-events-none select-none max-w-[54vw] lg:max-w-md"
         >
-          <div className="pulperia-panel rounded-2xl px-4 py-2 flex items-center gap-3 border-[#c59b4f]/80 shadow-[0_0_24px_rgba(197,155,79,0.28)]">
-            <div className="p-1.5 rounded-xl bg-[#0f3b28] border border-[#c59b4f]/50">
+          <div className="pulperia-panel rounded-xl px-4 py-2 flex items-center gap-3 border-[#ff9b54]/70 shadow-[0_0_24px_rgba(255,155,84,0.22)]">
+            <div className="p-1.5 rounded-lg bg-[#18110d] border border-[#8d603b]">
               {activeSpec.renderIcon()}
             </div>
             <div className="text-left">
-              <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#e3be74] font-bold">
+              <div className="text-[11px] uppercase tracking-[0.16em] text-[#ff9b54] font-bold">
                 {activePublicEmote.senderDisplayName} · {activeSpec.label}
               </div>
-              <div className="text-xs italic text-[#f3e6cc]">{activeSpec.phrase}</div>
+              <div className="text-xs italic text-[#f5e6ca]">{activeSpec.phrase}</div>
             </div>
           </div>
         </div>

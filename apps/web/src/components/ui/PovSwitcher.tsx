@@ -56,13 +56,13 @@ export const PovSwitcher: React.FC = () => {
       aria-label="Selector de Cámara POV"
       className="fixed left-4 top-1/2 -translate-y-1/2 z-20 flex flex-col items-start select-none pointer-events-auto"
     >
-      <div className="pulperia-panel p-2.5 rounded-2xl flex flex-col gap-2 min-w-[182px]">
-        <div className="flex items-center justify-between gap-2 px-1 pb-1.5 border-b border-[#c59b4f]/20 text-[10px]">
-          <div className="flex items-center gap-1.5 font-mono font-bold tracking-[0.18em] uppercase text-[#c59b4f]">
-            <Camera className="w-3.5 h-3.5 text-[#c59b4f]" />
+      <div className="pulperia-panel p-2.5 rounded-xl flex flex-col gap-2 min-w-[182px]">
+        <div className="flex items-center justify-between gap-2 px-1 pb-1.5 border-b border-[#8d603b]/40 text-[10px]">
+          <div className="flex items-center gap-1.5 font-bold tracking-[0.18em] uppercase text-[#ff9b54]">
+            <Camera className="w-3.5 h-3.5 text-[#ff9b54]" />
             <span>Cámaras</span>
           </div>
-          <span className="text-[9px] text-[#bfa984]/75 font-mono">[1-3]</span>
+          <span className="text-[9px] text-[#c1b7a5] font-bold">[1-3]</span>
         </div>
 
         <div
@@ -82,18 +82,18 @@ export const PovSwitcher: React.FC = () => {
                 aria-checked={isActive}
                 {...checkedAttrs(isActive)}
                 onClick={() => setActivePov(id)}
-                className={`group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-left text-xs transition-all border ${
+                className={`group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-all border ${
                   isActive
-                    ? "bg-[#0f3b28] border-[#c59b4f] text-[#f3e6cc] font-bold shadow-md"
-                    : "bg-[#120a06]/80 hover:bg-[#23140d] border-[#c59b4f]/20 text-[#bfa984] hover:text-[#f3e6cc]"
+                    ? "bg-[#18110d] border-[#ff9b54] text-[#f5e6ca] font-bold shadow-md"
+                    : "bg-[#100c0a]/80 hover:bg-[#23140d] border-[#8d603b]/35 text-[#c1b7a5] hover:text-[#f5e6ca]"
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className={`flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-mono font-bold shrink-0 ${
+                    className={`flex items-center justify-center w-5 h-5 rounded text-[10px] font-bold shrink-0 ${
                       isActive
-                        ? "bg-[#c59b4f] text-[#1a0f0a]"
-                        : "bg-[#1a0f0a] text-[#c59b4f] border border-[#c59b4f]/30"
+                        ? "bg-[#ff9b54] text-[#21130b]"
+                        : "bg-[#18110d] text-[#ff9b54] border border-[#8d603b]/50"
                     }`}
                   >
                     {id}

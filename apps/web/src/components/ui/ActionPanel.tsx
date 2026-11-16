@@ -190,7 +190,7 @@ export const ActionPanel: React.FC = () => {
     >
       {/* Subtle Pending/Response Status Pill */}
       {(isPending || awaitingOpponentResponse) && (
-        <div className="px-3 py-1 rounded-full bg-[#1a0f0a]/95 border border-[#c59b4f]/55 text-[10px] font-mono uppercase tracking-[0.18em] text-[#e3be74] shadow-lg">
+        <div className="px-3 py-1 rounded-lg bg-[#130d09]/95 border border-[#8d603b] text-[10px] font-bold uppercase tracking-[0.16em] text-[#ff9b54] shadow-lg">
           {isPending
             ? "Enviando jugada..."
             : "Esperando respuesta al canto..."}
@@ -199,16 +199,16 @@ export const ActionPanel: React.FC = () => {
 
       {/* Response Bar (Quiero / No Quiero) */}
       {isResponding && (
-        <div className="pulperia-panel rounded-2xl px-4 py-2.5 flex flex-col items-center gap-2 border-[#c59b4f]/80 shadow-[0_0_30px_rgba(197,155,79,0.22)]">
+        <div className="pulperia-panel rounded-xl px-4 py-2.5 flex flex-col items-center gap-2 border-[#ff9b54]/70 shadow-[0_0_30px_rgba(255,155,84,0.18)]">
           {pendingCallLabel && (
-            <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.2em]">
-              <span className="text-[#e3be74] font-bold">
+            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em]">
+              <span className="text-[#ff9b54] font-bold">
                 {pendingCallerName
                   ? `${pendingCallerName} cantó ${pendingCallLabel}`
                   : `Canto pendiente: ${pendingCallLabel}`}
               </span>
               {pendingPointsAtStake ? (
-                <span className="px-1.5 py-0.5 rounded bg-[#0f3b28] border border-[#c59b4f]/45 text-[#f3e6cc]">
+                <span className="px-1.5 py-0.5 rounded bg-[#18110d] border border-[#8d603b] text-[#f5e6ca] font-bold">
                   {pendingPointsAtStake} pts
                 </span>
               ) : null}
@@ -221,11 +221,11 @@ export const ActionPanel: React.FC = () => {
                 type="button"
                 disabled={isPending}
                 onClick={() => handleAction("accept_call")}
-                className="flex items-center gap-2 px-5 py-2 rounded-xl pulperia-baize-surface hover:brightness-115 active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-serif font-black tracking-wider text-xs transition"
+                className="flex items-center gap-2 px-5 py-2 rounded-lg fl-btn-primary active:scale-95 disabled:opacity-40 font-display tracking-wider text-sm transition"
               >
-                <Check className="w-4 h-4 text-emerald-300 stroke-[2.75]" />
+                <Check className="w-4 h-4 text-[#21130b] stroke-[2.75]" />
                 <span>QUIERO</span>
-                <kbd className="ml-0.5 text-[10px] px-1.5 py-0.5 rounded bg-[#091c13]/80 border border-[#c59b4f]/30 text-[#e3be74] font-mono">
+                <kbd className="ml-0.5 text-[10px] px-1.5 py-0.5 rounded bg-black/20 text-[#21130b] font-sans font-bold">
                   ESPACIO / Y
                 </kbd>
               </button>
@@ -236,11 +236,11 @@ export const ActionPanel: React.FC = () => {
                 type="button"
                 disabled={isPending}
                 onClick={() => handleAction("reject_call")}
-                className="flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-b from-[#7a1e2a] to-[#56131c] hover:brightness-115 active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-serif font-black tracking-wider text-xs border border-[#c59b4f]/40 shadow-lg transition"
+                className="flex items-center gap-2 px-5 py-2 rounded-lg bg-gradient-to-b from-[#8f2532] to-[#5e141e] hover:brightness-115 active:scale-95 disabled:opacity-40 text-[#f5e6ca] font-display tracking-wider text-sm border border-[#a37a4f]/60 shadow-lg transition"
               >
                 <X className="w-4 h-4 text-rose-200 stroke-[2.5]" />
                 <span>NO QUIERO</span>
-                <kbd className="ml-0.5 text-[10px] px-1.5 py-0.5 rounded bg-black/40 border border-[#c59b4f]/25 text-[#f3e6cc]/90 font-mono">
+                <kbd className="ml-0.5 text-[10px] px-1.5 py-0.5 rounded bg-black/40 border border-[#8d603b]/50 text-[#f5e6ca]/90 font-sans font-bold">
                   [N]
                 </kbd>
               </button>
@@ -251,13 +251,13 @@ export const ActionPanel: React.FC = () => {
 
       {/* Main Action Bar */}
       {hasMainBarActions && (
-        <div className="pulperia-panel rounded-2xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+        <div className="pulperia-panel rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
           {actions.canCallTruco && (
             <button
               type="button"
               disabled={isPending}
               onClick={() => handleAction("call_truco")}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#c59b4f] to-[#9b7430] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[#1a0f0a] font-serif font-black text-xs tracking-wider border border-[#f3e6cc]/40 shadow-md transition"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg fl-btn-primary active:scale-95 disabled:opacity-40 font-display text-sm tracking-wider shadow-md transition"
             >
               <span>TRUCO</span>
               <kbd className="text-[9px] px-1 py-0.5 rounded bg-[#1a0f0a]/20 font-mono">
@@ -270,10 +270,10 @@ export const ActionPanel: React.FC = () => {
               type="button"
               disabled={isPending}
               onClick={() => handleAction("call_retruco")}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#b07b2c] to-[#82551b] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-serif font-black text-xs tracking-wider border border-[#c59b4f] shadow-md transition"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg fl-btn-primary active:scale-95 disabled:opacity-40 font-display text-sm tracking-wider shadow-md transition"
             >
               <span>RETRUCO</span>
-              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/30 font-mono">
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/20 font-sans font-bold">
                 [T]
               </kbd>
             </button>
@@ -283,10 +283,10 @@ export const ActionPanel: React.FC = () => {
               type="button"
               disabled={isPending}
               onClick={() => handleAction("call_vale_cuatro")}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#8f2532] to-[#5e141e] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-serif font-black text-xs tracking-wider border border-[#c59b4f] shadow-lg transition"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-b from-[#8f2532] to-[#5e141e] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[#f5e6ca] font-display text-sm tracking-wider border border-[#ff9b54] shadow-lg transition"
             >
               <span>VALE CUATRO</span>
-              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 font-mono">
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 font-sans font-bold">
                 [T]
               </kbd>
             </button>
@@ -297,10 +297,10 @@ export const ActionPanel: React.FC = () => {
               type="button"
               disabled={isPending}
               onClick={() => handleAction("call_envido")}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0f3b28] hover:bg-[#165439] active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-bold text-xs tracking-wide border border-[#c59b4f]/50 transition"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#193225] hover:bg-[#224734] active:scale-95 disabled:opacity-40 text-[#f5e6ca] font-display text-sm tracking-wider border border-[#8d603b] transition"
             >
               <span>ENVIDO</span>
-              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 text-[#e3be74] font-mono">
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 text-[#ff9b54] font-sans font-bold">
                 [E]
               </kbd>
             </button>
@@ -310,10 +310,10 @@ export const ActionPanel: React.FC = () => {
               type="button"
               disabled={isPending}
               onClick={() => handleAction("call_real_envido")}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0f3b28] hover:bg-[#165439] active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-bold text-xs tracking-wide border border-[#c59b4f]/70 transition"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#193225] hover:bg-[#224734] active:scale-95 disabled:opacity-40 text-[#f5e6ca] font-display text-sm tracking-wider border border-[#ff9b54]/70 transition"
             >
               <span>REAL ENVIDO</span>
-              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 text-[#e3be74] font-mono">
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 text-[#ff9b54] font-sans font-bold">
                 [E]
               </kbd>
             </button>
@@ -323,10 +323,10 @@ export const ActionPanel: React.FC = () => {
               type="button"
               disabled={isPending}
               onClick={() => handleAction("call_falta_envido")}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-b from-[#164f36] to-[#0b2a1c] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-black text-xs tracking-wide border border-[#c59b4f] transition"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gradient-to-b from-[#214734] to-[#13291e] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[#f5e6ca] font-display text-sm tracking-wider border border-[#ff9b54] transition"
             >
               <span>FALTA ENVIDO</span>
-              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 text-[#e3be74] font-mono">
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 text-[#ff9b54] font-sans font-bold">
                 [E]
               </kbd>
             </button>
@@ -337,11 +337,11 @@ export const ActionPanel: React.FC = () => {
               type="button"
               disabled={isPending}
               onClick={() => handleAction("fold")}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1a0f0a] hover:bg-[#2a1810] active:scale-95 disabled:opacity-40 text-[#d7c6a5] hover:text-[#f3e6cc] font-semibold text-xs tracking-wide border border-[#c59b4f]/30 transition"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg fl-btn-secondary active:scale-95 disabled:opacity-40 font-bold text-xs tracking-wider transition"
             >
-              <Flag className="w-3.5 h-3.5 text-[#bfa984]" />
+              <Flag className="w-3.5 h-3.5 text-[#c1b7a5]" />
               <span>AL MAZO</span>
-              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 font-mono">
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 text-[#c1b7a5] font-sans font-bold">
                 [M]
               </kbd>
             </button>
@@ -354,11 +354,11 @@ export const ActionPanel: React.FC = () => {
                 audioManager.playUiClick();
                 setSignalMenuOpen(!isSignalMenuOpen);
               }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#271710] hover:bg-[#362016] active:scale-95 text-[#e3be74] font-bold text-xs border border-[#c59b4f]/55 transition"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg fl-btn-secondary active:scale-95 text-[#ff9b54] font-bold text-xs tracking-wider transition"
             >
-              <Eye className="w-3.5 h-3.5 text-[#c59b4f]" />
+              <Eye className="w-3.5 h-3.5 text-[#ff9b54]" />
               <span>SEÑAS</span>
-              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/40 font-mono text-[#c59b4f]">
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/40 font-sans font-bold text-[#ff9b54]">
                 [Q]
               </kbd>
             </button>
@@ -370,11 +370,11 @@ export const ActionPanel: React.FC = () => {
               audioManager.playUiClick();
               setEmoteWheelOpen(!isEmoteWheelOpen);
             }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#271710] hover:bg-[#362016] active:scale-95 text-[#e3be74] font-bold text-xs border border-[#c59b4f]/55 transition"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg fl-btn-secondary active:scale-95 text-[#ff9b54] font-bold text-xs tracking-wider transition"
           >
-            <Smile className="w-3.5 h-3.5 text-[#c59b4f]" />
+            <Smile className="w-3.5 h-3.5 text-[#ff9b54]" />
             <span>GESTOS</span>
-            <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/40 font-mono text-[#c59b4f]">
+            <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/40 font-sans font-bold text-[#ff9b54]">
               [G]
             </kbd>
           </button>

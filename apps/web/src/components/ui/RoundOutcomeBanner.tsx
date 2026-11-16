@@ -162,7 +162,7 @@ export const RoundOutcomeBanner: React.FC = () => {
 
         {/* Bazas Breakdown */}
         <div className="pulperia-card-inset rounded-xl p-3 space-y-2 mb-3">
-          <span className="text-[10px] font-bold text-[#c59b4f] uppercase tracking-[0.2em] block font-mono">
+          <span className="text-[10px] font-bold text-[#ff9b54] uppercase tracking-[0.2em] block">
             Resultado de las Bazas
           </span>
           <div className="grid grid-cols-3 gap-2 text-center">

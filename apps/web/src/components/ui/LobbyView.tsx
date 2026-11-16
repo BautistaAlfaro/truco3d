@@ -556,14 +556,14 @@ export const LobbyView: React.FC = () => {
       <div className="pulperia-title-scrim w-full md:w-[540px] h-full flex flex-col justify-between p-6 sm:p-10 pointer-events-auto overflow-y-auto pulperia-scroll">
         {/* Top Crest */}
         <div className="pt-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1a0f0a]/90 border border-[#c59b4f]/45 text-[10px] font-mono uppercase tracking-[0.26em] text-[#c59b4f]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#130d09]/95 border border-[#8d603b] text-[10px] font-bold uppercase tracking-[0.24em] text-[#ff9b54]">
             <span>Pulpería Noir · 3D</span>
           </div>
-          <h1 className="mt-4 text-4xl sm:text-5xl font-serif font-black tracking-[0.06em] text-[#f3e6cc] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)] leading-none">
+          <h1 className="mt-4 text-5xl sm:text-6xl font-display uppercase tracking-[0.02em] text-[#f5e6ca] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)] leading-none">
             LIAR&apos;S TRUCO
           </h1>
-          <div className="w-28 h-[2px] bg-gradient-to-r from-[#c59b4f] to-transparent my-3" />
-          <p className="text-sm font-serif italic text-[#bfa984] max-w-sm leading-relaxed">
+          <div className="w-28 h-[2px] bg-gradient-to-r from-[#ff9b54] to-transparent my-3" />
+          <p className="text-sm text-[#c1b7a5] max-w-sm leading-relaxed">
             Naipes criollos, señas al compañero y pólvora fría bajo la luz del farol.
           </p>
         </div>
@@ -588,7 +588,7 @@ export const LobbyView: React.FC = () => {
           <div>
             <label
               htmlFor="pulperia-alias"
-              className="block text-[10px] font-mono uppercase tracking-[0.22em] text-[#c59b4f] mb-1.5"
+              className="block text-[10px] font-bold uppercase tracking-[0.22em] text-[#ff9b54] mb-1.5"
             >
               Tu Apodo en la Mesa
             </label>
@@ -599,7 +599,7 @@ export const LobbyView: React.FC = () => {
               placeholder="Ej: Santos Vega"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#120a06]/90 border border-[#c59b4f]/35 text-[#f3e6cc] placeholder-[#bfa984]/45 text-sm font-serif focus:outline-none focus:border-[#c59b4f] transition shadow-inner"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-[#18110d] border border-[#725238] text-[#f5e6ca] placeholder-[#c1b7a5]/50 text-sm focus:outline-none focus:border-[#ff9b54] transition shadow-inner"
             />
           </div>
 

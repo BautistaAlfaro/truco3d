@@ -66,16 +66,16 @@ export const DemoGuideOverlay: React.FC<DemoGuideOverlayProps> = ({
   return (
     <aside
       aria-label="Guía de La Mano Perfecta"
-      className="fixed top-3 left-3 z-30 w-[calc(100vw-24px)] max-w-[300px] sm:max-w-sm pulperia-panel rounded-2xl border-[#c59b4f]/70 text-[#f3e6cc] shadow-2xl pointer-events-auto"
+      className="fixed top-3 left-3 z-30 w-[calc(100vw-24px)] max-w-[300px] sm:max-w-sm pulperia-panel rounded-xl border-[#8d603b] text-[#f5e6ca] shadow-2xl pointer-events-auto"
     >
-      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#c59b4f]/25">
+      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#8d603b]/40">
         <div className="flex items-center gap-2 min-w-0">
-          <Sparkles className="w-4 h-4 text-[#e3be74] shrink-0" />
+          <Sparkles className="w-4 h-4 text-[#ff9b54] shrink-0" />
           <div className="truncate">
-            <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#e3be74]">
+            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ff9b54]">
               La Mano Perfecta · Paso {stepNumber}/4
             </div>
-            <h1 className="text-xs sm:text-sm font-serif font-bold truncate">{stepTitle}</h1>
+            <h1 className="text-base sm:text-lg font-display uppercase tracking-wide truncate text-[#f5e6ca]">{stepTitle}</h1>
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
