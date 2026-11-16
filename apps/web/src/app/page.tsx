@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { FigmaLaunchButtons, FigmaLaunchCountdown } from "./figma-launch-client";
 import { PulperiaHeroVideo } from "./pulperia-hero-video";
 import "./figma-launch.css";
+import { WaitlistSignup } from "./waitlist-signup";
+import { LaunchTrailer, DonRenzoEasterEgg } from "./launch-interactions";
+import { AnalyticsConsent } from "./launch-analytics";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Liar's Truco — No es suerte. Es saber mentir.",
@@ -28,6 +32,7 @@ export default function LandingPage() {
       <section className="fl-launch" aria-labelledby="fl-headline">
         <div className="fl-stage">
           <PulperiaHeroVideo />
+          <DonRenzoEasterEgg />
           <div className="fl-top-shadow" aria-hidden="true" />
           <div className="fl-bottom-fade" aria-hidden="true" />
           <div className="fl-side-vignette" aria-hidden="true" />
@@ -60,8 +65,23 @@ export default function LandingPage() {
         <p className="fl-overline">MUY PRONTO · BETA GRATUITA</p>
         <h2 id="fl-about-title">EL TRUCO DE SIEMPRE.<br/><em>EN OTRA MESA.</em></h2>
         <p>Envido, retruco, vale cuatro y esa confianza que solo tenés cuando no te queda nada. Liar's Truco lleva el Truco argentino a una pulpería 3D para jugar con tus amigos, de a dos o de a cuatro.</p>
+        <LaunchTrailer />
         <a href="#lanzamiento" className="fl-backlink">VOLVER AL CONTADOR ↑</a>
       </section>
+
+      <WaitlistSignup />
+
+      <section className="lg-seo-links" aria-labelledby="seo-links-title">
+        <p className="fl-overline">APRENDÉ ANTES DE SENTARTE</p>
+        <h2 id="seo-links-title">EL TRUCO NO SE IMPROVISA.</h2>
+        <nav aria-label="Guías del Truco argentino">
+          <Link href="/reglas-del-truco">REGLAS DEL TRUCO</Link>
+          <Link href="/valor-de-las-cartas">VALOR DE LAS CARTAS</Link>
+          <Link href="/calcular-envido">CALCULADORA DE ENVIDO</Link>
+          <Link href="/senas-del-truco">SEÑAS DEL TRUCO</Link>
+        </nav>
+      </section>
+      <AnalyticsConsent />
     </main>
   );
 }

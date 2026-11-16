@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { trackLandingEvent } from "./launch-analytics";
 
 const LAUNCH_AT = Date.UTC(2026, 11, 1, 3, 0, 0); // 01/12/2026 00:00 ART (UTC-3).
 const GAME_LIVE = process.env.NEXT_PUBLIC_LIARS_TRUCO_LIVE === "true";
+const WAITLIST_LIVE = process.env.NEXT_PUBLIC_WAITLIST_ENABLED === "true";
 
 const label = (n: number) => String(n).padStart(2, "0");
 
@@ -59,11 +61,12 @@ export function FigmaLaunchButtons() {
     const text = "No es suerte. Es saber mentir. Liar's Truco abre el 1 de diciembre. ¿Nos sentamos a jugar? " + url;
     window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
     setShared(true);
+    trackLandingEvent("share_whatsapp");
   };
 
   return (
     <div className="fl-actions">
-      <a className="fl-cta fl-cta-primary" href={GAME_LIVE ? "/jugar" : calendar.toString()} target={GAME_LIVE ? undefined : "_blank"} rel={GAME_LIVE ? undefined : "noopener noreferrer"}>
+      <a className="fl-cta fl-cta-primary" href={GAME_LIVE ? "/jugar" : WAITLIST_LIVE ? "#lista-de-espera" : calendar.toString()} target={GAME_LIVE || WAITLIST_LIVE ? undefined : "_blank"} rel={GAME_LIVE || WAITLIST_LIVE ? undefined : "noopener noreferrer"} onClick={() => trackLandingEvent(GAME_LIVE ? "click_play" : WAITLIST_LIVE ? "waitlist_cta" : "click_calendar")}>
         {GAME_LIVE ? "ENTRAR A LA PULPERÍA" : "RESERVÁ TU LUGAR EN LA MESA"}
       </a>
       <a className="fl-cta fl-cta-outline" href="#el-juego">CONOCÉ EL JUEGO</a>
