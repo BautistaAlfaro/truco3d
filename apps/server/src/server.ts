@@ -33,6 +33,14 @@ export function createServer(): ServerInstance {
     });
   });
 
+  // Readiness is deliberately separate from /health for deployment health checks.
+  // In-memory game state does not depend on a database; do not claim external
+  // services are ready here.
+  app.get("/ready", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json({ ready: true, service: "liars-truco-server" });
+  });
+
   const httpServer = http.createServer(app);
 
   const io = new SocketIOServer(httpServer, {
