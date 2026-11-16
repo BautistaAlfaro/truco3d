@@ -48,6 +48,17 @@ export class RoomManager {
     }
 
     const timer = setTimeout(() => {
+      const room = this.rooms.get(roomId);
+      if (!room) return;
+      // A quiet human-only match may legitimately take >15 minutes. Keep
+      // it alive while at least one human remains connected. Disconnected
+      // matches, finished matches, and abandoned lobbies still expire.
+      const connectedHumanInMatch = room.status === "PLAYING" &&
+        room.players.some(player => player.connected && !player.id.startsWith("bot_"));
+      if (connectedHumanInMatch) {
+        this.resetRoomInactivityTimer(roomId);
+        return;
+      }
       this.destroyRoom(roomId);
     }, RoomManager.ROOM_INACTIVITY_TTL_MS);
 
