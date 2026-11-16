@@ -74,7 +74,7 @@ export function inspectReleaseEnv(env, target = "frontend") {
         addError("CLIENT_ORIGIN","All allowed origins must be explicit HTTPS URLs without wildcards/paths.");
       }
       if (target === "combined" && validOrigin(env.NEXT_PUBLIC_SITE_URL) &&
-          !origins.includes(env.NEXT_PUBLIC_SITE_URL)) {
+          !origins.some(origin => new URL(origin).origin === new URL(env.NEXT_PUBLIC_SITE_URL).origin)) {
         addError("CLIENT_ORIGIN","Must include NEXT_PUBLIC_SITE_URL (the deployed frontend origin).");
       }
     }
