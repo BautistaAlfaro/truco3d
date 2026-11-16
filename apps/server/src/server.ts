@@ -41,6 +41,9 @@ export function createServer(): ServerInstance {
       methods: ["GET", "POST"],
       credentials: true
     },
+    // A Truco command is tiny: reject unbounded Engine.IO packets before parsing.
+    maxHttpBufferSize: 16 * 1024,
+    perMessageDeflate: false,
     pingInterval: 10000,
     pingTimeout: 5000
   });
