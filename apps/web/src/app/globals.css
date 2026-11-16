@@ -204,3 +204,105 @@ body { overflow-x: hidden; overflow-y: auto; user-select: auto; }
  .launch-character{grid-template-columns:1fr;} .launch-character-visual{min-height:340px;border-right:0;border-bottom:1px solid #67472e;} .launch-character-emblem{font-size:260px;} .launch-character-copy{padding:65px 24px 75px;} .launch-character-corner{top:45px;left:40px;} .launch-character-art-label{right:40px;bottom:45px;} .launch-final{padding:85px 24px;} .launch-footer{flex-direction:column;align-items:flex-start;gap:15px;}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto;} .launch-page *, .launch-page *::before, .launch-page *::after {animation-duration:.01ms!important;transition-duration:.01ms!important;}}
+
+
+/* PRELAUNCH FEATURE IMAGE: exact user-selected Google Flow composition.
+   Run scripts/install-launch-hero.ps1 on Windows to install the local file.
+   The original SVG remains underneath as a graceful fallback until then. */
+.launch-hero {
+  height: auto;
+  min-height: 0;
+  padding: 108px clamp(17px, 4vw, 58px) 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  background: radial-gradient(ellipse at 50% 25%, #301a14 0%, #130c09 55%, #0b0807 100%);
+}
+.launch-hero::before {
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(0deg, #100b08 0%, transparent 15%, transparent 82%, #0b08075c 100%);
+}
+.launch-hero-light {
+  z-index: 1;
+  background: radial-gradient(ellipse at 50% 32%, #e39b5524 0%, transparent 55%);
+}
+.launch-hero-art {
+  position: relative;
+  inset: auto;
+  order: 0;
+  z-index: 0;
+  width: min(100%, 1190px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-height: 65vh;
+  border: 1px solid #9a69484d;
+  border-radius: 14px;
+  box-shadow: 0 12px 85px #030202bc, 0 0 0 8px #a66d2710;
+  background-color: #1c120d;
+  background-image: url('/launch/hero-pulperia.png'), url('/launch/scene.svg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+.launch-hero-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(0deg, #0e090a5c, transparent 26%, transparent 75%, #0a060720);
+  pointer-events: none;
+}
+.launch-hero-content {
+  position: relative;
+  z-index: 2;
+  order: 1;
+  width: min(100%, 980px);
+  padding: 29px 12px 76px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.launch-page h1 {
+  font-size: clamp(54px, 7.5vw, 116px);
+  line-height: 1.08;
+  letter-spacing: -.06em;
+  margin: 11px 0 8px;
+}
+.launch-eyebrow {
+  justify-content: center;
+  font-size: 10px;
+}
+.launch-chapter { display: none; }
+.launch-hero-subtitle { margin-top: 8px; }
+.launch-hero-description { max-width: 610px; margin: 18px 0 22px; }
+.launch-hero-bottom {
+  position: relative;
+  inset: auto;
+  order: 2;
+  align-self: stretch;
+  padding: 0 4px 20px;
+  margin: -21px 0 0;
+  font-size: 9px;
+  pointer-events: none;
+}
+.launch-hero-bottom span { color: #a58f75; }
+.launch-timer-section { padding-top: 95px; }
+@media (max-width: 700px) {
+  .launch-hero { height: auto; min-height: 0; padding: 86px 12px 0; }
+  .launch-hero-art {
+    background-position: 50% center;
+    width: 100%;
+    max-height: none;
+    opacity: 1;
+    border-radius: 9px;
+  }
+  .launch-hero::before { background: linear-gradient(0deg, #100b08, transparent 22%); }
+  .launch-hero-content { padding: 28px 12px 66px; }
+  .launch-page h1 { font-size: clamp(46px, 11vw, 70px); white-space: nowrap; }
+  .launch-hero-description { max-width: 95%; }
+  .launch-hero-bottom { display: none; }
+}
