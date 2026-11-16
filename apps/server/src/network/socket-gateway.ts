@@ -12,6 +12,7 @@ import {
   PlayerLookPayloadSchema,
   SendChatPayloadSchema,
   SendEmotePayloadSchema,
+  SetReadyPayloadSchema,
   SendSignalPayloadSchema,
   SignalType
 } from "@liars-truco/shared";
@@ -251,7 +252,7 @@ export class SocketGateway {
     });
 
     // 3. Set Ready & Start Game
-    socket.on("set_ready", async (payload: { ready: boolean }, ack?: (res: any) => void) => {
+    socket.on("set_ready", async (payload: unknown, ack?: (res: any) => void) => {
       try {
         const session = this.socketSessions.get(socket.id);
         if (!session) return;
@@ -259,7 +260,8 @@ export class SocketGateway {
         const room = this.roomManager.findRoom(session.roomId);
         if (!room) return;
 
-        const allReady = room.setPlayerReady(session.playerId, payload.ready);
+        const validated = SetReadyPayloadSchema.parse(payload);
+        const allReady = room.setPlayerReady(session.playerId, validated.ready);
         this.broadcastLobbyUpdate(room);
 
         if (allReady) {
