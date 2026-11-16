@@ -152,7 +152,8 @@ export class GameRoom {
 
   public reconnectPlayer(sessionToken: string, newSocketId: string): ConnectedPlayer {
     const player = this.players.find(p => p.sessionToken === sessionToken);
-    if (!player) {
+    if (!player || player.id.startsWith("bot_")) {
+      // Bot tokens are internal implementation details, never valid credentials.
       throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Player session not found");
     }
 
