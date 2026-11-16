@@ -52,7 +52,7 @@ export default function HomePage() {
   }, [isPlaying, roomCode, setCurrentScreen]);
 
   return (
-    <main className="relative w-screen h-screen bg-[#1a0f0a] overflow-hidden select-none">
+    <main id="contenido-principal" className="relative w-screen h-screen bg-[#1a0f0a] overflow-hidden select-none">
       {/* 3D WebGL Pulpería Canvas */}
       <GameScene />
 
