@@ -988,3 +988,16 @@
 | **LT-061** | Ethical Monetization Hooks (`ADS_ENABLED=false`, Zero Real-Money Wagering) | P1 | `frontend-ui` | `DONE` | Ninguna | `monetization.ts` bloquea anuncios con `ADS_ENABLED=false` y prohibe apuestas reales (`ALLOW_REAL_MONEY_WAGERING=false`). |
 | **LT-062** | Launch Plan, SEO Strategy, Growth/Marketing Kit, Monetization & Go/No-Go Docs | P0 | `coordinator` | `DONE` | `LT-056`..`LT-061` | 5 documentos creados en `docs/` cubriendo cronograma 16 Nov–1 Dic, guión 15s + 5 Shorts y auditoría de licencias. |
 | **LT-063** | Real Cloud Deploy (HTTPS/WSS), Custom Domain, Google Search Console & Private Beta Sign-off | P0 | `coordinator` + Human | `READY` *(Awaiting Approval)* | `LT-057`..`LT-062`, `LT-045` | Requiere aprobación explícita de despliegue/dominio para desplegar staging/producción y verificar WSS + Search Console en vivo. |
+
+---
+
+## Milestone Beta Polish, Demo & Interactive Academy (`LT-064`..`LT-067`)
+
+| ID | Título | Prioridad | Owner | Estado | Dependencias | Aceptación verificable |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **LT-065** | POV Camera, 3D Proportions, Hand Placement & Mobile HUD Overlap Fix | P0 | `integration3d` + `frontend-ui` | `DONE` | `LT-058` | POV 1–3 calibrados (`CameraController.tsx`, `GameScene.tsx`), mano elevada sobre dock inferior (`LocalPlayerHand.tsx`), `PlayZone`/`PlayedCards` centrados, toast de gestos y botones móviles sin solapamiento (`PublicEmoteWheel.tsx`, `ChatSidebar.tsx`, `CharacterSelectorModal.tsx`). Verificado con `typecheck`, `test` (63/63), `build`, `/browser` (Desktop 1366x768, 468x844, 390x844) y `docs/POV_CAMERA_AUDIT.md`. |
+| **LT-066** | Free Public Beta Deployment Prep (Vercel Next.js + Render Free Socket.io) | P0 | `gameplay` + `coordinator` | `READY` | `LT-057`, `LT-065` | `apps/server/package.json` y `Dockerfile` apuntando a `dist/src/index.js`, `render.yaml` + `vercel.json` listos para URLs temporales sin planes pagos ni ads, `docs/DEPLOYMENT.md` completo y `/health` verificado. |
+| **LT-064** | "La Mano Perfecta" (`/demo`) — Guided 2v2 Playable Demo vs 3 Bots | P0 | `gameplay` + `frontend-ui` | `READY` | `LT-065` | Modo `DEMO_GUIDED_MATCH` con mano inicial `1_espada, 7_espada, 6_espada` (33 Envido), sin cartas duplicadas, `DemoBotPolicy` aislada, `/demo` con overlay guiado y CTA a `/jugar`. |
+| **LT-067A** | Academia Interactiva MVP (Comparador, Calculadora Visual, Simulador de Cantos y Señas) | P1 | `frontend-ui` + `gameplay` | `READY` | `LT-064`, `LT-065` | Herramientas interactivas conectadas a `@liars-truco/shared` (`game-core`) en `/valor-de-las-cartas`, `/calcular-envido`, `/reglas-del-truco` y `/senas-del-truco` + docs de arquitectura. |
+| **LT-067B** | Academia Post-Lanzamiento: Desafíos Tácticos y Escenarios de Mentira | P2 | `frontend-ui` | `BACKLOG` | `LT-067A` | Documentado en `docs/ACADEMY_MASTER_PLAN.md` (post-lanzamiento). |
+| **LT-067C** | Academia Post-Lanzamiento: Replays 3D de Manos Históricas con Don Renzo | P2 | `integration3d` | `BACKLOG` | `LT-067B` | Documentado en `docs/ACADEMY_MASTER_PLAN.md` (post-lanzamiento). |

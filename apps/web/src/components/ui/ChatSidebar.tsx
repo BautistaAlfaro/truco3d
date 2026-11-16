@@ -276,11 +276,11 @@ export const ChatSidebar: React.FC = () => {
         <button
           type="button"
           onClick={() => setChatOpen(true)}
-          className="fixed left-0 bottom-8 pointer-events-auto pulperia-panel border-l-0 pl-3 pr-3.5 py-2.5 rounded-r-2xl flex items-center gap-2 transition active:scale-95 group z-30"
+          className="fixed left-0 bottom-[74px] sm:bottom-8 pointer-events-auto pulperia-panel border-l-0 pl-2.5 sm:pl-3 pr-3 sm:pr-3.5 py-2 sm:py-2.5 rounded-r-2xl flex items-center gap-2 transition active:scale-95 group z-30"
           title="Abrir Bitácora y Chat (Enter)"
         >
           <MessageSquare className="w-4 h-4 text-[#c59b4f] group-hover:scale-110 transition-transform" />
-          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#f3e6cc]">
+          <span className="hidden sm:inline text-[11px] font-mono font-bold uppercase tracking-wider text-[#f3e6cc]">
             Bitácora
           </span>
           {unreadCount > 0 && (

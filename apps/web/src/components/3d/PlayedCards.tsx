@@ -23,9 +23,9 @@ const SEAT_ORIGINS: Record<0 | 1 | 2 | 3, [number, number, number]> = {
 };
 
 const BAZA_PILE_SLOTS: Record<1 | 2 | 3, [number, number, number]> = {
-  1: [-0.37, 0.002, -0.24],
-  2: [-0.40, 0.002, -0.05],
-  3: [-0.37, 0.002, 0.14]
+  1: [-0.34, 0.002, -0.22],
+  2: [-0.37, 0.002, -0.04],
+  3: [-0.34, 0.002, 0.14]
 };
 
 interface AnimatedTrickCardProps {

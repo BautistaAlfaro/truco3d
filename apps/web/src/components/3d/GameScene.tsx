@@ -122,7 +122,7 @@ export const GameScene: React.FC = () => {
 
       <Canvas
         shadows
-        camera={{ position: [0, 0.42, 1.06], fov: 54 }}
+        camera={{ position: [0, 0.50, 0.98], fov: 52, near: 0.05, far: 45 }}
         className="w-full h-full"
       >
         <color attach="background" args={["#090706"]} />

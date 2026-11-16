@@ -35,33 +35,33 @@ export const POV_PRESETS: Record<number, PovPreset> = {
     id: 1,
     name: "Ojo de Jugador",
     shortName: "Jugador",
-    description: "Primera persona sentada frente a la mesa con cartas y rival claros.",
-    baseCam: [0, 0.42, 1.06],
-    baseLook: [0, 0.02, -0.55],
-    fov: 54
+    description: "Primera persona sentada frente a la mesa con cartas abajo y paño despejado.",
+    baseCam: [0, 0.50, 0.98],
+    baseLook: [0, -0.02, -0.44],
+    fov: 52
   },
   2: {
     id: 2,
     name: "Cinematográfica",
     shortName: "Cinemática",
     description: "Plano amplio de la pulpería enmarcando todos los asientos y la barra.",
-    baseCam: [0, 0.70, 1.40],
-    baseLook: [0, 0.08, -0.65],
-    fov: 60
+    baseCam: [0, 0.72, 1.38],
+    baseLook: [0, 0.06, -0.60],
+    fov: 58
   },
   3: {
     id: 3,
     name: "Táctica Cenital",
     shortName: "Mesa",
     description: "Vista táctica elevada sobre el paño, bazas y mano sin recortar cabezas.",
-    baseCam: [0, 1.15, 0.95],
-    baseLook: [0, 0.04, -0.28],
-    fov: 56
+    baseCam: [0, 1.12, 0.88],
+    baseLook: [0, 0.02, -0.22],
+    fov: 54
   }
 };
 
 export const CameraController: React.FC = () => {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const currentLook = useGameStore((s) => s.currentLook);
   const setCurrentLook = useGameStore((s) => s.setCurrentLook);
   const activePov = useGameStore((s) => s.activePov);
@@ -69,6 +69,7 @@ export const CameraController: React.FC = () => {
   const setCurrentScreen = useGameStore((s) => s.setCurrentScreen);
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
+  const reduceEffects = useGameStore((s) => s.accessibilitySettings.reduceEffects);
 
   const directorStateRef = useRef<CameraDirectorState>("DEFAULT");
   const stateTimerRef = useRef<number>(0);
@@ -76,11 +77,11 @@ export const CameraController: React.FC = () => {
   const prevPovRef = useRef<number>(activePov);
   const povSwitchedRef = useRef<boolean>(false);
 
-  const currentLookAt = useRef(new THREE.Vector3(0, 0.02, -0.55));
-  const currentCamPos = useRef(new THREE.Vector3(0, 0.42, 1.06));
+  const currentLookAt = useRef(new THREE.Vector3(0, -0.02, -0.44));
+  const currentCamPos = useRef(new THREE.Vector3(0, 0.50, 0.98));
   const targetPosRef = useRef(new THREE.Vector3());
   const targetLookRef = useRef(new THREE.Vector3());
-  const targetFov = useRef<number>(54);
+  const targetFov = useRef<number>(52);
   const lastEmittedLook = useRef<string>("1,1");
   const throttleTimer = useRef<number>(0);
 
@@ -411,18 +412,22 @@ export const CameraController: React.FC = () => {
         break;
       }
       case "VALE_CUATRO": {
-        targetPos.z -= 0.22;
-        targetPos.y -= 0.02;
-        targetLook.y += 0.07;
-        targetCameraFov = Math.max(40, activePreset.fov - 7);
-        const shake = (Math.random() - 0.5) * 0.012;
-        targetPos.x += shake;
-        targetPos.y += shake * 0.5;
+        targetPos.z -= reduceEffects ? 0.08 : 0.22;
+        targetPos.y -= reduceEffects ? 0.0 : 0.02;
+        targetLook.y += 0.06;
+        targetCameraFov = Math.max(40, activePreset.fov - (reduceEffects ? 2 : 7));
+        if (!reduceEffects) {
+          const shake = (Math.random() - 0.5) * 0.012;
+          targetPos.x += shake;
+          targetPos.y += shake * 0.5;
+        }
         break;
       }
       case "ROUND_RESULT": {
-        const t = now * 0.001;
-        targetPos.x += Math.sin(t * 0.8) * 0.04;
+        if (!reduceEffects) {
+          const t = now * 0.001;
+          targetPos.x += Math.sin(t * 0.8) * 0.035;
+        }
         targetLook.y += 0.02;
         break;
       }
@@ -441,6 +446,12 @@ export const CameraController: React.FC = () => {
       }
       default:
         break;
+    }
+
+    // Adapt FOV smoothly on narrow mobile portrait viewports so cards and table stay framed
+    const aspect = size.height > 0 ? size.width / size.height : 16 / 9;
+    if (aspect < 0.85) {
+      targetCameraFov = Math.min(64, targetCameraFov + (0.85 - aspect) * 14);
     }
 
     const lerpRate = Math.min(1, delta * 5.5);

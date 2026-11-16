@@ -13,10 +13,10 @@ export const PLAY_SECTOR_TRANSFORMS: Record<
   0 | 1 | 2 | 3,
   { pos: [number, number, number]; rotZ: number; label: string }
 > = {
-  0: { pos: [0, 0.002, 0.175], rotZ: 0.04, label: "South" },
-  1: { pos: [-0.20, 0.002, 0], rotZ: -0.38, label: "West" },
-  2: { pos: [0, 0.002, -0.175], rotZ: -0.04, label: "North" },
-  3: { pos: [0.20, 0.002, 0], rotZ: 0.38, label: "East" }
+  0: { pos: [0, 0.002, 0.155], rotZ: 0.04, label: "South" },
+  1: { pos: [-0.185, 0.002, 0], rotZ: -0.38, label: "West" },
+  2: { pos: [0, 0.002, -0.155], rotZ: -0.04, label: "North" },
+  3: { pos: [0.185, 0.002, 0], rotZ: 0.38, label: "East" }
 };
 
 export const PlayZone: React.FC<PlayZoneProps> = ({ isHighlight = false, is2v2 = false }) => {

@@ -157,7 +157,7 @@ export const PublicEmoteWheel: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none"
+          className="fixed top-3 left-3 lg:top-16 lg:left-1/2 lg:-translate-x-1/2 z-40 pointer-events-none select-none max-w-[54vw] lg:max-w-md"
         >
           <div className="pulperia-panel rounded-2xl px-4 py-2 flex items-center gap-3 border-[#c59b4f]/80 shadow-[0_0_24px_rgba(197,155,79,0.28)]">
             <div className="p-1.5 rounded-xl bg-[#0f3b28] border border-[#c59b4f]/50">

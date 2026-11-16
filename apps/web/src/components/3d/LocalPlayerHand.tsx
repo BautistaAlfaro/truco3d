@@ -27,7 +27,7 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
   canPlay,
   playableCardIds
 }) => {
-  const { camera, raycaster, pointer } = useThree();
+  const { camera, raycaster, pointer, size } = useThree();
   const pendingActionId = useGameStore((s) => s.pendingActionId);
   const activePov = useGameStore((s) => s.activePov);
 
@@ -150,11 +150,11 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
         return { posX: 0, posY: 0, posZ: 0, rotZ: 0, rotY: 0 };
       }
       const offset = index - centerIndex;
-      const posX = offset * 0.082;
-      const posY = -Math.abs(offset) * 0.009;
-      const posZ = Math.abs(offset) * 0.008;
-      const rotZ = -offset * 0.11;
-      const rotY = offset * 0.045;
+      const posX = offset * 0.072;
+      const posY = -Math.abs(offset) * 0.008;
+      const posZ = Math.abs(offset) * 0.007;
+      const rotZ = -offset * 0.095;
+      const rotY = offset * 0.04;
       return { posX, posY, posZ, rotZ, rotY };
     },
     [centerIndex]
@@ -168,22 +168,30 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
       const t = state.clock.getElapsedTime();
       const breathOffset = Math.sin(t * 1.8) * 0.0025;
 
+      const aspect = size.height > 0 ? size.width / size.height : 16 / 9;
+      const isPortrait = aspect < 0.85;
+      const handScale = isPortrait ? 0.84 : 0.92;
+
       let targetX = 0;
-      let targetY = 0.195;
-      let targetZ = 0.68;
-      let targetRotX = -0.22;
+      let targetY = isPortrait ? 0.165 : 0.175;
+      let targetZ = isPortrait ? 0.63 : 0.61;
+      let targetRotX = -0.3;
 
       if (activePov === 2) {
         targetX = 0;
-        targetY = 0.21;
-        targetZ = 0.72;
-        targetRotX = -0.26;
+        targetY = 0.215;
+        targetZ = 0.7;
+        targetRotX = -0.32;
       } else if (activePov === 3) {
         targetX = 0;
-        targetY = 0.22;
-        targetZ = 0.26;
-        targetRotX = -0.78;
+        targetY = 0.24;
+        targetZ = 0.34;
+        targetRotX = -0.82;
       }
+
+      handGroupRef.current.scale.setScalar(
+        THREE.MathUtils.lerp(handGroupRef.current.scale.x, handScale, lerpAlpha)
+      );
 
       handGroupRef.current.position.x = THREE.MathUtils.lerp(
         handGroupRef.current.position.x,
