@@ -17,6 +17,9 @@ export function PulperiaHeroVideo() {
         void video.play().catch(() => undefined);
       }
     };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      video.pause();
+    }
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
