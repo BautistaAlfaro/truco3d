@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   const contact = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
   return (
-    <main className="lg-legal">
+    <main id="contenido-principal" className="lg-legal">
       <Link href="/">← LIAR'S TRUCO</Link>
       <h1>PRIVACIDAD Y DATOS.</h1>
       <p>Última actualización: noviembre de 2026.</p>

@@ -22,7 +22,7 @@ export function SeoShell({ children, current }: { children: React.ReactNode; cur
     ]
   } : null;
 
-  return <main className="seo-page">
+  return <main id="contenido-principal" className="seo-page">
     {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{
       __html: JSON.stringify(structuredData).replace(/</g, "\\u003c")
     }} />}

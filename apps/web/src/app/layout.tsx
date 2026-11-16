@@ -16,5 +16,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#100c0a" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="es-AR"><body className="antialiased bg-[#100c0a] text-[#f3e8d0]">{children}</body></html>;
+  return <html lang="es-AR"><body className="antialiased bg-[#100c0a] text-[#f3e8d0]"><a className="lt-skip-link" href="#contenido-principal">Saltar al contenido principal</a>{children}</body></html>;
 }

@@ -26,7 +26,7 @@ export function ConfirmationForm({ token }: { token: string }) {
   }
 
   return (
-    <main className="lg-confirm-page">
+    <main id="contenido-principal" className="lg-confirm-page">
       <div className="lg-confirm-card">
         <p>LIAR'S TRUCO · LA PRIMERA MESA</p>
         <h1>CONFIRMÁ TU <em>ASIENTO.</em></h1>

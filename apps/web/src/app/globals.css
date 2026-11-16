@@ -304,3 +304,8 @@ body { overflow-x: hidden; overflow-y: auto; user-select: auto; }
   .launch-hero-description { max-width: 95%; }
   .launch-hero-bottom { display: none; }
 }
+
+/* Accessible skip navigation visible only on keyboard focus. */
+.lt-skip-link{position:fixed;top:0;left:12px;z-index:9999;transform:translateY(-160%);padding:12px 18px;background:#edb077;color:#1b1009;font-weight:800;transition:transform .1s}
+.lt-skip-link:focus-visible{transform:translateY(12px);outline:3px solid #fff}
+@media(prefers-reduced-motion:reduce){.lt-skip-link{transition:none}}
