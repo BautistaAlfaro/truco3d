@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { MatchConfig } from "@liars-truco/shared";
 import { GameRoom } from "./game-room.js";
 
@@ -43,7 +43,8 @@ export class RoomManager {
     }
     if (code === null) throw new Error("Could not allocate a unique room code");
 
-    const roomId = `room_${randomUUID()}`;
+    // Keep under JoinRoomPayloadSchema roomId max length (32 characters).
+    const roomId = `room_${randomBytes(12).toString("hex")}`;
     const room = new GameRoom(roomId, code, config);
 
     this.rooms.set(roomId, room);
