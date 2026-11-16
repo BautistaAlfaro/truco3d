@@ -26,4 +26,14 @@ describe("active multiplayer room TTL",()=>{
     vi.advanceTimersByTime(15*60*1000);
     expect(manager.findRoom(room.roomId)).toBeNull();
   });
+  it("caps even connected active matches at two hours to avoid resource retention",()=>{
+    vi.useFakeTimers();
+    const manager=new RoomManager();
+    const room=manager.createRoom({mode:"1V1",targetScore:15});
+    room.addPlayer("p0","A","socket0","token0");
+    room.addPlayer("p1","B","socket1","token1");
+    room.startGame();
+    vi.advanceTimersByTime(2*60*60*1000+1000);
+    expect(manager.findRoom(room.roomId)).toBeNull();
+  });
 });
