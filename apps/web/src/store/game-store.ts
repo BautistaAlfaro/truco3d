@@ -229,6 +229,16 @@ export const useGameStore = create<GameStoreState>((set) => ({
     })),
   resetGame: () =>
     set({
+      // Leaving a room invalidates its credentials and any seat-specific
+      // state; the transport itself may remain connected.
+      sessionToken: null,
+      playerId: null,
+      displayName: "",
+      teamId: null,
+      seat: null,
+      playerLooks: {},
+      currentLook: { row: 1, col: 1 },
+      signalCooldownUntil: 0,
       roomId: null,
       roomCode: null,
       lobbyInfo: null,
