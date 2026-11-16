@@ -9,6 +9,7 @@ import {
   socketClient
 } from "../../network/socket-client";
 import { trackEvent } from "../../lib/analytics";
+import { pickTrucoQuip } from "../../presentation/truco-quips";
 
 const SUIT_LABELS: Record<string, string> = {
   ESPADA: "Espada",
@@ -139,15 +140,15 @@ export const RoundOutcomeBanner: React.FC = () => {
                 </span>
               </div>
 
-              <div className="mt-1.5 flex items-center justify-center gap-2 text-[10px] font-mono">
-                <span className="px-2 py-0.5 rounded bg-[#120a06] border border-[#c59b4f]/35 text-[#bfa984]">
+              <div className="mt-1.5 flex items-center justify-center gap-2 text-[10px]">
+                <span className="px-2 py-0.5 rounded bg-[#18110d] border border-[#8d603b]/60 text-[#c1b7a5]">
                   Mano #{gameState.roundNumber} · {trucoLevelLabel}
                 </span>
                 {!isRoundTie && (
                   <span
                     className={`px-2 py-0.5 rounded border font-bold ${
                       wonRound
-                        ? "bg-[#0f3b28] border-emerald-400/50 text-emerald-200"
+                        ? "bg-[#193225] border-emerald-400/50 text-emerald-200"
                         : "bg-[#4f1219] border-rose-400/50 text-rose-200"
                     }`}
                   >
@@ -156,6 +157,11 @@ export const RoundOutcomeBanner: React.FC = () => {
                   </span>
                 )}
               </div>
+              {!isRoundTie && (
+                <p className="mt-2 text-[11px] italic text-[#dec69f]">
+                  &ldquo;{pickTrucoQuip(wonRound ? "ROUND_WIN" : "ROUND_LOSS", gameState.roundNumber)}&rdquo;
+                </p>
+              )}
             </div>
           )}
         </div>

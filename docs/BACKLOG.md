@@ -12,16 +12,12 @@
 
 | BACKLOG | READY | IN PROGRESS | IN REVIEW | DONE | SUPERSEDED / ABSORBED |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **LT-009** Bar Zones & Lighting QA *(V2.4)* | **LT-051** Frases & Reacciones Truco *(V2.3)* | *(empty)* | *(empty)* | **LT-001**..**LT-008** Baseline, Privacy & Reconnect Tests | **LT-013** → *Superseded by LT-039/LT-040* |
-| **LT-010** Audio & Soundscape QA *(V2.4)* | **LT-054** Auditoría WebGL & Purga Pop-Culture *(V2.5)* | | | **LT-037**..**LT-044** V1/V2 Polish & Disconnect Recovery | **LT-015** → *Absorbed by V1/V2 UI* |
-| **LT-011** Roulette & Match End QA *(V2.1/V2.4)* | **LT-063** Real Hosting Deploy & Search Console *(Awaiting User Approval)* | | | **LT-045** Multi-Client 1v1/2v2 E2E (Zero Bots) | **LT-017** → *Absorbed by Don Renzo V3* |
-| **LT-012** Full E2E Playable Sign-off *(V2.1)* | | | | **LT-046**..**LT-048** Baraja Meme 40 Cartas (Manifest, Piloto & Atlas) | **LT-018** → *Absorbed by LT-039/LT-040* |
-| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | | | | **LT-049** Emotes `PresentationEvent` + Accesibilidad | **LT-020** → *Absorbed by LT-041* |
-| **LT-016** Asset Manifest *(V2.5)* | | | | **LT-050** Rueda Gestos Públicos + Don Renzo V3 | **LT-021** → *Absorbed by v1-vertical-slice* |
-| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | | | | **LT-056**..**LT-062** Public Beta Prep, SEO, GA4 & Monetization | **LT-029** → *Absorbed by LT-038/LT-042* |
-| **LT-025** Pop-Culture Purge *(Parcial · Pre-AdSense)* | | | | | |
-| **LT-026**..**LT-028**, **LT-030**..**LT-031** *(V3.0)* | | | | | |
-| **LT-033**..**LT-036**, **LT-052**..**LT-053**, **LT-055** | | | | | |
+| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | **LT-054** Auditoría WebGL & Purga Pop-Culture *(V2.5)* | *(empty)* | *(empty)* | **LT-001**..**LT-012** Core, Privacy, Reconnect, Lighting, Audio & Full E2E | **LT-013** → *Superseded by LT-039/LT-040* |
+| **LT-016** Asset Manifest *(V2.5)* | **LT-063** Real Hosting Deploy & Search Console *(Awaiting User Approval)* | | | **LT-037**..**LT-044** V1/V2 Polish & Disconnect Recovery | **LT-015** → *Absorbed by V1/V2 UI* |
+| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | **LT-068** Bot Skill Tiers & Random Matchmaking *(Futuro)* | | | **LT-045**..**LT-051**, **LT-053**, **LT-055** E2E, Baraja Meme, Emotes, Quips, Foley & A11y | **LT-017** → *Absorbed by Don Renzo V3* |
+| **LT-025** Pop-Culture Purge *(Parcial · Registry/Bots OK)* | | | | **LT-056**..**LT-062**, **LT-064**..**LT-067A** Public Beta, Demo 3D & Academia MVP | **LT-018** → *Absorbed by LT-039/LT-040* |
+| **LT-026**..**LT-028**, **LT-030**..**LT-031** *(V3.0)* | | | | | **LT-020** → *Absorbed by LT-041* |
+| **LT-033**..**LT-036**, **LT-052**, **LT-067B/C** | | | | | **LT-021**, **LT-029** → *Absorbed by V1/V2* |
 
 ---
 
@@ -942,7 +938,7 @@
   - **Prioridad:** MEDIA | **Dependencias:** `LT-038`, `LT-040` | **Owner:** `dev3d` + `integration3d`
   - **Módulos:** `assets-src/blender/el_zorro_v3_final.blend`, `CharacterAnimationController.ts`, `PlayedCards.tsx`
   - **Complejidad:** Media | **Riesgo técnico:** Bajo
-- **`LT-053` — Foley Físico de Naipes/Mesa/Sillas y Pulido Fino de Cámaras/HUD**
+- **`LT-053` — Foley Físico de Naipes/Mesa/Sillas y Pulido Fino de Cámaras/HUD** *(Estado: `DONE` — `AudioManager.ts`, `CameraController.tsx`, `ScoreBoard.tsx` unificados con landing)*
   - **Prioridad:** MEDIA | **Dependencias:** `LT-052` | **Owner:** `integration3d` + `frontend-ui`
   - **Módulos:** `AudioManager.ts`, `CameraController.tsx`, `ScoreBoard.tsx`
   - **Complejidad:** Baja | **Riesgo técnico:** Bajo
@@ -952,7 +948,7 @@
   - **Prioridad:** MEDIA | **Dependencias:** `LT-048` | **Owner:** `integration3d` + `dev3d`
   - **Módulos:** `apps/web/public/models/`, `docs/ASSET_MANIFEST.md`
   - **Complejidad:** Media | **Riesgo técnico:** Medio (compresión glTF sin romper morph targets)
-- **`LT-055` — Accesibilidad `@ui-sdk/core`, Benchmark Multi-Equipo y Regresión E2E**
+- **`LT-055` — Accesibilidad `@ui-sdk/core`, Benchmark Multi-Equipo y Regresión E2E** *(Estado: `DONE` — `usePulperiaRovingFocus`, `landing-skip-link`, `trailer-focus`, 143/143 tests pasando)*
   - **Prioridad:** MEDIA | **Dependencias:** `LT-054` | **Owner:** `verifier` + `frontend-ui`
   - **Módulos:** `apps/web/src/components/ui/`, suite E2E
   - **Complejidad:** Media | **Riesgo técnico:** Bajo
@@ -971,7 +967,7 @@
 | 6 | `LT-048` | V2.2 | Producción de las 40 ilustraciones completas en Three.js | `DONE` |
 | 7 | `LT-049` | V2.3 | Contrato `PresentationEvent` para emotes públicos + toggle accesibilidad | `DONE` |
 | 8 | `LT-050` | V2.3 | Rueda de gestos públicos `[G]` + animaciones aditivas en Don Renzo V3 | `DONE` |
-| 9 | `LT-051` | V2.3 | Frases argentinas originales y reacciones breves de Truco | `READY` |
+| 9 | `LT-051` | V2.3 | Frases argentinas originales y reacciones breves de Truco | `DONE` |
 
 
 ---
@@ -1001,3 +997,4 @@
 | **LT-067A** | Academia Interactiva MVP (Comparador, Calculadora Visual, Simulador de Cantos y Señas) | P1 | `frontend-ui` + `gameplay` | `DONE` | `LT-064`, `LT-065` | `academy-engine.ts` conectado a `@liars-truco/shared` (`academy-engine.test.ts` 4/4), 4 módulos interactivos en `/valor-de-las-cartas`, `/calcular-envido`, `/reglas-del-truco` y `/senas-del-truco` + docs `ACADEMY_MASTER_PLAN.md`, `TRUCO_RULES_REFERENCE.md`, `SEO_CONTENT_ARCHITECTURE.md`, `INTERACTIVE_LEARNING_MODULES.md`. |
 | **LT-067B** | Academia Post-Lanzamiento: Desafíos Tácticos y Escenarios de Mentira | P2 | `frontend-ui` | `BACKLOG` | `LT-067A` | Documentado en `docs/ACADEMY_MASTER_PLAN.md` (post-lanzamiento). |
 | **LT-067C** | Academia Post-Lanzamiento: Replays 3D de Manos Históricas con Don Renzo | P2 | `integration3d` | `BACKLOG` | `LT-067B` | Documentado en `docs/ACADEMY_MASTER_PLAN.md` (post-lanzamiento). |
+| **LT-068** | Bot Difficulty Tiers, Distinct Skills & Random Matchmaking (`Novato` / `Astuto` / `Taimado` / `Leyenda`) | P1 | `gameplay` + `frontend-ui` | `BACKLOG` | `LT-045` | Cada bot posee nivel de dificultad y habilidades diferenciadas (frecuencia de farol/mentira, lectura de envido, agresividad de retruco, lectura de señas en 2v2, gestión de pardas) y en partidas rápidas contra bots te toca un rival/compañero aleatorio (mostrando su perfil/estilo en mesa). |
