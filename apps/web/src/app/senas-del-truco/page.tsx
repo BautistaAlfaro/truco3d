@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SeoShell } from "../seo-shell";
+import { SenasTrainerWidget } from "../../components/academy/SenasTrainerWidget";
 
 export const metadata: Metadata = {
   title: "Señas del Truco argentino: guía de gestos tradicionales",
@@ -30,6 +31,7 @@ export default function SenasPage() {
             Las convenciones pueden variar según la mesa o la región.
           </p>
         </header>
+        <SenasTrainerWidget />
         <table>
           <thead>
             <tr>

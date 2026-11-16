@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SeoShell } from "../seo-shell";
+import { TrucoCallSimulator } from "../../components/academy/TrucoCallSimulator";
 
 export const metadata: Metadata = {
   title: "Reglas del Truco argentino: guía para empezar a jugar",
@@ -20,6 +21,7 @@ export default function ReglasPage() {
       <p>La primera baza tiene mucha importancia cuando hay empates. Para aprender qué carta le gana a cuál, consultá nuestra <Link href="/valor-de-las-cartas">tabla de jerarquías</Link>.</p>
       <h2 id="cantos">Truco, Retruco y Vale Cuatro</h2>
       <p>Si nadie canta Truco, la mano vale 1 punto. Al cantar <strong>Truco</strong> y ser aceptado, pasa a valer 2; con <strong>Retruco</strong>, 3; con <strong>Vale Cuatro</strong>, 4. El rival puede aceptar o rechazar. Si rechaza, se anotan los puntos correspondientes al último nivel aceptado o a la base del desafío, según el canto.</p>
+      <TrucoCallSimulator />
       <h2 id="envido">¿Cómo se calcula el Envido?</h2>
       <p>Es un desafío independiente de las bazas, normalmente planteado en la primera. Si tenés dos cartas del mismo palo, sumás sus valores de Envido y 20 puntos. Las figuras (10, 11 y 12) valen 0. Si no tenés dos del mismo palo, tu Envido es el valor más alto de una sola carta.</p>
       <p>Probá los valores con nuestra <Link href="/calcular-envido">calculadora de Envido</Link>.</p>

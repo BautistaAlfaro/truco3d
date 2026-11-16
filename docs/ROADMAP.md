@@ -54,3 +54,11 @@
 **Objetivo:** escalar el elenco y el mundo **solo después** de estabilizar V2.1–V2.5.
 
 - **Alcance:** `LT-014` + `LT-022`..`LT-024` (**El Carpincho**, **El Yaguareté**, **La Lechuza**), `LT-019` / `LT-032` (bancos de voz y lip-sync), `LT-026`..`LT-028` (exterior de pulpería, selector diegético en alcoba), `LT-030`..`LT-031` (expansión de ambientación y cosméticos).
+
+## Beta Launch Polish & Academy Update (Nov 2026)
+
+- **LT-065 (`DONE`)**: POV 1–3 calibration, elevated player hand above bottom HUD dock, centered play zones, and zero-overlap mobile emote toast / side toggles.
+- **LT-066 (`DONE`)**: Free Beta deployment prep (Vercel Next.js + Render Free Docker Socket.io with `dist/src/index.js` + `tsx`, graceful shutdown, `docs/DEPLOYMENT.md`).
+- **LT-064 (`DONE`)**: "La Mano Perfecta" (`/demo`) — 2v2 guided playable demo (`1, 7, 6 de Espadas` = 33 Envido) with `DemoBotPolicy` & `DemoGuideOverlay`.
+- **LT-067A (`DONE`)**: Interactive Academy MVP embedded in `/valor-de-las-cartas`, `/calcular-envido`, `/reglas-del-truco`, and `/senas-del-truco` using `@liars-truco/shared`.
+- **LT-067B / LT-067C (`BACKLOG`)**: Post-launch tactical puzzles and 3D historical hand replays (`docs/ACADEMY_MASTER_PLAN.md`).

@@ -70,3 +70,10 @@
 3. **Baraja estándar**: Actualmente usa naipes españoles procedurales clásicos; la **Baraja Meme Argentina** aún no está diseñada ni integrada (planificada para **V2.2**).
 4. **Expresividad social**: Faltan gestos públicos/comedia separados de las señas privadas (planificado para **V2.3**).
 5. **Personajes secundarios**: Solo Don Renzo V3 está activo; Carpincho, Yaguareté y Lechuza están postergados a **V3.0**.
+
+## Latest Verified Snapshot (`feat/lt064-066-067a`)
+
+- **3D & HUD (`LT-065`)**: Calibrated POV 1–3 and player hand elevation above the bottom action dock; verified at 86–149 FPS with 0 console/HTTP errors.
+- **Free Beta Deploy (`LT-066`)**: `apps/server` `start` and `Dockerfile` fixed to run `node --import tsx dist/src/index.js` with `pnpm-lock.yaml` synced and `/health` verified `200 OK`.
+- **Playable Demo (`LT-064`)**: `/demo` ("La Mano Perfecta") deals `1_espada`, `7_espada`, `6_espada` (33 Envido) in an isolated 2v2 `DEMO_GUIDED_MATCH` room.
+- **Interactive Academy MVP (`LT-067A`)**: 4 engine-backed interactive widgets live on `/valor-de-las-cartas`, `/calcular-envido`, `/reglas-del-truco`, and `/senas-del-truco`.

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SeoShell } from "../seo-shell";
+import { CardComparatorWidget } from "../../components/academy/CardComparatorWidget";
 
 export const metadata: Metadata = {
   title: "Valor de las cartas del Truco argentino: tabla de jerarquía",
@@ -25,6 +26,7 @@ const ranks = [
 export default function ValorPage() {
   return <SeoShell><article>
     <header className="seo-hero"><p className="seo-eyebrow">ORDEN DE MAYOR A MENOR</p><h1>VALOR DE LAS CARTAS.</h1><p>En el Truco argentino, el valor de una carta no se deduce de su número. Estas son las 14 jerarquías de las 40 cartas españolas.</p></header>
+    <CardComparatorWidget />
     <table><thead><tr><th>Posición</th><th>Carta</th><th>Detalle</th></tr></thead><tbody>{ranks.map(row => <tr key={row[0]}>{row.map((value,i) => <td key={i}>{value}</td>)}</tr>)}</tbody></table>
     <h2>¿Qué pasa si tienen la misma jerarquía?</h2><p>La baza es parda: hay empate. El equipo que gana las otras bazas o el orden en que aparecen los empates define quién se lleva la mano.</p>
     <h2>¿La jerarquía sirve para el Envido?</h2><p>No. El Envido utiliza otro cálculo: las figuras valen cero y las cartas del mismo palo pueden sumarse con 20. Usá nuestra calculadora para obtener el valor de tu mano.</p>

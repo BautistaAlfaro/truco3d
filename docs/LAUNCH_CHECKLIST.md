@@ -27,3 +27,11 @@
 - [x] `pnpm test` (`game-core` + `server` + `web` en verde)
 - [x] `pnpm build` (Next.js App Router + Server `tsc` limpios)
 - [x] QA en navegador sobre `http://localhost:3000` (0 errores consola/HTTP)
+
+## Beta Polish & Academy Gates (`LT-064`..`LT-067A`)
+
+- [x] `LT-065` POV 1–3, hand elevation & mobile HUD overlap fixes verified in `/browser`.
+- [x] `LT-066` Render Free (`dist/src/index.js`) + Vercel Free deployment guide (`docs/DEPLOYMENT.md`), zero paid plans, `ADS_ENABLED=false`, `WAITLIST_ENABLED=false`.
+- [x] `LT-064` `/demo` ("La Mano Perfecta") tested in Vitest + `/browser`.
+- [x] `LT-067A` Interactive Academy MVP modules tested in Vitest + `next build` + `/browser`.
+- [ ] **Human Go/No-Go**: Connect Render + Vercel temporary URLs (`CLIENT_ORIGIN`, `NEXT_PUBLIC_GAME_SERVER_URL`) and verify live `wss://`.
