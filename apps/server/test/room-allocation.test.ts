@@ -9,7 +9,8 @@ describe("RoomManager public-beta allocation safeguards", () => {
     const room = manager.createRoom(config);
     try {
       expect(room.code).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
-      expect(room.roomId).toMatch(/^room_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      expect(room.roomId).toMatch(/^room_[0-9a-f]{24}$/);
+      expect(room.roomId.length).toBeLessThanOrEqual(32);
       expect(manager.findRoom(room.code.toLowerCase())).toBe(room);
       expect(manager.findRoom(room.roomId)).toBe(room);
     } finally { manager.destroyRoom(room.roomId); }
