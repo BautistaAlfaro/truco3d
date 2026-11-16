@@ -1,21 +1,19 @@
-﻿import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
+const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
 export const metadata: Metadata = {
-  title: "Liar's Truco — Truco Argentino 3D Multijugador",
-  description: "Truco Argentino multijugador online en tiempo real, atmósfera de terror psicológico y apuestas oscuras."
+  metadataBase: new URL(base),
+  title: { default: "Liar's Truco — Truco argentino 3D", template: "%s | Liar's Truco" },
+  description: "Jugá al Truco argentino online con amigos en una pulpería 3D. La beta pública está prevista para diciembre de 2026.",
+  applicationName: "Liar's Truco",
+  robots: { index: true, follow: true },
+  icons: { icon: "/favicon.ico" }
 };
 
-export default function RootLayout({
-  children
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <html lang="es">
-      <body className="antialiased bg-[#080605] text-[#e7e5e4] w-screen h-screen overflow-hidden">
-        {children}
-      </body>
-    </html>
-  );
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#100c0a" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return <html lang="es-AR"><body className="antialiased bg-[#100c0a] text-[#f3e8d0]">{children}</body></html>;
 }
