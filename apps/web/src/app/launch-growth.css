@@ -72,3 +72,7 @@
 .lg-seo-links nav a{min-height:80px;display:grid;place-items:center;padding:15px;background:#211610;border:1px solid #6d462d;color:#edcba6!important;font-weight:700;letter-spacing:.06em;font-size:12px;transition:background .2s,transform .2s}
 .lg-seo-links nav a:hover{background:#39251a;transform:translateY(-2px)}
 @media(max-width:780px){.lg-seo-links{padding:65px 20px}.lg-seo-links nav{grid-template-columns:repeat(2,minmax(0,1fr))}.lg-seo-links nav a{font-size:11px}}
+
+
+.lg-privacy-trigger{position:fixed;right:12px;bottom:12px;z-index:119;background:#100c0bdc;color:#c9b190;border:1px solid #705338;padding:7px 10px;font-size:9px;letter-spacing:.08em;cursor:pointer;opacity:.7}
+.lg-privacy-trigger:hover,.lg-privacy-trigger:focus-visible{opacity:1}
