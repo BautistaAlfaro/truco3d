@@ -75,6 +75,7 @@ export class SocketGateway {
 
     // 1.1 Create Room With Bot (Instant 1v1 vs Bot)
     socket.on("create_room_with_bot", async (payload: unknown, ack?: (res: any) => void) => {
+      let createdRoomId: string | null = null;
       try {
         const parsed = CreateRoomPayloadSchema.parse(payload);
         const is2v2 = parsed.mode === "2V2";
@@ -83,6 +84,7 @@ export class SocketGateway {
           mode: is2v2 ? "2V2" : "1V1"
         });
 
+        createdRoomId = room.roomId;
         const playerId = `p_${crypto.randomUUID().substring(0, 8)}`;
         const sessionToken = crypto.randomUUID();
 
@@ -113,13 +115,18 @@ export class SocketGateway {
           seat: human.seat
         };
 
-        if (ack) ack(response);
-
-        // Auto start match vs bot immediately
+        // Report success only after match setup is complete.
         const { events } = room.startGame();
+        if (ack) ack(response);
         this.io.to(room.roomId).emit("game_started", { events });
         this.broadcastGameState(room);
+        createdRoomId = null;
       } catch (err: any) {
+        if (createdRoomId) {
+          this.roomManager.destroyRoom(createdRoomId);
+          socket.leave(createdRoomId);
+          this.socketSessions.delete(socket.id);
+        }
         if (ack) ack({ success: false, message: err.message });
       }
     });
