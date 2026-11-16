@@ -15,6 +15,7 @@ import {
 } from "@liars-truco/shared";
 import { GameRoom } from "../domain/game-room.js";
 import { RoomManager } from "../domain/room-manager.js";
+import { ChatCooldown } from "../domain/chat-cooldown.js";
 
 interface SocketSession {
   roomId: string;
@@ -26,6 +27,7 @@ export class SocketGateway {
   private readonly io: SocketIOServer;
   private readonly roomManager: RoomManager;
   private readonly socketSessions: Map<string, SocketSession> = new Map();
+  private readonly chatCooldown = new ChatCooldown();
 
   constructor(io: SocketIOServer, roomManager: RoomManager) {
     this.io = io;
@@ -418,6 +420,8 @@ export class SocketGateway {
         if (!room) return;
 
         const parsed = SendChatPayloadSchema.parse(payload);
+        const text = parsed.text.trim();
+        if (!text || !this.chatCooldown.allow(session.playerId)) return;
         const player = room.players.find((p) => p.id === session.playerId);
         const senderName = player ? player.displayName : "Jugador";
 
@@ -425,7 +429,7 @@ export class SocketGateway {
           id: crypto.randomUUID(),
           senderId: session.playerId,
           senderDisplayName: senderName,
-          text: parsed.text.trim(),
+          text,
           timestamp: Date.now(),
           isSystem: false
         };
@@ -454,6 +458,8 @@ export class SocketGateway {
       }
 
       this.socketSessions.delete(socket.id);
+      // Do not reset cooldown on reconnect: playerId remains stable.
+      // Expired entries are pruned automatically when the map grows.
     });
   }
 
