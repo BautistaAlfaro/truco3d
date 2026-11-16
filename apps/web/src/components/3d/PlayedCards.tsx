@@ -19,9 +19,9 @@ interface TrickSlotConfig {
 }
 
 const TRICK_SLOTS: TrickSlotConfig[] = [
-  { slotNum: 1, baseX: -1.35, baseZ: 0.0 },
+  { slotNum: 1, baseX: -0.22, baseZ: 0.0 },
   { slotNum: 2, baseX: 0.0, baseZ: 0.0 },
-  { slotNum: 3, baseX: 1.35, baseZ: 0.0 }
+  { slotNum: 3, baseX: 0.22, baseZ: 0.0 }
 ];
 
 export const PlayedCards: React.FC<PlayedCardsProps> = ({
@@ -55,8 +55,8 @@ export const PlayedCards: React.FC<PlayedCardsProps> = ({
         return (
           <group key={`trick_slot_${slotNum}`}>
             {/* Subtle Felt Zone Mat */}
-            <mesh position={[baseX, -0.345, baseZ]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[1.15, 1.45]} />
+            <mesh position={[baseX, 0.0015, baseZ]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[0.18, 0.24]} />
               <meshStandardMaterial
                 color={
                   isActiveTrick
@@ -77,9 +77,9 @@ export const PlayedCards: React.FC<PlayedCardsProps> = ({
 
             {/* Completed Trick Winner Token */}
             {completedTrick && (
-              <group position={[baseX, -0.33, baseZ]}>
+              <group position={[baseX, 0.005, baseZ]}>
                 <mesh castShadow receiveShadow>
-                  <cylinderGeometry args={[0.16, 0.16, 0.02, 24]} />
+                  <cylinderGeometry args={[0.024, 0.024, 0.004, 24]} />
                   <meshStandardMaterial
                     color={isLocalWin ? "#10b981" : isOpponentWin ? "#f43f5e" : "#fbbf24"}
                     metalness={0.6}
@@ -87,8 +87,8 @@ export const PlayedCards: React.FC<PlayedCardsProps> = ({
                   />
                 </mesh>
                 {/* Brass Edge Ring */}
-                <mesh position={[0, 0.01, 0]}>
-                  <ringGeometry args={[0.13, 0.16, 24]} />
+                <mesh position={[0, 0.0025, 0]}>
+                  <ringGeometry args={[0.020, 0.024, 24]} />
                   <meshStandardMaterial color="#fef08a" metalness={0.8} roughness={0.2} />
                 </mesh>
               </group>
@@ -107,44 +107,44 @@ export const PlayedCards: React.FC<PlayedCardsProps> = ({
               if (!is2v2) {
                 // 1v1: South (local) vs North (opponent)
                 const isLocal = trickCard.playerId === localPlayerId;
-                cardX = baseX + (isLocal ? 0.12 : -0.12);
-                cardZ = baseZ + (isLocal ? 0.32 : -0.32);
+                cardX = baseX + (isLocal ? 0.015 : -0.015);
+                cardZ = baseZ + (isLocal ? 0.045 : -0.045);
                 rotY = isLocal ? 0.05 : -0.05;
               } else {
                 // 2v2: 4 Cardinal Directions
                 switch (relSeat) {
                   case 0: // South (Local)
                     cardX = baseX;
-                    cardZ = baseZ + 0.34;
+                    cardZ = baseZ + 0.05;
                     rotY = 0.05;
                     break;
-                  case 1: // West (Left Flank)
-                    cardX = baseX - 0.32;
+                  case 1: // West (Rival Left)
+                    cardX = baseX - 0.05;
                     cardZ = baseZ;
-                    rotY = Math.PI / 2;
+                    rotY = Math.PI / 2 + 0.05;
                     break;
-                  case 2: // North (Partner Across)
+                  case 2: // North (Teammate in front)
                     cardX = baseX;
-                    cardZ = baseZ - 0.34;
-                    rotY = Math.PI;
+                    cardZ = baseZ - 0.05;
+                    rotY = Math.PI - 0.05;
                     break;
-                  case 3: // East (Right Flank)
-                    cardX = baseX + 0.32;
+                  case 3: // East (Rival Right)
+                    cardX = baseX + 0.05;
                     cardZ = baseZ;
-                    rotY = -Math.PI / 2;
+                    rotY = -Math.PI / 2 - 0.05;
                     break;
                 }
               }
 
-              const cardY = -0.325 + idx * 0.006;
+              const cardY = 0.003 + idx * 0.0012;
               const isWinningCard = completedTrick?.winnerPlayerId === trickCard.playerId;
 
               return (
                 <group key={`${trickCard.card.id}_trick_${slotNum}_${idx}`}>
                   {/* Glowing Laurel Ring for Winning Card */}
                   {isWinningCard && (
-                    <mesh position={[cardX, -0.33, cardZ]} rotation={[-Math.PI / 2, 0, 0]}>
-                      <ringGeometry args={[0.34, 0.42, 32]} />
+                    <mesh position={[cardX, 0.002, cardZ]} rotation={[-Math.PI / 2, 0, 0]}>
+                      <ringGeometry args={[0.06, 0.075, 32]} />
                       <meshBasicMaterial color="#fbbf24" transparent opacity={0.8} />
                     </mesh>
                   )}

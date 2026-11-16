@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { Canvas } from "@react-three/fiber";
 import { useGameStore } from "../../store/game-store";
+import { audioManager } from "../../presentation/AudioManager";
 import { AvatarLayer } from "./AvatarLayer";
 import { GameTable } from "./GameTable";
 import { LocalPlayerHand } from "./LocalPlayerHand";
@@ -13,7 +14,7 @@ import { RussianRoulettePunishment } from "./RussianRoulettePunishment";
 import { TableDeck3D } from "./TableDeck3D";
 import { TableProps } from "./TableProps";
 import { TableScoreNotebook } from "./TableScoreNotebook";
-import { TavernEnvironment } from "./TavernEnvironment";
+import { SaloonEnvironment } from "./environment/SaloonEnvironment";
 
 // Decoupled Presentation Layer
 import { PresentationDirector } from "../../presentation/PresentationDirector";
@@ -33,6 +34,22 @@ export const GameScene: React.FC = () => {
   const isPlayingHand = gameState?.phase === "PLAYING_HAND";
   const isPunishmentActive = gameState?.phase === "RUSSIAN_ROULETTE_PUNISHMENT";
 
+  useEffect(() => {
+    const handleStartAudio = () => {
+      audioManager.startAmbientTavern();
+      window.removeEventListener("click", handleStartAudio);
+      window.removeEventListener("keydown", handleStartAudio);
+    };
+    window.addEventListener("click", handleStartAudio);
+    window.addEventListener("keydown", handleStartAudio);
+
+    return () => {
+      window.removeEventListener("click", handleStartAudio);
+      window.removeEventListener("keydown", handleStartAudio);
+      audioManager.stopAmbientTavern();
+    };
+  }, []);
+
   return (
     <div className="relative w-full h-full bg-[#090706] select-none">
       {/* Non-rendering Store Diffing & Event Dispatcher */}
@@ -40,14 +57,14 @@ export const GameScene: React.FC = () => {
 
       <Canvas
         shadows
-        camera={{ position: [0, 0.42, 3.10], fov: 48 }}
+        camera={{ position: [0, 0.42, 1.06], fov: 54 }}
         className="w-full h-full"
       >
         <color attach="background" args={["#090706"]} />
 
         {/* ================= Layer 1: Environment Root ================= */}
         <group name="EnvironmentRoot">
-          <TavernEnvironment />
+          <SaloonEnvironment />
         </group>
 
         {/* ================= Layer 2: Gameplay Root ================= */}

@@ -1,124 +1,327 @@
 "use client";
 
-import React from "react";
-import { socketClient } from "../../network/socket-client";
+import React, { useEffect, useCallback, useRef, useState } from "react";
+import { Check, Eye, Flag, X } from "lucide-react";
+import {
+  formatEnvidoCall,
+  formatTrucoCall,
+  socketClient
+} from "../../network/socket-client";
 import { useGameStore } from "../../store/game-store";
+import { audioManager } from "../../presentation/AudioManager";
+
+type ActionType =
+  | "call_envido"
+  | "call_real_envido"
+  | "call_falta_envido"
+  | "call_truco"
+  | "call_retruco"
+  | "call_vale_cuatro"
+  | "accept_call"
+  | "reject_call"
+  | "fold";
 
 export const ActionPanel: React.FC = () => {
   const gameState = useGameStore((s) => s.gameState);
   const pendingActionId = useGameStore((s) => s.pendingActionId);
   const setSignalMenuOpen = useGameStore((s) => s.setSignalMenuOpen);
+  const isSignalMenuOpen = useGameStore((s) => s.isSignalMenuOpen);
+  const isChatOpen = useGameStore((s) => s.isChatOpen);
+  const isSettingsOpen = useGameStore((s) => s.isSettingsOpen);
+  const isCharacterModalOpen = useGameStore((s) => s.isCharacterModalOpen);
 
-  if (!gameState || gameState.phase !== "PLAYING_HAND") return null;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
 
-  const actions = gameState.availableActions;
-  const isPending = pendingActionId !== null;
+  const actions = gameState?.availableActions;
+  const isPending = pendingActionId !== null || isSubmitting;
+  const isResponding = Boolean(
+    actions && (actions.canAcceptCall || actions.canRejectCall)
+  );
 
-  const isResponding = actions.canAcceptCall || actions.canRejectCall;
+  const handleAction = useCallback(
+    (actionType: ActionType) => {
+      if (pendingActionId !== null || isSubmittingRef.current) return;
+      isSubmittingRef.current = true;
+      setIsSubmitting(true);
+      audioManager.playUiClick();
+      socketClient
+        .sendAction(actionType)
+        .catch((err) => {
+          console.error("Action failed:", err);
+        })
+        .finally(() => {
+          isSubmittingRef.current = false;
+          setIsSubmitting(false);
+        });
+    },
+    [pendingActionId]
+  );
+
+  // Ergonomic keyboard hotkeys (Space/Y/N/T/E/M; Q handled by SignalRadialMenu)
+  useEffect(() => {
+    if (!gameState || gameState.phase !== "PLAYING_HAND" || !actions || isPending) {
+      return;
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat) return;
+
+      if (
+        document.activeElement instanceof HTMLInputElement ||
+        document.activeElement instanceof HTMLTextAreaElement ||
+        (document.activeElement as HTMLElement | null)?.isContentEditable
+      ) {
+        return;
+      }
+
+      if (isSignalMenuOpen || isChatOpen || isSettingsOpen || isCharacterModalOpen) {
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+
+      if (isResponding) {
+        if ((e.code === "Space" || key === "y") && actions.canAcceptCall) {
+          e.preventDefault();
+          handleAction("accept_call");
+        } else if (key === "n" && actions.canRejectCall) {
+          e.preventDefault();
+          handleAction("reject_call");
+        }
+      } else {
+        if (key === "t") {
+          if (actions.canCallTruco) {
+            e.preventDefault();
+            handleAction("call_truco");
+          } else if (actions.canCallRetruco) {
+            e.preventDefault();
+            handleAction("call_retruco");
+          } else if (actions.canCallValeCuatro) {
+            e.preventDefault();
+            handleAction("call_vale_cuatro");
+          }
+        } else if (key === "e") {
+          if (actions.canCallEnvido) {
+            e.preventDefault();
+            handleAction("call_envido");
+          } else if (actions.canCallRealEnvido) {
+            e.preventDefault();
+            handleAction("call_real_envido");
+          } else if (actions.canCallFaltaEnvido) {
+            e.preventDefault();
+            handleAction("call_falta_envido");
+          }
+        } else if (key === "m" && actions.canFold) {
+          e.preventDefault();
+          handleAction("fold");
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    gameState,
+    actions,
+    isPending,
+    isResponding,
+    isSignalMenuOpen,
+    isChatOpen,
+    isSettingsOpen,
+    isCharacterModalOpen,
+    handleAction
+  ]);
+
+  if (!gameState || gameState.phase !== "PLAYING_HAND" || !actions) return null;
+
+  const is2v2 = gameState.config.mode === "2V2";
+  const hasMainBarActions =
+    actions.canCallTruco ||
+    actions.canCallRetruco ||
+    actions.canCallValeCuatro ||
+    actions.canCallEnvido ||
+    actions.canCallRealEnvido ||
+    actions.canCallFaltaEnvido ||
+    actions.canFold ||
+    is2v2;
+
+  if (!isResponding && !hasMainBarActions) return null;
+
+  const pendingCallLabel = gameState.pendingCall
+    ? gameState.pendingCall.type === "ENVIDO"
+      ? formatEnvidoCall(gameState.pendingCall.call)
+      : formatTrucoCall(gameState.pendingCall.call)
+    : null;
 
   return (
-    <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-3">
+    <div
+      role="region"
+      aria-label="Acciones de Juego"
+      className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 select-none pointer-events-auto max-w-[96vw]"
+    >
       {/* Response Bar (Quiero / No Quiero) */}
       {isResponding && (
-        <div className="flex gap-3 bg-slate-900/95 backdrop-blur-xl p-2.5 rounded-2xl border-2 border-amber-500 shadow-2xl animate-bounce">
-          <button
-            disabled={isPending}
-            onClick={() => socketClient.sendAction("accept_call")}
-            className="px-7 py-3 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-extrabold tracking-wider rounded-xl transition shadow-lg text-sm border border-emerald-400"
-          >
-            ✓ QUIERO
-          </button>
-          <button
-            disabled={isPending}
-            onClick={() => socketClient.sendAction("reject_call")}
-            className="px-7 py-3 bg-rose-700 hover:bg-rose-600 active:scale-95 text-white font-extrabold tracking-wider rounded-xl transition shadow-lg text-sm border border-rose-500"
-          >
-            ✕ NO QUIERO
-          </button>
+        <div className="pulperia-panel rounded-2xl px-3.5 py-2.5 flex flex-col items-center gap-2 border-[#c59b4f]/70">
+          {pendingCallLabel && (
+            <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#e3be74] font-bold">
+              Canto pendiente: {pendingCallLabel}
+            </span>
+          )}
+          <div className="flex items-center gap-2.5">
+            {actions.canAcceptCall && (
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => handleAction("accept_call")}
+                className="flex items-center gap-2 px-5 py-2 rounded-xl pulperia-baize-surface hover:brightness-115 active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-serif font-black tracking-wider text-xs transition"
+              >
+                <Check className="w-4 h-4 text-emerald-300 stroke-[2.75]" />
+                <span>QUIERO</span>
+                <kbd className="ml-0.5 text-[10px] px-1.5 py-0.5 rounded bg-[#091c13]/80 border border-[#c59b4f]/30 text-[#e3be74] font-mono">
+                  ESPACIO / Y
+                </kbd>
+              </button>
+            )}
+
+            {actions.canRejectCall && (
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => handleAction("reject_call")}
+                className="flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-b from-[#7a1e2a] to-[#56131c] hover:brightness-115 active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-serif font-black tracking-wider text-xs border border-[#c59b4f]/40 shadow-lg transition"
+              >
+                <X className="w-4 h-4 text-rose-200 stroke-[2.5]" />
+                <span>NO QUIERO</span>
+                <kbd className="ml-0.5 text-[10px] px-1.5 py-0.5 rounded bg-black/40 border border-[#c59b4f]/25 text-[#f3e6cc]/90 font-mono">
+                  [N]
+                </kbd>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       {/* Main Action Bar */}
-      <div className="flex items-center gap-2 bg-slate-900/90 backdrop-blur-xl p-2.5 rounded-2xl border border-slate-700 shadow-2xl">
-        {/* Truco calls */}
-        {actions.canCallTruco && (
-          <button
-            disabled={isPending}
-            onClick={() => socketClient.sendAction("call_truco")}
-            className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 active:scale-95 text-white font-bold rounded-xl transition text-xs tracking-wider border border-amber-400 shadow-md"
-          >
-            TRUCO
-          </button>
-        )}
-        {actions.canCallRetruco && (
-          <button
-            disabled={isPending}
-            onClick={() => socketClient.sendAction("call_retruco")}
-            className="px-4 py-2.5 bg-amber-700 hover:bg-amber-600 active:scale-95 text-amber-50 font-bold rounded-xl transition text-xs tracking-wider border border-amber-500 shadow-md"
-          >
-            RETRUCO
-          </button>
-        )}
-        {actions.canCallValeCuatro && (
-          <button
-            disabled={isPending}
-            onClick={() => socketClient.sendAction("call_vale_cuatro")}
-            className="px-4 py-2.5 bg-rose-700 hover:bg-rose-600 active:scale-95 text-white font-black rounded-xl transition text-xs tracking-wider border border-rose-400 shadow-md"
-          >
-            VALE CUATRO
-          </button>
-        )}
+      {hasMainBarActions && (
+        <div className="pulperia-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2">
+          {/* Truco Escalation */}
+          {actions.canCallTruco && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => handleAction("call_truco")}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#c59b4f] to-[#9b7430] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[#1a0f0a] font-serif font-black text-xs tracking-wider border border-[#f3e6cc]/40 shadow-md transition"
+            >
+              <span>TRUCO</span>
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-[#1a0f0a]/20 font-mono">
+                [T]
+              </kbd>
+            </button>
+          )}
+          {actions.canCallRetruco && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => handleAction("call_retruco")}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#b07b2c] to-[#82551b] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-serif font-black text-xs tracking-wider border border-[#c59b4f] shadow-md transition"
+            >
+              <span>RETRUCO</span>
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/30 font-mono">
+                [T]
+              </kbd>
+            </button>
+          )}
+          {actions.canCallValeCuatro && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => handleAction("call_vale_cuatro")}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#8f2532] to-[#5e141e] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-serif font-black text-xs tracking-wider border border-[#c59b4f] shadow-lg transition"
+            >
+              <span>VALE CUATRO</span>
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 font-mono">
+                [T]
+              </kbd>
+            </button>
+          )}
 
-        {/* Envido calls */}
-        {actions.canCallEnvido && (
-          <button
-            disabled={isPending}
-            onClick={() => socketClient.sendAction("call_envido")}
-            className="px-3.5 py-2.5 bg-blue-700/80 hover:bg-blue-600 active:scale-95 text-blue-50 font-semibold rounded-xl transition text-xs tracking-wide border border-blue-500/50"
-          >
-            ENVIDO
-          </button>
-        )}
-        {actions.canCallRealEnvido && (
-          <button
-            disabled={isPending}
-            onClick={() => socketClient.sendAction("call_real_envido")}
-            className="px-3.5 py-2.5 bg-blue-800/80 hover:bg-blue-700 active:scale-95 text-blue-50 font-semibold rounded-xl transition text-xs tracking-wide border border-blue-500/50"
-          >
-            REAL ENVIDO
-          </button>
-        )}
-        {actions.canCallFaltaEnvido && (
-          <button
-            disabled={isPending}
-            onClick={() => socketClient.sendAction("call_falta_envido")}
-            className="px-3.5 py-2.5 bg-indigo-800 hover:bg-indigo-700 active:scale-95 text-indigo-100 font-bold rounded-xl transition text-xs tracking-wide border border-indigo-500"
-          >
-            FALTA ENVIDO
-          </button>
-        )}
+          {/* Envido Calls */}
+          {actions.canCallEnvido && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => handleAction("call_envido")}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0f3b28] hover:bg-[#165439] active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-bold text-xs tracking-wide border border-[#c59b4f]/50 transition"
+            >
+              <span>ENVIDO</span>
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 text-[#e3be74] font-mono">
+                [E]
+              </kbd>
+            </button>
+          )}
+          {actions.canCallRealEnvido && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => handleAction("call_real_envido")}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0f3b28] hover:bg-[#165439] active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-bold text-xs tracking-wide border border-[#c59b4f]/70 transition"
+            >
+              <span>REAL ENVIDO</span>
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 text-[#e3be74] font-mono">
+                [E]
+              </kbd>
+            </button>
+          )}
+          {actions.canCallFaltaEnvido && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => handleAction("call_falta_envido")}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-b from-[#164f36] to-[#0b2a1c] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[#f3e6cc] font-black text-xs tracking-wide border border-[#c59b4f] transition"
+            >
+              <span>FALTA ENVIDO</span>
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 text-[#e3be74] font-mono">
+                [E]
+              </kbd>
+            </button>
+          )}
 
-        {/* Fold */}
-        {actions.canFold && (
-          <button
-            disabled={isPending}
-            onClick={() => socketClient.sendAction("fold")}
-            className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 hover:text-white font-medium rounded-xl transition text-xs tracking-wide border border-slate-600"
-          >
-            AL MAZO
-          </button>
-        )}
+          {/* Fold (Al Mazo) */}
+          {actions.canFold && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => handleAction("fold")}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1a0f0a] hover:bg-[#2a1810] active:scale-95 disabled:opacity-40 text-[#d7c6a5] hover:text-[#f3e6cc] font-semibold text-xs tracking-wide border border-[#c59b4f]/30 transition"
+            >
+              <Flag className="w-3.5 h-3.5 text-[#bfa984]" />
+              <span>AL MAZO</span>
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/35 font-mono">
+                [M]
+              </kbd>
+            </button>
+          )}
 
-        {/* Signals Radial Menu Button */}
-        {gameState.config.mode === "2V2" && (
-          <button
-            onClick={() => setSignalMenuOpen(true)}
-            className="px-3.5 py-2.5 bg-amber-900/60 hover:bg-amber-800 text-amber-300 font-semibold rounded-xl transition text-xs border border-amber-600/50"
-          >
-            😉 SEÑAS [Q]
-          </button>
-        )}
-      </div>
+          {/* 2v2 Signal Wheel Trigger */}
+          {is2v2 && (
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.playUiClick();
+                setSignalMenuOpen(!isSignalMenuOpen);
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#271710] hover:bg-[#362016] active:scale-95 text-[#e3be74] font-bold text-xs border border-[#c59b4f]/55 transition"
+            >
+              <Eye className="w-3.5 h-3.5 text-[#c59b4f]" />
+              <span>SEÑAS</span>
+              <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/40 font-mono text-[#c59b4f]">
+                [Q]
+              </kbd>
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };

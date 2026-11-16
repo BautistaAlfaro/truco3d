@@ -5,7 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { socketClient } from "../network/socket-client";
 import { useGameStore } from "../store/game-store";
-import { presentationBus, TrucoCallLevel } from "./presentation-bus";
+import { presentationBus } from "./presentation-bus";
 
 export type CameraDirectorState =
   | "DEFAULT"
@@ -20,54 +20,67 @@ export type CameraDirectorState =
   | "MATCH_RESULT"
   | "PUNISHMENT";
 
-// Seated Eye-Level 3x3 Matrix Grid LookAt Targets [X, Y, Z]
-// South player seated posture: eye-level Y = 0.42, Z = 3.10.
-const SEATED_LOOK_TARGETS: Record<string, [number, number, number]> = {
-  // Top Row: Look across at North Player's face/eyes
-  "0,0": [-1.4, 0.40, -3.2],
-  "0,1": [0.0, 0.42, -3.4],   // Direct eye contact across table
-  "0,2": [1.4, 0.40, -3.2],
+export interface PovPreset {
+  id: 1 | 2 | 3;
+  name: string;
+  shortName: string;
+  description: string;
+  baseCam: [number, number, number];
+  baseLook: [number, number, number];
+  fov: number;
+}
 
-  // Mid Row: Balanced table center & flank rivals
-  "1,0": [-3.5, 0.05, 0.0],   // Looking directly at West rival
-  "1,1": [0.0, -0.05, -0.8],  // Default seated view: ~60% table felt, cards in bottom 25%, opponent face/chest framed in top half
-  "1,2": [3.2, 0.05, 0.3],    // Looking at East rival and table score notebook
-
-  // Bottom Row: Looking down at own cards in hand
-  "2,0": [-0.5, -0.22, 2.3],
-  "2,1": [0.0, -0.25, 2.3],   // Downward gaze right at own fanned cards in hand
-  "2,2": [0.5, -0.22, 2.3]
-};
-
-// Seated Camera Base Positions per 3x3 matrix
-const SEATED_CAM_POSITIONS: Record<string, [number, number, number]> = {
-  "0,0": [-0.10, 0.44, 3.10],
-  "0,1": [0.0, 0.44, 3.10],   // Sitting tall, eye-to-eye
-  "0,2": [0.10, 0.44, 3.10],
-
-  "1,0": [-0.15, 0.42, 3.08],
-  "1,1": [0.0, 0.42, 3.10],   // Default comfortable seated posture
-  "1,2": [0.15, 0.42, 3.08],
-
-  "2,0": [-0.06, 0.38, 3.05],
-  "2,1": [0.0, 0.38, 3.05],   // Slight natural head dip to inspect hand
-  "2,2": [0.06, 0.38, 3.05]
+export const POV_PRESETS: Record<number, PovPreset> = {
+  1: {
+    id: 1,
+    name: "Ojo de Jugador",
+    shortName: "Jugador",
+    description: "Primera persona sentada frente a la mesa con cartas y rival claros.",
+    baseCam: [0, 0.42, 1.06],
+    baseLook: [0, 0.02, -0.55],
+    fov: 54
+  },
+  2: {
+    id: 2,
+    name: "Cinematográfica",
+    shortName: "Cinemática",
+    description: "Plano amplio de la pulpería enmarcando todos los asientos y la barra.",
+    baseCam: [0, 0.92, 2.10],
+    baseLook: [0, 0.05, -0.45],
+    fov: 64
+  },
+  3: {
+    id: 3,
+    name: "Táctica Cenital",
+    shortName: "Mesa",
+    description: "Vista táctica elevada sobre el paño, bazas y mano sin recortar cabezas.",
+    baseCam: [0, 1.15, 0.95],
+    baseLook: [0, 0.04, -0.28],
+    fov: 56
+  }
 };
 
 export const CameraController: React.FC = () => {
   const { camera } = useThree();
   const currentLook = useGameStore((s) => s.currentLook);
   const setCurrentLook = useGameStore((s) => s.setCurrentLook);
+  const activePov = useGameStore((s) => s.activePov);
+  const currentScreen = useGameStore((s) => s.currentScreen);
+  const setCurrentScreen = useGameStore((s) => s.setCurrentScreen);
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
 
   const directorStateRef = useRef<CameraDirectorState>("DEFAULT");
   const stateTimerRef = useRef<number>(0);
-  const callerSeatRef = useRef<number>(2); // Default North
+  const callerSeatRef = useRef<number>(2);
+  const prevPovRef = useRef<number>(activePov);
+  const povSwitchedRef = useRef<boolean>(false);
 
-  const currentLookAt = useRef(new THREE.Vector3(0, -0.05, -0.8));
-  const currentCamPos = useRef(new THREE.Vector3(0, 0.42, 3.10));
-  const targetFov = useRef<number>(48);
+  const currentLookAt = useRef(new THREE.Vector3(0, 0.02, -0.55));
+  const currentCamPos = useRef(new THREE.Vector3(0, 0.42, 1.06));
+  const targetPosRef = useRef(new THREE.Vector3());
+  const targetLookRef = useRef(new THREE.Vector3());
+  const targetFov = useRef<number>(54);
   const lastEmittedLook = useRef<string>("1,1");
   const throttleTimer = useRef<number>(0);
 
@@ -128,11 +141,10 @@ export const CameraController: React.FC = () => {
     let edgeTimer: NodeJS.Timeout | null = null;
     let pendingEdgeKey: string | null = null;
 
-    const EDGE_THRESHOLD = 0.035; // Must reach within 3.5% of the screen border to trigger
-    const CORNER_MARGIN = 0.12;   // Exclude corners to ensure clean cardinal focus
+    const EDGE_THRESHOLD = 0.035;
+    const CORNER_MARGIN = 0.12;
 
     const handleMouseMove = (e: MouseEvent) => {
-      // Never trigger camera turn while clicking or dragging (e.g. playing cards)
       if (e.buttons !== 0) {
         if (edgeTimer) {
           clearTimeout(edgeTimer);
@@ -154,7 +166,6 @@ export const CameraController: React.FC = () => {
       const xRatio = e.clientX / w;
       const yRatio = e.clientY / h;
 
-      // Check cardinal edge zones ("casi a la punta")
       const isTopEdge = yRatio < EDGE_THRESHOLD && xRatio >= CORNER_MARGIN && xRatio <= 1 - CORNER_MARGIN;
       const isBottomEdge = yRatio > 1 - EDGE_THRESHOLD && xRatio >= CORNER_MARGIN && xRatio <= 1 - CORNER_MARGIN;
       const isLeftEdge = xRatio < EDGE_THRESHOLD && yRatio >= CORNER_MARGIN && yRatio <= 1 - CORNER_MARGIN;
@@ -176,12 +187,10 @@ export const CameraController: React.FC = () => {
 
       if (isAtEdge) {
         const edgeKey = `${targetRow},${targetCol}`;
-        // If already looking at this target, nothing to do
         if (currentLook.row === targetRow && currentLook.col === targetCol) {
           return;
         }
 
-        // Dwell check: cursor must rest at the edge for 70ms before camera pivots
         if (pendingEdgeKey !== edgeKey) {
           pendingEdgeKey = edgeKey;
           if (edgeTimer) clearTimeout(edgeTimer);
@@ -192,14 +201,12 @@ export const CameraController: React.FC = () => {
           }, 70);
         }
       } else {
-        // Cursor is in the massive central area (deadzone: ~93% of the viewport)
         if (edgeTimer) {
           clearTimeout(edgeTimer);
           edgeTimer = null;
         }
         pendingEdgeKey = null;
 
-        // If previously tilted towards an edge, return smoothly to center seated view
         if (currentLook.row !== 1 || currentLook.col !== 1) {
           setCurrentLook({ row: 1, col: 1 });
         }
@@ -259,7 +266,6 @@ export const CameraController: React.FC = () => {
         stateTimerRef.current = performance.now() + 1100;
       }
 
-      // Identify seat of caller for focus
       const caller = gameState?.players.find((p) => p.id === data.callerPlayerId);
       if (caller) {
         callerSeatRef.current = caller.seat;
@@ -275,11 +281,7 @@ export const CameraController: React.FC = () => {
         activeState !== "ROUND_RESULT" &&
         activeState !== "MATCH_RESULT"
       ) {
-        if (data.isLocalTurn) {
-          directorStateRef.current = "LOCAL_TURN";
-        } else {
-          directorStateRef.current = "OPPONENT_TURN";
-        }
+        directorStateRef.current = data.isLocalTurn ? "LOCAL_TURN" : "OPPONENT_TURN";
       }
     });
 
@@ -307,106 +309,144 @@ export const CameraController: React.FC = () => {
     };
   }, [gameState]);
 
-  // 5. Per-Frame Camera Lerp (Smooth, Seated, Ergonomic)
+  useEffect(() => {
+    if (prevPovRef.current !== activePov) {
+      prevPovRef.current = activePov;
+      povSwitchedRef.current = true;
+      setCurrentScreen("GAME_TABLE");
+    }
+  }, [activePov, setCurrentScreen]);
+
+  // 5. Per-Frame Camera Lerp (Zero allocations inside useFrame)
   useFrame((_, delta) => {
     const now = performance.now();
 
-    // Check transient director state expiration
+    if (prevPovRef.current !== activePov) {
+      prevPovRef.current = activePov;
+      povSwitchedRef.current = true;
+    }
+
     if (stateTimerRef.current > 0 && now > stateTimerRef.current) {
       stateTimerRef.current = 0;
       const isMyTurn = gameState?.currentTurnPlayerId === playerId;
       directorStateRef.current = isMyTurn ? "LOCAL_TURN" : "DEFAULT";
     }
 
-    const key = `${currentLook.row},${currentLook.col}`;
-    const baseLook = SEATED_LOOK_TARGETS[key] || SEATED_LOOK_TARGETS["1,1"];
-    const baseCam = SEATED_CAM_POSITIONS[key] || SEATED_CAM_POSITIONS["1,1"];
+    const activePreset = POV_PRESETS[activePov] || POV_PRESETS[1];
+    const targetPos = targetPosRef.current;
+    const targetLook = targetLookRef.current;
+    let targetCameraFov = activePreset.fov;
 
-    const targetPos = new THREE.Vector3(baseCam[0], baseCam[1], baseCam[2]);
-    const targetLook = new THREE.Vector3(baseLook[0], baseLook[1], baseLook[2]);
-    let targetCameraFov = 48;
+    const isAtTable = Boolean(gameState && gameState.phase !== "LOBBY");
+    const routeToTablePreset =
+      isAtTable || currentScreen === "GAME_TABLE" || povSwitchedRef.current;
 
-    // Apply Cinematic Director State Modulations
+    if (!routeToTablePreset && currentScreen === "LANDING") {
+      // Framing across the card table toward the pulpería bar counter
+      targetPos.set(-1.35, 0.62, 1.85);
+      targetLook.set(0.15, 0.10, -2.20);
+      targetCameraFov = 56;
+    } else if (!routeToTablePreset && currentScreen === "MENU") {
+      // Elevated corner overview of table, chairs & bar
+      targetPos.set(1.85, 1.15, 2.05);
+      targetLook.set(-0.10, 0.0, -1.20);
+      targetCameraFov = 54;
+    } else {
+      targetPos.set(...activePreset.baseCam);
+      targetLook.set(...activePreset.baseLook);
+      targetCameraFov = activePreset.fov;
+
+      const { row, col } = currentLook;
+      if (row === 0) {
+        // Looking Up / North rival face
+        targetLook.y += 0.22;
+        targetLook.z -= 0.12;
+        targetPos.y += 0.02;
+        if (col === 0) { targetLook.x -= 0.35; targetPos.x -= 0.03; }
+        if (col === 2) { targetLook.x += 0.35; targetPos.x += 0.03; }
+      } else if (row === 2) {
+        // Looking Down / Cards in hand
+        targetLook.y -= 0.18;
+        targetLook.z += 0.30;
+        targetPos.y -= 0.02;
+        targetPos.z -= 0.02;
+        if (col === 0) { targetLook.x -= 0.18; }
+        if (col === 2) { targetLook.x += 0.18; }
+      } else {
+        if (col === 0) {
+          // Looking West (Rival Left)
+          targetLook.x -= 0.68;
+          targetLook.z += 0.25;
+          targetPos.x -= 0.04;
+        } else if (col === 2) {
+          // Looking East (Rival Right & Notebook)
+          targetLook.x += 0.68;
+          targetLook.z += 0.25;
+          targetPos.x += 0.04;
+        }
+      }
+    }
+
     const state = directorStateRef.current;
     switch (state) {
       case "DEALING": {
-        // Subtle pull-back to observe cards being distributed
-        targetPos.y += 0.08;
-        targetPos.z += 0.16;
-        targetLook.y -= 0.04;
+        targetPos.y += 0.04;
+        targetPos.z += 0.08;
+        targetLook.y -= 0.02;
         break;
       }
-
       case "LOCAL_TURN": {
-        // 0.3s gentle tilt down toward own cards in foreground
-        targetPos.y -= 0.03;
-        targetPos.z -= 0.05;
-        targetLook.y -= 0.06;
+        targetLook.y -= 0.015;
         break;
       }
-
       case "OPPONENT_TURN": {
-        // Subtle bias towards table center
-        targetLook.y += 0.02;
+        targetLook.y += 0.01;
         break;
       }
-
       case "TRUCO":
       case "RETRUCO": {
-        // 0.4 - 0.7s dolly push toward caller
-        targetPos.z -= 0.35;
-        targetPos.y -= 0.02;
-        targetLook.y += 0.08;
+        targetPos.z -= 0.14;
+        targetPos.y -= 0.01;
+        targetLook.y += 0.04;
         break;
       }
-
       case "VALE_CUATRO": {
-        // 0.6 - 0.9s dramatic push & FOV tighten (Interrogation atmosphere)
-        targetPos.z -= 0.55;
-        targetPos.y -= 0.04;
-        targetLook.y += 0.14;
-        targetCameraFov = 42;
-        // Adrenaline camera micro-shake
-        const shake = (Math.random() - 0.5) * 0.035;
+        targetPos.z -= 0.22;
+        targetPos.y -= 0.02;
+        targetLook.y += 0.07;
+        targetCameraFov = Math.max(40, activePreset.fov - 7);
+        const shake = (Math.random() - 0.5) * 0.012;
         targetPos.x += shake;
         targetPos.y += shake * 0.5;
         break;
       }
-
       case "ROUND_RESULT": {
-        // Subtle slow celebratory drift
         const t = now * 0.001;
-        targetPos.x += Math.sin(t * 0.8) * 0.08;
-        targetLook.y += 0.05;
+        targetPos.x += Math.sin(t * 0.8) * 0.04;
+        targetLook.y += 0.02;
         break;
       }
-
       case "MATCH_RESULT": {
-        // Pull back slightly to frame full table victory
-        targetPos.set(0, 0.75, 3.45);
-        targetLook.set(0, 0.05, -1.0);
-        targetCameraFov = 50;
+        targetPos.y += 0.14;
+        targetPos.z += 0.30;
+        targetLook.y += 0.04;
+        targetCameraFov = activePreset.fov + 3;
         break;
       }
-
       case "PUNISHMENT": {
-        // Tight focus on the Russian Roulette revolver
-        targetPos.set(0, 0.20, 1.85);
-        targetLook.set(0, -0.32, 0.4);
+        targetPos.set(0, 0.28, 0.88);
+        targetLook.set(0, 0.01, 0.15);
         targetCameraFov = 46;
         break;
       }
-
       default:
         break;
     }
 
-    // Smooth Lerp transitions (cinematic 5.5 rate)
     const lerpRate = Math.min(1, delta * 5.5);
     currentCamPos.current.lerp(targetPos, lerpRate);
     currentLookAt.current.lerp(targetLook, lerpRate);
 
-    // Dynamic FOV update
     if ((camera as THREE.PerspectiveCamera).fov !== targetCameraFov) {
       targetFov.current = THREE.MathUtils.lerp(targetFov.current, targetCameraFov, lerpRate);
       (camera as THREE.PerspectiveCamera).fov = targetFov.current;

@@ -86,7 +86,11 @@ export class CharacterAnimationController {
     rig: SkeletonRigRefs,
     look: { row: number; col: number } | null,
     activeSignal: SignalType | null,
-    cardCount: number
+    cardCount: number,
+    options?: {
+      skipLegKinematics?: boolean;
+      skipArmKinematics?: boolean;
+    }
   ): void {
     const now = performance.now();
     const elapsedSinceTrigger = now - this.stateStartTime;
@@ -103,15 +107,17 @@ export class CharacterAnimationController {
     if (activeSignal === SignalType.KISS) activeMotion = CharacterMotionState.SEÑA_KISS_POUT;
 
     // 1. Natural Sitting Pose for Upper & Lower Legs
-    if (rig.leftUpperLeg && rig.rightUpperLeg) {
-      // Bend thighs forward 85 degrees
-      rig.leftUpperLeg.rotation.x = THREE.MathUtils.lerp(rig.leftUpperLeg.rotation.x, -1.48, 0.1);
-      rig.rightUpperLeg.rotation.x = THREE.MathUtils.lerp(rig.rightUpperLeg.rotation.x, -1.48, 0.1);
-    }
-    if (rig.leftLowerLeg && rig.rightLowerLeg) {
-      // Bend knees down 85 degrees
-      rig.leftLowerLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLowerLeg.rotation.x, 1.48, 0.1);
-      rig.rightLowerLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLowerLeg.rotation.x, 1.48, 0.1);
+    if (!options?.skipLegKinematics) {
+      if (rig.leftUpperLeg && rig.rightUpperLeg) {
+        // Bend thighs forward 85 degrees
+        rig.leftUpperLeg.rotation.x = THREE.MathUtils.lerp(rig.leftUpperLeg.rotation.x, -1.48, 0.1);
+        rig.rightUpperLeg.rotation.x = THREE.MathUtils.lerp(rig.rightUpperLeg.rotation.x, -1.48, 0.1);
+      }
+      if (rig.leftLowerLeg && rig.rightLowerLeg) {
+        // Bend knees down 85 degrees
+        rig.leftLowerLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLowerLeg.rotation.x, 1.48, 0.1);
+        rig.rightLowerLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLowerLeg.rotation.x, 1.48, 0.1);
+      }
     }
 
     // 2. Procedural Gaze & Saccades Tracking on Head & Neck
@@ -183,7 +189,7 @@ export class CharacterAnimationController {
     }
 
     // 4. Arms & Forearms Kinematics
-    if (rig.leftUpperArm && rig.rightUpperArm) {
+    if (rig.leftUpperArm && rig.rightUpperArm && (!options?.skipArmKinematics || isTransient)) {
       let leftArmZ = 1.15;
       let leftArmY = 0.35;
       let leftArmX = 0.0;

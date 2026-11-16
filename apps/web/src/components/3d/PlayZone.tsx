@@ -21,10 +21,10 @@ export const PlayZone: React.FC<PlayZoneProps> = ({ isHighlight = false }) => {
   });
 
   return (
-    <group position={[0, -0.372, 0]}>
+    <group position={[0, 0.002, 0]}>
       {/* Center Play Area Ring with subtle felt elevation */}
       <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <ringGeometry args={[1.6, 1.64, 64]} />
+        <ringGeometry args={[0.355, 0.365, 64]} />
         <meshBasicMaterial
           color={isHighlight ? "#fbbf24" : "#ca8a04"}
           transparent

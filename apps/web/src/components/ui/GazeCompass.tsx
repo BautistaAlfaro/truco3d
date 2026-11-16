@@ -38,33 +38,35 @@ export const GazeCompass: React.FC = () => {
 
   return (
     <div className="absolute bottom-6 right-6 z-20 flex flex-col items-end select-none pointer-events-auto">
-      <div className="bg-slate-900/85 backdrop-blur-xl border border-slate-700/80 p-3 rounded-2xl shadow-2xl text-slate-100 flex flex-col items-center">
-        {/* Header */}
-        <div className="w-full flex items-center justify-between gap-3 pb-2 mb-2 border-b border-slate-800 text-[11px] text-slate-400">
-          <div className="flex items-center gap-1.5 font-medium text-amber-400">
+      <div className="pulperia-panel p-3 rounded-2xl text-[#f3e6cc] flex flex-col items-center">
+        <div className="w-full flex items-center justify-between gap-3 pb-2 mb-2 border-b border-[#c59b4f]/25 text-[11px] text-[#bfa984]">
+          <div className="flex items-center gap-1.5 font-medium text-[#c59b4f]">
             <Compass className="w-3.5 h-3.5" />
             <span className="font-mono tracking-wider uppercase">MIRADA</span>
           </div>
-          <span className="text-[10px] text-slate-400 font-mono">[Espacio] Centrar</span>
+          <span className="text-[10px] text-[#bfa984] font-mono">
+            [Espacio] Centrar
+          </span>
         </div>
 
-        {/* 3x3 Interactive Grid */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-950/60 rounded-xl border border-slate-800">
+        <div className="grid grid-cols-3 gap-1.5 p-1 pulperia-card-inset rounded-xl">
           {[0, 1, 2].map((row) =>
             [0, 1, 2].map((col) => {
               const key = `${row},${col}`;
-              const isLocked = (row === 0 || row === 2) && (col === 0 || col === 2);
-              const isActive = !isLocked && row === currentLook.row && col === currentLook.col;
+              const isLocked =
+                (row === 0 || row === 2) && (col === 0 || col === 2);
+              const isActive =
+                !isLocked && row === currentLook.row && col === currentLook.col;
               const hintKey = NUMPAD_HINTS[key];
 
               if (isLocked) {
                 return (
                   <div
                     key={key}
-                    className="w-9 h-9 rounded-lg flex items-center justify-center bg-slate-950/40 border border-dashed border-slate-800/60 opacity-35 cursor-not-allowed"
-                    title="Bloqueado: Función especial próximamente"
+                    className="w-9 h-9 rounded-lg flex items-center justify-center bg-[#120a06]/60 border border-dashed border-[#c59b4f]/20 opacity-40 cursor-not-allowed"
+                    title="Bloqueado"
                   >
-                    <Lock className="w-3 h-3 text-slate-500" />
+                    <Lock className="w-3 h-3 text-[#bfa984]" />
                   </div>
                 );
               }
@@ -78,15 +80,17 @@ export const GazeCompass: React.FC = () => {
                   onMouseLeave={() => setHoveredCell(null)}
                   className={`w-9 h-9 rounded-lg flex flex-col items-center justify-center relative transition-all duration-150 active:scale-95 ${
                     isActive
-                      ? "bg-amber-500 text-slate-950 font-bold shadow-[0_0_12px_rgba(245,158,11,0.5)] border border-amber-300"
-                      : "bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 hover:text-white border border-slate-700/40"
+                      ? "bg-[#0f3b28] text-[#f3e6cc] font-bold border border-[#c59b4f] shadow-md"
+                      : "bg-[#1a0f0a] hover:bg-[#2a1810] text-[#bfa984] hover:text-[#f3e6cc] border border-[#c59b4f]/25"
                   }`}
                   title={`${CELL_LABELS[key]} (Tecla ${hintKey})`}
                 >
                   {isActive ? (
-                    <Eye className="w-4 h-4 text-slate-950 stroke-[2.5]" />
+                    <Eye className="w-4 h-4 text-[#e3be74] stroke-[2.5]" />
                   ) : (
-                    <span className="text-[10px] font-mono font-bold">{hintKey}</span>
+                    <span className="text-[10px] font-mono font-bold">
+                      {hintKey}
+                    </span>
                   )}
                 </button>
               );
@@ -94,12 +98,13 @@ export const GazeCompass: React.FC = () => {
           )}
         </div>
 
-        {/* Current Gaze Target Label */}
         <div className="mt-2 text-center">
-          <span className="text-xs font-semibold text-slate-300 block truncate max-w-[130px]">
+          <span className="text-xs font-serif font-semibold text-[#f3e6cc] block truncate max-w-[130px]">
             {currentLabel}
           </span>
-          <span className="text-[9px] text-slate-500">Mueve el ratón a los bordes</span>
+          <span className="text-[9px] text-[#bfa984]">
+            Mueve el ratón a los bordes
+          </span>
         </div>
       </div>
     </div>

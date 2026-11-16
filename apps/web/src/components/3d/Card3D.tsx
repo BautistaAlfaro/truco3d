@@ -1,10 +1,16 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { useFrame } from "@react-three/fiber";
+import React, { useRef, useState, useMemo, useEffect, Suspense } from "react";
+import { useFrame, ThreeEvent } from "@react-three/fiber";
+import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import { Card } from "@liars-truco/shared";
+import { Card, Suit } from "@liars-truco/shared";
 import { getCardBackTexture, getCardFrontTexture } from "./CardTexture";
+
+const GLB_CARDS_PATH = "/models/spanish_playing_cards_low-poly.glb";
+
+// Preload the GLB so assets are cached immediately in memory
+useGLTF.preload(GLB_CARDS_PATH);
 
 interface Card3DProps {
   card?: Card;
@@ -15,10 +21,123 @@ interface Card3DProps {
   isFaceDown?: boolean;
   suppressInternalHover?: boolean;
   onClick?: () => void;
-  onPointerDown?: (e: any) => void;
-  onPointerUp?: (e: any) => void;
-  onPointerOver?: (e: any) => void;
-  onPointerOut?: (e: any) => void;
+  onPointerDown?: (e: ThreeEvent<PointerEvent>) => void;
+  onPointerUp?: (e: ThreeEvent<PointerEvent>) => void;
+  onPointerOver?: (e: ThreeEvent<PointerEvent>) => void;
+  onPointerOut?: (e: ThreeEvent<PointerEvent>) => void;
+}
+
+const SUIT_PREFIX: Record<Suit | string, string> = {
+  [Suit.BASTO]: "Basto",
+  [Suit.COPA]: "Copa",
+  [Suit.ESPADA]: "Espada",
+  [Suit.ORO]: "Oro"
+};
+
+const GLBCardMesh: React.FC<{ card?: Card; isFaceDown?: boolean }> = ({ card, isFaceDown = false }) => {
+  const { scene } = useGLTF(GLB_CARDS_PATH);
+
+  const cardNodeName = useMemo(() => {
+    if (!card) return "Basto1";
+    const prefix = SUIT_PREFIX[card.suit] || "Basto";
+    return `${prefix}${card.value}`;
+  }, [card]);
+
+  const { frontMesh, backMesh } = useMemo(() => {
+    const node = scene.getObjectByName(cardNodeName) || scene.getObjectByName("Basto1");
+    const fallbackNode = scene.getObjectByName("Basto1");
+    const front = (node?.children[0] || fallbackNode?.children[0]) as THREE.Mesh | undefined;
+    const back = (node?.children[1] || fallbackNode?.children[1]) as THREE.Mesh | undefined;
+    return { frontMesh: front, backMesh: back };
+  }, [scene, cardNodeName]);
+
+  if (!card || isFaceDown || !frontMesh || !backMesh) {
+    return <FallbackCardMesh card={card} isFaceDown={isFaceDown} />;
+  }
+
+  // The raw geometry bounds are width 0.1053m x height 0.1652m.
+  // Scale factor 0.835 normalizes it to real card dimensions: 0.088m x 0.138m (8.8cm x 13.8cm).
+  return (
+    <group
+      scale={[0.835, 0.835, 0.835]}
+      rotation={[0, isFaceDown || !card ? Math.PI : 0, 0]}
+    >
+      {frontMesh && (
+        <mesh
+          geometry={frontMesh.geometry}
+          material={frontMesh.material}
+          castShadow
+          receiveShadow
+        />
+      )}
+      {backMesh && (
+        <mesh
+          geometry={backMesh.geometry}
+          material={backMesh.material}
+          castShadow
+          receiveShadow
+        />
+      )}
+    </group>
+  );
+};
+
+const FallbackCardMesh: React.FC<{ card?: Card; isFaceDown?: boolean }> = ({ card, isFaceDown = false }) => {
+  const frontTexture = !isFaceDown && card ? getCardFrontTexture(card) : null;
+  const backTexture = getCardBackTexture();
+
+  return (
+    <>
+      {/* Front Face */}
+      <mesh position={[0, 0, 0.0006]} castShadow receiveShadow>
+        <planeGeometry args={[0.088, 0.138]} />
+        <meshStandardMaterial
+          map={isFaceDown || !frontTexture ? backTexture : frontTexture}
+          roughness={0.25}
+          metalness={0.02}
+          polygonOffset={true}
+          polygonOffsetFactor={-1}
+        />
+      </mesh>
+
+      {/* Back Face */}
+      <mesh position={[0, 0, -0.0006]} rotation={[0, Math.PI, 0]} castShadow receiveShadow>
+        <planeGeometry args={[0.088, 0.138]} />
+        <meshStandardMaterial
+          map={backTexture}
+          roughness={0.25}
+          metalness={0.02}
+          polygonOffset={true}
+          polygonOffsetFactor={-1}
+        />
+      </mesh>
+    </>
+  );
+};
+
+interface CardErrorBoundaryProps {
+  fallback: React.ReactNode;
+  children: React.ReactNode;
+}
+
+interface CardErrorBoundaryState {
+  hasError: boolean;
+}
+
+class CardErrorBoundary extends React.Component<CardErrorBoundaryProps, CardErrorBoundaryState> {
+  constructor(props: CardErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError(): CardErrorBoundaryState {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
 }
 
 export const Card3D: React.FC<Card3DProps> = ({
@@ -41,52 +160,67 @@ export const Card3D: React.FC<Card3DProps> = ({
   const mountTime = useRef(performance.now());
   const isTableCard = rotation[0] < -1.0;
 
+  useEffect(() => {
+    if (!isPlayable && hovered) {
+      setHovered(false);
+      if (typeof document !== "undefined") {
+        document.body.style.cursor = "default";
+      }
+    }
+  }, [isPlayable, hovered]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof document !== "undefined") {
+        document.body.style.cursor = "default";
+      }
+    };
+  }, []);
+
   // Target values for smooth lerp
   const targetY = !suppressInternalHover && hovered && isPlayable ? position[1] + 0.35 : position[1];
   const targetRotX = !suppressInternalHover && hovered && isPlayable ? rotation[0] - 0.2 : rotation[0];
   const targetRotZ = rotation[2];
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     if (meshRef.current) {
       const elapsed = (performance.now() - mountTime.current) / 1000;
       const dropOffset = isTableCard && elapsed < 0.28 ? (0.28 - elapsed) * 1.6 : 0;
+      const alpha = Math.min(1, delta * 14);
 
       meshRef.current.position.y = THREE.MathUtils.lerp(
         meshRef.current.position.y,
         targetY + dropOffset,
-        0.22
+        alpha
       );
       meshRef.current.position.x = THREE.MathUtils.lerp(
         meshRef.current.position.x,
         position[0],
-        0.18
+        alpha
       );
       meshRef.current.position.z = THREE.MathUtils.lerp(
         meshRef.current.position.z,
         position[2],
-        0.18
+        alpha
       );
 
       meshRef.current.rotation.x = THREE.MathUtils.lerp(
         meshRef.current.rotation.x,
         targetRotX,
-        0.18
+        alpha
       );
       meshRef.current.rotation.y = THREE.MathUtils.lerp(
         meshRef.current.rotation.y,
         rotation[1],
-        0.18
+        alpha
       );
       meshRef.current.rotation.z = THREE.MathUtils.lerp(
         meshRef.current.rotation.z,
         targetRotZ,
-        0.18
+        alpha
       );
     }
   });
-
-  const frontTexture = card ? getCardFrontTexture(card) : null;
-  const backTexture = getCardBackTexture();
 
   return (
     <group
@@ -124,40 +258,23 @@ export const Card3D: React.FC<Card3DProps> = ({
         if (onPointerOut) onPointerOut(e);
       }}
     >
-      {/* Front Face */}
-      <mesh position={[0, 0, 0.006]} castShadow receiveShadow>
-        <planeGeometry args={[1.2, 1.85]} />
-        <meshStandardMaterial
-          map={isFaceDown || !frontTexture ? backTexture : frontTexture}
-          roughness={0.2}
-          metalness={0.02}
-          polygonOffset={true}
-          polygonOffsetFactor={-1}
-        />
-      </mesh>
+      {isFaceDown || !card ? (
+        <FallbackCardMesh card={card} isFaceDown={isFaceDown} />
+      ) : (
+        <CardErrorBoundary fallback={<FallbackCardMesh card={card} isFaceDown={isFaceDown} />}>
+          <Suspense fallback={<FallbackCardMesh card={card} isFaceDown={isFaceDown} />}>
+            <GLBCardMesh card={card} isFaceDown={isFaceDown} />
+          </Suspense>
+        </CardErrorBoundary>
+      )}
 
-      {/* Back Face */}
-      <mesh position={[0, 0, -0.006]} rotation={[0, Math.PI, 0]} castShadow receiveShadow>
-        <planeGeometry args={[1.2, 1.85]} />
-        <meshStandardMaterial
-          map={backTexture}
-          roughness={0.2}
-          metalness={0.02}
-          polygonOffset={true}
-          polygonOffsetFactor={-1}
-        />
-      </mesh>
-
-      {/* Clean Ivory Cardstock Core Edge with Playable Glow */}
-      <mesh position={[0, 0, 0]} castShadow>
-        <boxGeometry args={[1.18, 1.83, 0.01]} />
-        <meshStandardMaterial
-          color={isPlayable && hovered ? "#fde68a" : "#f8fafc"}
-          emissive={isPlayable && hovered ? "#b45309" : "#000000"}
-          emissiveIntensity={isPlayable && hovered ? 0.4 : 0}
-          roughness={0.5}
-        />
-      </mesh>
+      {/* Playable Golden Aura / Rim Highlight */}
+      {isPlayable && hovered && (
+        <mesh position={[0, 0, -0.001]}>
+          <planeGeometry args={[0.094, 0.144]} />
+          <meshBasicMaterial color="#fbbf24" transparent opacity={0.65} />
+        </mesh>
+      )}
     </group>
   );
 };

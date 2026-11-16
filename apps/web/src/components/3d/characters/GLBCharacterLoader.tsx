@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useAnimations } from "@react-three/drei";
 import * as THREE from "three";
@@ -9,8 +9,17 @@ import { Card3D } from "../Card3D";
 import { CharacterType, HumanoidCharacter } from "./HumanoidCharacter";
 import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.js";
 
-import { CharacterAnimationController, CharacterMotionState, SkeletonRigRefs } from "./CharacterAnimationController";
+import {
+  CharacterAnimationController,
+  CharacterMotionState,
+  SkeletonRigRefs
+} from "./CharacterAnimationController";
 import { presentationBus } from "../../../presentation/presentation-bus";
+import { useGameStore } from "../../../store/game-store";
+import { CHARACTER_REGISTRY } from "../../../config/character-registry";
+
+useGLTF.preload("/models/seated_player.glb");
+useGLTF.preload("/models/el_zorro_v3.glb");
 
 interface GLBCharacterLoaderProps {
   character: CharacterType;
@@ -27,7 +36,6 @@ interface GLBCharacterLoaderProps {
   teamId?: string;
 }
 
-// Inner component attempting to load and render the real GLB file
 const GLBMeshRenderer: React.FC<{
   modelUrl: string;
   look: { row: number; col: number } | null;
@@ -39,9 +47,21 @@ const GLBMeshRenderer: React.FC<{
   playerId?: string;
   seat?: number;
   teamId?: string;
-}> = ({ modelUrl, look, cardCount, isCurrentTurn, activeSignal, position, rotation, playerId, seat, teamId }) => {
+}> = ({
+  modelUrl,
+  look,
+  cardCount,
+  isCurrentTurn,
+  activeSignal,
+  position,
+  rotation,
+  playerId,
+  seat = 0,
+  teamId
+}) => {
   const { scene, animations } = useGLTF(modelUrl);
   const groupRef = useRef<THREE.Group>(null);
+  const robotScale = useGameStore((s) => s.robotScale) || 0.85;
 
   const rigRefs = useRef<SkeletonRigRefs>({
     head: null,
@@ -55,24 +75,40 @@ const GLBMeshRenderer: React.FC<{
     leftLowerLeg: null,
     rightLowerLeg: null
   });
+  const morphMeshesRef = useRef<THREE.Mesh[]>([]);
+  const activeOneShotRef = useRef<THREE.AnimationAction | null>(null);
+  const idleActionRef = useRef<THREE.AnimationAction | null>(null);
+  const reactionMorphUntilRef = useRef<{ smirk: number; browRaise: number; expiresAt: number }>({
+    smirk: 0,
+    browRaise: 0,
+    expiresAt: 0
+  });
+  const headYawOffsetRef = useRef(0);
+  const headPitchOffsetRef = useRef(0);
 
   const animController = useMemo(() => new CharacterAnimationController(), []);
-  const { actions, names } = useAnimations(animations, groupRef);
+
+  const isZorroV3 = modelUrl.toLowerCase().includes("el_zorro_v3");
+
+  const hasEmbeddedSitting = useMemo(() => {
+    return animations.some((a) => a.name.toLowerCase().includes("sit"));
+  }, [animations]);
+
+  const kinematicsOptionsRef = useRef({
+    skipLegKinematics: hasEmbeddedSitting,
+    skipArmKinematics: hasEmbeddedSitting
+  });
 
   useEffect(() => {
-    if (actions && names.length > 0) {
-      const idleAction = actions["00-IDLE"] || actions["Idle"] || actions[names[0]];
-      if (idleAction) {
-        idleAction.reset().fadeIn(0.4).play();
-      }
-    }
-  }, [actions, names]);
+    kinematicsOptionsRef.current.skipLegKinematics = hasEmbeddedSitting;
+    kinematicsOptionsRef.current.skipArmKinematics = hasEmbeddedSitting;
+  }, [hasEmbeddedSitting]);
 
-  const normalizedScene = useMemo(() => {
+  const { normalizedScene, detectedRigRefs, detectedMorphMeshes } = useMemo(() => {
+    scene.updateMatrixWorld(true);
     const clone = skeletonClone(scene);
 
-    // Reset rig refs
-    rigRefs.current = {
+    const detected: SkeletonRigRefs = {
       head: null,
       chest: null,
       leftUpperArm: null,
@@ -84,49 +120,204 @@ const GLBMeshRenderer: React.FC<{
       leftLowerLeg: null,
       rightLowerLeg: null
     };
+    const morphMeshes: THREE.Mesh[] = [];
 
     clone.traverse((obj) => {
+      obj.frustumCulled = false;
+      const isBone = (obj as THREE.Bone).isBone;
+
       if ((obj as THREE.Mesh).isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
+        const mesh = obj as THREE.Mesh;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+
+        // Isolate morph target influences array per cloned seat instance
+        if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
+          mesh.morphTargetInfluences = [...mesh.morphTargetInfluences];
+          morphMeshes.push(mesh);
+        }
+
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        materials.forEach((mat) => {
+          if (mat && (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+            const stdMat = mat as THREE.MeshStandardMaterial;
+            if (stdMat.map) {
+              stdMat.map.colorSpace = THREE.SRGBColorSpace;
+            }
+            if (!isZorroV3) {
+              stdMat.metalness = Math.min(stdMat.metalness ?? 0.1, 0.25);
+              stdMat.roughness = THREE.MathUtils.clamp(stdMat.roughness ?? 0.65, 0.35, 0.9);
+            }
+            stdMat.needsUpdate = true;
+          }
+        });
       }
+
       const n = obj.name.toLowerCase();
-      if (!rigRefs.current.head && (n.includes("head") || n.includes("cabeza") || n === "neck")) rigRefs.current.head = obj;
-      if (!rigRefs.current.chest && (n.includes("chest") || n.includes("spine") || n.includes("torso"))) rigRefs.current.chest = obj;
-      if (n.includes("upper_arm.l") || n.includes("leftarm")) rigRefs.current.leftUpperArm = obj;
-      if (n.includes("upper_arm.r") || n.includes("rightarm")) rigRefs.current.rightUpperArm = obj;
-      if (n.includes("lower_arm.l") || n.includes("leftforearm")) rigRefs.current.leftForearm = obj;
-      if (n.includes("lower_arm.r") || n.includes("rightforearm")) rigRefs.current.rightForearm = obj;
-      if (n.includes("upper_leg.l") || n.includes("leftupleg")) rigRefs.current.leftUpperLeg = obj;
-      if (n.includes("upper_leg.r") || n.includes("rightupleg")) rigRefs.current.rightUpperLeg = obj;
-      if (n.includes("lower_leg.l") || n.includes("leftleg")) rigRefs.current.leftLowerLeg = obj;
-      if (n.includes("lower_leg.r") || n.includes("rightleg")) rigRefs.current.rightLowerLeg = obj;
+      // Prefer actual Bone nodes so meshes like Zorro_Head do not shadow the head bone
+      if (isBone || !detected.head) {
+        if ((isBone || !detected.head) && (n === "head" || n.includes("head") || n.includes("cabeza"))) {
+          if (isBone || !detected.head) detected.head = obj;
+        }
+      }
+      if ((isBone || !detected.chest) && (n === "chest" || n.includes("chest") || n.includes("spine") || n.includes("torso"))) {
+        if (isBone || !detected.chest) detected.chest = obj;
+      }
+      if (n.includes("upper_arm.l") || n.includes("upperarm.l") || n.includes("leftarm")) detected.leftUpperArm = obj;
+      if (n.includes("upper_arm.r") || n.includes("upperarm.r") || n.includes("rightarm")) detected.rightUpperArm = obj;
+      if (n.includes("lower_arm.l") || n.includes("lowerarm.l") || n.includes("forearm.l") || n.includes("leftforearm")) detected.leftForearm = obj;
+      if (n.includes("lower_arm.r") || n.includes("lowerarm.r") || n.includes("forearm.r") || n.includes("rightforearm")) detected.rightForearm = obj;
+      if (n.includes("upper_leg.l") || n.includes("upperleg.l") || n.includes("thigh.l") || n.includes("leftupleg")) detected.leftUpperLeg = obj;
+      if (n.includes("upper_leg.r") || n.includes("upperleg.r") || n.includes("thigh.r") || n.includes("rightupleg")) detected.rightUpperLeg = obj;
+      if (n.includes("lower_leg.l") || n.includes("lowerleg.l") || n.includes("shin.l") || n.includes("leftleg")) detected.leftLowerLeg = obj;
+      if (n.includes("lower_leg.r") || n.includes("lowerleg.r") || n.includes("shin.r") || n.includes("rightleg")) detected.rightLowerLeg = obj;
     });
 
-    // Auto-normalize bounding box so any GLB fits our seat perfectly
+    if (!hasEmbeddedSitting) {
+      if (detected.leftUpperLeg) detected.leftUpperLeg.rotation.x = -1.48;
+      if (detected.rightUpperLeg) detected.rightUpperLeg.rotation.x = -1.48;
+      if (detected.leftLowerLeg) detected.leftLowerLeg.rotation.x = 1.48;
+      if (detected.rightLowerLeg) detected.rightLowerLeg.rotation.x = 1.48;
+      if (detected.leftUpperArm) detected.leftUpperArm.rotation.set(0, 0.35, 1.15);
+      if (detected.rightUpperArm) detected.rightUpperArm.rotation.set(0, -0.35, -1.15);
+      if (detected.leftForearm) detected.leftForearm.rotation.y = 0.95;
+      if (detected.rightForearm) detected.rightForearm.rotation.y = -0.95;
+    }
+
+    const isRobot = modelUrl.toLowerCase().includes("robot");
+    const isZorro = modelUrl.toLowerCase().includes("zorro");
+
+    if (isZorroV3) {
+      // el_zorro_v3 faces +Z and sits with pelvis/thighs at ~0.80m above root -> scale 0.83 & Y -0.25 puts boots near floor (-0.66) and thighs on chair seat (-0.23)
+      clone.scale.setScalar(0.83);
+      clone.position.set(0, -0.25, 0);
+      clone.rotation.y = 0;
+      clone.updateMatrixWorld(true);
+      return { normalizedScene: clone, detectedRigRefs: detected, detectedMorphMeshes: morphMeshes };
+    }
+
+    if (
+      isRobot ||
+      modelUrl.toLowerCase().includes("seated") ||
+      modelUrl.toLowerCase().includes("person") ||
+      hasEmbeddedSitting
+    ) {
+      const baseScale = isRobot ? 0.28 : isZorro ? 0.78 : 0.74;
+      clone.scale.setScalar(baseScale * robotScale);
+      clone.position.set(0, 0.02, 0);
+      if (isZorro) {
+        clone.rotation.y = Math.PI;
+      }
+      clone.updateMatrixWorld(true);
+      return { normalizedScene: clone, detectedRigRefs: detected, detectedMorphMeshes: morphMeshes };
+    }
+
+    // Auto-normalize standing GLBs to fit seated proportions
     const box = new THREE.Box3().setFromObject(clone);
     const size = box.getSize(new THREE.Vector3());
-    const targetHeight = 1.9; // seated / table human height
+    const targetHeight = 1.05 * robotScale;
     const rawHeight = size.y > 0.05 ? size.y : 1;
     const scaleFactor = targetHeight / rawHeight;
 
     clone.scale.setScalar(scaleFactor);
-
-    // Center X & Z, place base at Y = 0
     const center = box.getCenter(new THREE.Vector3());
     clone.position.x = -center.x * scaleFactor;
     clone.position.y = -box.min.y * scaleFactor;
     clone.position.z = -center.z * scaleFactor;
+    clone.updateMatrixWorld(true);
 
-    return clone;
-  }, [scene]);
+    return { normalizedScene: clone, detectedRigRefs: detected, detectedMorphMeshes: morphMeshes };
+  }, [scene, robotScale, modelUrl, hasEmbeddedSitting, isZorroV3]);
 
-  const prevCardCountRef = useRef(cardCount);
+  useLayoutEffect(() => {
+    rigRefs.current = detectedRigRefs;
+    morphMeshesRef.current = detectedMorphMeshes;
+  }, [detectedRigRefs, detectedMorphMeshes]);
 
-  // React to presentation bus events (Turns, card drops, Truco calls, Round outcomes)
+  const { actions, names, mixer } = useAnimations(animations, normalizedScene);
+
+  useLayoutEffect(() => {
+    if (!actions || names.length === 0) return;
+
+    const idleAction =
+      actions["Sitting"] ||
+      actions["Person-sitting-"] ||
+      actions["00-IDLE"] ||
+      actions["Idle"] ||
+      actions[names[0]];
+
+    idleActionRef.current = idleAction ?? null;
+
+    if (idleAction) {
+      idleAction
+        .reset()
+        .setLoop(THREE.LoopRepeat, Infinity)
+        .setEffectiveTimeScale(1)
+        .setEffectiveWeight(1)
+        .play();
+      mixer.update(0);
+      if (!hasEmbeddedSitting) {
+        if (detectedRigRefs.leftUpperLeg) detectedRigRefs.leftUpperLeg.rotation.x = -1.48;
+        if (detectedRigRefs.rightUpperLeg) detectedRigRefs.rightUpperLeg.rotation.x = -1.48;
+        if (detectedRigRefs.leftLowerLeg) detectedRigRefs.leftLowerLeg.rotation.x = 1.48;
+        if (detectedRigRefs.rightLowerLeg) detectedRigRefs.rightLowerLeg.rotation.x = 1.48;
+      }
+      normalizedScene.updateMatrixWorld(true);
+    }
+
+    const handleMixerFinished = (event: { action: THREE.AnimationAction }) => {
+      if (activeOneShotRef.current && event.action === activeOneShotRef.current) {
+        activeOneShotRef.current = null;
+        const baseIdle = idleActionRef.current;
+        if (baseIdle) {
+          baseIdle
+            .reset()
+            .setLoop(THREE.LoopRepeat, Infinity)
+            .setEffectiveTimeScale(1)
+            .setEffectiveWeight(1)
+            .fadeIn(0.25)
+            .play();
+        }
+      }
+    };
+
+    mixer.addEventListener("finished", handleMixerFinished);
+
+    return () => {
+      mixer.removeEventListener("finished", handleMixerFinished);
+      activeOneShotRef.current = null;
+      idleAction?.stop();
+      mixer.stopAllAction();
+    };
+  }, [actions, names, mixer, normalizedScene, hasEmbeddedSitting, detectedRigRefs]);
+
+  const triggerEmbeddedClip = useMemo(() => {
+    return (clipCandidates: string[]): boolean => {
+      for (const clipName of clipCandidates) {
+        const clipAction = actions[clipName];
+        if (clipAction) {
+          if (activeOneShotRef.current && activeOneShotRef.current !== clipAction) {
+            activeOneShotRef.current.fadeOut(0.1);
+          }
+          idleActionRef.current?.fadeOut(0.14);
+          clipAction.reset();
+          clipAction.setLoop(THREE.LoopOnce, 1);
+          clipAction.clampWhenFinished = false;
+          clipAction.setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.14).play();
+          activeOneShotRef.current = clipAction;
+          return true;
+        }
+      }
+      return false;
+    };
+  }, [actions]);
+
+  // React to presentation bus events (Turns, card drops, Truco/Envido calls, Round & Match outcomes)
   useEffect(() => {
     const unsubCard = presentationBus.on("CARD_PLAYED", (data) => {
       if (data.playerId === playerId) {
+        triggerEmbeddedClip(["PlayCard"]);
         const isHighTrump =
           (data.card.suit === Suit.ESPADA && (data.card.value === 1 || data.card.value === 7)) ||
           (data.card.suit === Suit.BASTO && data.card.value === 1) ||
@@ -135,8 +326,14 @@ const GLBMeshRenderer: React.FC<{
           isHighTrump ? CharacterMotionState.PLAY_CARD_SLAM : CharacterMotionState.PLAY_CARD_FORWARD,
           750
         );
+        if (isHighTrump) {
+          reactionMorphUntilRef.current = {
+            smirk: 0.75,
+            browRaise: 0.35,
+            expiresAt: performance.now() + 1800
+          };
+        }
       } else {
-        // Procedurally glance down at the card played on the table
         animController.lookAtTable(1400);
       }
     });
@@ -149,8 +346,21 @@ const GLBMeshRenderer: React.FC<{
             : CharacterMotionState.CALL_TRUCO_CHALLENGE,
           1500
         );
+        reactionMorphUntilRef.current = {
+          smirk: 0.85,
+          browRaise: 0.45,
+          expiresAt: performance.now() + 2000
+        };
       } else {
         animController.lookAtOpponent(0, 1400);
+      }
+    });
+
+    const unsubEnvido = presentationBus.on("ENVIDO_CALLED", (data) => {
+      if (data.callerPlayerId === playerId) {
+        animController.triggerState(CharacterMotionState.CALL_ENVIDO_CASUAL, 1300);
+      } else {
+        animController.lookAtOpponent(0, 1200);
       }
     });
 
@@ -160,21 +370,38 @@ const GLBMeshRenderer: React.FC<{
       }
     });
 
-    const unsubRound = presentationBus.on("ROUND_OUTCOME", (data) => {
-      if (teamId && data.winnerTeamId === teamId) {
+    const handleOutcome = (winnerTeamId: string | "TIE") => {
+      if (teamId && winnerTeamId === teamId) {
+        triggerEmbeddedClip(["Celebrate"]);
         animController.triggerState(CharacterMotionState.WIN_CELEBRATE, 2200);
-      } else if (teamId && data.winnerTeamId !== "TIE") {
+        reactionMorphUntilRef.current = {
+          smirk: 0.9,
+          browRaise: 0.5,
+          expiresAt: performance.now() + 2600
+        };
+      } else if (teamId && winnerTeamId !== "TIE") {
+        triggerEmbeddedClip(["LoseReaction"]);
         animController.triggerState(CharacterMotionState.LOSE_DISAPPOINT, 2000);
       }
+    };
+
+    const unsubRound = presentationBus.on("ROUND_OUTCOME", (data) => {
+      handleOutcome(data.winnerTeamId);
+    });
+
+    const unsubMatch = presentationBus.on("MATCH_OUTCOME", (data) => {
+      handleOutcome(data.winnerTeamId);
     });
 
     return () => {
       unsubCard();
       unsubTruco();
+      unsubEnvido();
       unsubTurn();
       unsubRound();
+      unsubMatch();
     };
-  }, [playerId, teamId, animController]);
+  }, [playerId, teamId, animController, triggerEmbeddedClip]);
 
   useEffect(() => {
     if (isCurrentTurn) {
@@ -182,35 +409,134 @@ const GLBMeshRenderer: React.FC<{
     }
   }, [isCurrentTurn, animController]);
 
-  // Priority 1 executes after AnimationMixer to apply sitting kinematic bends over idle
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
+    const now = performance.now();
 
-    // Turn nod
-    if (isCurrentTurn && groupRef.current) {
-      groupRef.current.position.y = position[1] + Math.sin(t * 4) * 0.02;
+    // Subtle turn-focus micro-elevation
+    if (groupRef.current) {
+      groupRef.current.position.y = isCurrentTurn
+        ? position[1] + Math.sin(t * 4) * 0.015
+        : position[1];
     }
 
-    // Update 20-motion skeletal kinematics controller
-    animController.update(t, rigRefs.current, look, activeSignal, cardCount);
-  }, 1);
+    // 1. Skeletal motion: let embedded one-shot clips (PlayCard / Celebrate / LoseReaction) play uncontested;
+    //    for embedded Sitting idle, apply additive head gaze without overwriting mixer keyframes.
+    if (!activeOneShotRef.current) {
+      if (hasEmbeddedSitting) {
+        const targetYaw = look ? (look.col - 1) * -0.32 : Math.sin(t * 0.55 + seat * 1.1) * 0.06;
+        const targetPitch = look ? (look.row - 1) * 0.22 : 0.04;
+        const lookAlpha = Math.min(1, delta * 6);
+        headYawOffsetRef.current = THREE.MathUtils.lerp(headYawOffsetRef.current, targetYaw, lookAlpha);
+        headPitchOffsetRef.current = THREE.MathUtils.lerp(headPitchOffsetRef.current, targetPitch, lookAlpha);
+        if (rigRefs.current.head) {
+          rigRefs.current.head.rotation.y += headYawOffsetRef.current;
+          rigRefs.current.head.rotation.x += headPitchOffsetRef.current;
+        }
+      } else {
+        animController.update(t, rigRefs.current, look, activeSignal, cardCount, kinematicsOptionsRef.current);
+
+        if (rigRefs.current.leftLowerLeg && rigRefs.current.rightLowerLeg) {
+          rigRefs.current.leftLowerLeg.rotation.x = THREE.MathUtils.lerp(
+            rigRefs.current.leftLowerLeg.rotation.x,
+            1.45,
+            0.12
+          );
+          rigRefs.current.rightLowerLeg.rotation.x = THREE.MathUtils.lerp(
+            rigRefs.current.rightLowerLeg.rotation.x,
+            1.45,
+            0.12
+          );
+        }
+      }
+    }
+
+    // 2. Drive Morph Targets on Zorro_Head & Zorro_Eyelids (plus V2 fallback names)
+    if (morphMeshesRef.current.length > 0) {
+      const hasActiveReaction = now < reactionMorphUntilRef.current.expiresAt;
+      const blinkCycle = (t + seat * 1.37) % 4.1;
+      const naturalBlink =
+        activeSignal === SignalType.WINK
+          ? 0
+          : blinkCycle < 0.14
+          ? Math.sin((blinkCycle / 0.14) * Math.PI)
+          : 0;
+
+      const winkTarget = activeSignal === SignalType.WINK ? 1.0 : 0.0;
+      const browTarget =
+        activeSignal === SignalType.EYEBROWS
+          ? 1.0
+          : hasActiveReaction
+          ? reactionMorphUntilRef.current.browRaise
+          : 0.0;
+      const mouthLeftTarget = activeSignal === SignalType.MOUTH_LEFT ? 1.0 : 0.0;
+      const mouthRightTarget = activeSignal === SignalType.MOUTH_RIGHT ? 1.0 : 0.0;
+      const smirkTarget =
+        activeSignal === SignalType.KISS
+          ? 0.9
+          : hasActiveReaction
+          ? reactionMorphUntilRef.current.smirk
+          : isCurrentTurn && !activeSignal
+          ? 0.18
+          : 0.0;
+
+      const morphLerp = Math.min(1, delta * 14);
+      const meshes = morphMeshesRef.current;
+
+      for (let m = 0; m < meshes.length; m++) {
+        const mesh = meshes[m];
+        const dict = mesh.morphTargetDictionary;
+        const influences = mesh.morphTargetInfluences;
+        if (!dict || !influences) continue;
+
+        const setTarget = (key: string, target: number) => {
+          const idx = dict[key];
+          if (idx !== undefined) {
+            influences[idx] = THREE.MathUtils.lerp(influences[idx] ?? 0, target, morphLerp);
+          }
+        };
+
+        // Don Renzo V3 canonical morph target names
+        setTarget("blink", naturalBlink);
+        setTarget("winkLeft", winkTarget);
+        setTarget("browRaise", browTarget);
+        setTarget("mouthLeft", mouthLeftTarget);
+        setTarget("mouthRight", mouthRightTarget);
+        setTarget("smirk", smirkTarget);
+
+        // V2 morph target fallback names
+        setTarget("wink_L", winkTarget);
+        setTarget("brow_raise_both", browTarget);
+        setTarget("mouth_side_L", mouthLeftTarget);
+        setTarget("mouth_side_R", mouthRightTarget);
+        if (activeSignal === SignalType.KISS) {
+          setTarget("mouth_pout", 1.0);
+        } else {
+          setTarget("mouth_pout", 0.0);
+        }
+      }
+    }
+  });
+
+  const heldCardsPos: [number, number, number] = isZorroV3 ? [0, 0.78, 0.38] : [0, 0.76, 0.42];
 
   return (
     <group ref={groupRef} position={position} rotation={rotation}>
       <primitive object={normalizedScene} />
 
-      {/* Cards in Hand */}
+      {/* Cards in Hand positioned cleanly above the tabletop in front of the seated avatar's hands */}
       {cardCount > 0 && (
-        <group position={[0, 0.45, 0.75]} rotation={[0.3, 0, 0]}>
+        <group position={heldCardsPos} rotation={[-0.16, 0, 0]}>
           {Array.from({ length: cardCount }).map((_, cIdx) => {
             const center = (cardCount - 1) / 2;
             const offset = cIdx - center;
-            const cardX = offset * 0.18;
-            const cardZ = -Math.abs(offset) * 0.03;
-            const rotZ = -offset * 0.12;
+            const cardX = offset * 0.068;
+            const cardY = -Math.abs(offset) * 0.012;
+            const cardZ = -Math.abs(offset) * 0.015;
+            const rotZ = -offset * 0.16;
 
             return (
-              <group key={cIdx} position={[cardX, 0, cardZ]} rotation={[0, 0, rotZ]} scale={[0.38, 0.38, 0.38]}>
+              <group key={cIdx} position={[cardX, cardY, cardZ]} rotation={[0, 0, rotZ]} scale={[1.0, 1.0, 1.0]}>
                 <Card3D position={[0, 0, 0]} rotation={[0, 0, 0]} isFaceDown={true} isPlayable={false} />
               </group>
             );
@@ -221,16 +547,21 @@ const GLBMeshRenderer: React.FC<{
   );
 };
 
-// Error Boundary / Fallback Wrapper
-class GLBErrorBoundary extends React.Component<
-  { fallback: React.ReactNode; children: React.ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: any) {
+interface GLBErrorBoundaryProps {
+  fallback: React.ReactNode;
+  children: React.ReactNode;
+}
+
+interface GLBErrorBoundaryState {
+  hasError: boolean;
+}
+
+class GLBErrorBoundary extends React.Component<GLBErrorBoundaryProps, GLBErrorBoundaryState> {
+  constructor(props: GLBErrorBoundaryProps) {
     super(props);
     this.state = { hasError: false };
   }
-  static getDerivedStateFromError() {
+  static getDerivedStateFromError(): GLBErrorBoundaryState {
     return { hasError: true };
   }
   render() {
@@ -243,31 +574,11 @@ class GLBErrorBoundary extends React.Component<
 
 export const GLBCharacterLoader: React.FC<GLBCharacterLoaderProps> = (props) => {
   const candidateUrl = props.modelUrl || `/models/${props.character}.glb`;
-  const [modelAvailable, setModelAvailable] = useState<boolean | null>(null);
+  const regEntry = CHARACTER_REGISTRY.find(
+    (c) => c.id === props.character || c.modelUrl === candidateUrl
+  );
+  const shouldLoadGLB = regEntry ? regEntry.hasRealGLB : true;
 
-  // Pre-flight check to verify if the GLB file exists on the server before useGLTF tries to load it
-  useEffect(() => {
-    let isMounted = true;
-    fetch(candidateUrl, { method: "HEAD" })
-      .then((res) => {
-        if (!isMounted) return;
-        const contentType = res.headers.get("content-type") || "";
-        if (res.ok && !contentType.includes("text/html")) {
-          setModelAvailable(true);
-        } else {
-          setModelAvailable(false);
-        }
-      })
-      .catch(() => {
-        if (isMounted) setModelAvailable(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [candidateUrl]);
-
-  // Fallback to our procedural high-fidelity humanoid rig
   const fallback = (
     <HumanoidCharacter
       character={props.character}
@@ -281,13 +592,12 @@ export const GLBCharacterLoader: React.FC<GLBCharacterLoaderProps> = (props) => 
     />
   );
 
-  // If model is not available or still verifying, render the procedural fallback directly
-  if (modelAvailable !== true) {
+  if (!shouldLoadGLB) {
     return fallback;
   }
 
   return (
-    <GLBErrorBoundary fallback={fallback}>
+    <GLBErrorBoundary key={candidateUrl} fallback={fallback}>
       <Suspense fallback={fallback}>
         <GLBMeshRenderer
           modelUrl={candidateUrl}

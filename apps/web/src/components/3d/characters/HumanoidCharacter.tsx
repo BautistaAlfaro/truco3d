@@ -127,6 +127,7 @@ export const HumanoidCharacter: React.FC<HumanoidCharacterProps> = ({
 
   return (
     <group position={position} rotation={rotation}>
+      <group position={[0, 0.48, 0]} scale={[0.48, 0.48, 0.48]}>
       {/* Name Tag Pill */}
       <group position={[0, 2.35, 0]}>
         <mesh position={[0, 0, 0]}>
@@ -278,30 +279,6 @@ export const HumanoidCharacter: React.FC<HumanoidCharacterProps> = ({
             </mesh>
           </group>
         </group>
-
-        {/* Fanned Cards firmly held in hands */}
-        {cardCount > 0 && (
-          <group position={[0, 0.05, 0.82]} rotation={[0.3, 0, 0]}>
-            {Array.from({ length: cardCount }).map((_, cIdx) => {
-              const center = (cardCount - 1) / 2;
-              const offset = cIdx - center;
-              const cardX = offset * 0.18;
-              const cardZ = -Math.abs(offset) * 0.03;
-              const rotZ = -offset * 0.12;
-
-              return (
-                <group key={cIdx} position={[cardX, 0, cardZ]} rotation={[0, 0, rotZ]} scale={[0.38, 0.38, 0.38]}>
-                  <Card3D
-                    position={[0, 0, 0]}
-                    rotation={[0, 0, 0]}
-                    isFaceDown={true}
-                    isPlayable={false}
-                  />
-                </group>
-              );
-            })}
-          </group>
-        )}
       </group>
 
       {/* Head and Facial Seña Rig */}
@@ -477,6 +454,32 @@ export const HumanoidCharacter: React.FC<HumanoidCharacterProps> = ({
           </group>
         )}
       </group>
+      </group>
+
+      {/* Cards in Hand positioned at tabletop height in front of the seated avatar's hands */}
+      {cardCount > 0 && (
+        <group position={[0, 0.88, 0.46]} rotation={[-0.18, 0, 0]}>
+          {Array.from({ length: cardCount }).map((_, cIdx) => {
+            const center = (cardCount - 1) / 2;
+            const offset = cIdx - center;
+            const cardX = offset * 0.068;
+            const cardY = -Math.abs(offset) * 0.012;
+            const cardZ = -Math.abs(offset) * 0.015;
+            const rotZ = -offset * 0.16;
+
+            return (
+              <group key={cIdx} position={[cardX, cardY, cardZ]} rotation={[0, 0, rotZ]} scale={[1.0, 1.0, 1.0]}>
+                <Card3D
+                  position={[0, 0, 0]}
+                  rotation={[0, 0, 0]}
+                  isFaceDown={true}
+                  isPlayable={false}
+                />
+              </group>
+            );
+          })}
+        </group>
+      )}
     </group>
   );
 };

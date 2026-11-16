@@ -11,8 +11,8 @@ export const TableDeck3D: React.FC = () => {
   const playerId = useGameStore((s) => s.playerId);
 
   const groupRef = useRef<THREE.Group>(null);
-  const targetPosRef = useRef<THREE.Vector3>(new THREE.Vector3(1.3, -0.34, 1.45));
-  const targetRotRef = useRef<THREE.Euler>(new THREE.Euler(0, 0.2, 0));
+  const targetPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0.36, 0.012, 0.46));
+  const targetRotRef = useRef<THREE.Euler>(new THREE.Euler(-Math.PI / 2, 0, 0.25));
 
   const backTexture = useTexture("/cards/back.png");
 
@@ -25,7 +25,7 @@ export const TableDeck3D: React.FC = () => {
   const dealerPlayerId = gameState?.dealerPlayerId;
   const dealerPlayer = players.find((p) => p.id === dealerPlayerId);
 
-  // Compute position to the right of the dealer
+  // Compute position to the right of the dealer on the 1.4m table felt
   useMemo(() => {
     if (!dealerPlayer) return;
 
@@ -34,11 +34,11 @@ export const TableDeck3D: React.FC = () => {
       const isLocalDealer = dealerPlayer.id === playerId;
       if (isLocalDealer) {
         // South's right is East (+X)
-        targetPosRef.current.set(1.25, -0.33, 1.4);
+        targetPosRef.current.set(0.36, 0.012, 0.46);
         targetRotRef.current.set(-Math.PI / 2, 0, 0.25);
       } else {
         // North's right is West (-X)
-        targetPosRef.current.set(-1.25, -0.33, -1.4);
+        targetPosRef.current.set(-0.36, 0.012, -0.46);
         targetRotRef.current.set(-Math.PI / 2, 0, Math.PI + 0.25);
       }
     } else {
@@ -48,22 +48,22 @@ export const TableDeck3D: React.FC = () => {
 
       if (isLocalDealer) {
         // South dealer: deck on his right (East +X)
-        targetPosRef.current.set(1.25, -0.33, 1.4);
+        targetPosRef.current.set(0.36, 0.012, 0.46);
         targetRotRef.current.set(-Math.PI / 2, 0, 0.25);
       } else if (isTeammateDealer) {
         // North dealer (Partner in front): deck on his right (West -X)
-        targetPosRef.current.set(-1.25, -0.33, -1.4);
+        targetPosRef.current.set(-0.36, 0.012, -0.46);
         targetRotRef.current.set(-Math.PI / 2, 0, Math.PI + 0.25);
       } else {
         // Opponent dealer: West or East
         const relSeat = (dealerPlayer.seat - localSeat + 4) % 4;
         if (relSeat === 1) {
           // West opponent dealer: facing East (+X), his right is South (+Z)
-          targetPosRef.current.set(-1.4, -0.33, 1.25);
+          targetPosRef.current.set(-0.46, 0.012, 0.36);
           targetRotRef.current.set(-Math.PI / 2, 0, Math.PI / 2 + 0.25);
         } else {
           // East opponent dealer: facing West (-X), his right is North (-Z)
-          targetPosRef.current.set(1.4, -0.33, -1.25);
+          targetPosRef.current.set(0.46, 0.012, -0.36);
           targetRotRef.current.set(-Math.PI / 2, 0, -Math.PI / 2 + 0.25);
         }
       }
@@ -82,27 +82,27 @@ export const TableDeck3D: React.FC = () => {
 
   return (
     <group ref={groupRef} position={[targetPosRef.current.x, targetPosRef.current.y, targetPosRef.current.z]}>
-      {/* 3D Stack of Cards (Deck Body) */}
-      <mesh castShadow receiveShadow position={[0, 0, -0.045]}>
-        <boxGeometry args={[0.62, 0.98, 0.09]} />
+      {/* 3D Stack of Cards (Deck Body: 8.8cm x 13.8cm x 2.2cm) */}
+      <mesh castShadow receiveShadow position={[0, 0, -0.011]}>
+        <boxGeometry args={[0.088, 0.138, 0.022]} />
         <meshStandardMaterial color="#f1f5f9" roughness={0.7} />
       </mesh>
 
       {/* Layer lines simulating card paper edges */}
-      <mesh position={[0, 0, -0.045]}>
-        <boxGeometry args={[0.625, 0.985, 0.085]} />
+      <mesh position={[0, 0, -0.011]}>
+        <boxGeometry args={[0.089, 0.139, 0.021]} />
         <meshBasicMaterial color="#e2e8f0" wireframe />
       </mesh>
 
       {/* Top Card Back Texture */}
-      <mesh position={[0, 0, 0.002]} receiveShadow>
-        <planeGeometry args={[0.6, 0.96]} />
+      <mesh position={[0, 0, 0.001]} receiveShadow>
+        <planeGeometry args={[0.088, 0.138]} />
         <meshStandardMaterial map={backTexture} roughness={0.4} />
       </mesh>
 
       {/* Dealer Marker Band / Foil Tag */}
-      <mesh position={[0, -0.38, 0.004]}>
-        <planeGeometry args={[0.55, 0.12]} />
+      <mesh position={[0, -0.05, 0.0015]}>
+        <planeGeometry args={[0.08, 0.02]} />
         <meshStandardMaterial color="#b45309" metalness={0.7} roughness={0.3} />
       </mesh>
     </group>

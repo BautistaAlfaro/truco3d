@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
+import { AlertTriangle, Trophy } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
+import { socketClient } from "../../network/socket-client";
 
 const SUIT_LABELS: Record<string, string> = {
   ESPADA: "Espada",
@@ -13,6 +15,7 @@ const SUIT_LABELS: Record<string, string> = {
 export const RoundOutcomeBanner: React.FC = () => {
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
+  const resetGame = useGameStore((s) => s.resetGame);
 
   if (!gameState) return null;
 
@@ -34,45 +37,66 @@ export const RoundOutcomeBanner: React.FC = () => {
   const matchWinnerTeamId = gameState.winnerTeamId;
   const wonMatch = matchWinnerTeamId === localTeamId;
 
-  // Truco points at stake
   const trucoPoints = gameState.truco.pointsAtStake || 1;
 
-  // Envido results
   const envidoState = gameState.envido;
-  const envidoPlayed = envidoState.status === "ACCEPTED" || envidoState.status === "REJECTED";
+  const envidoPlayed =
+    envidoState.status === "ACCEPTED" || envidoState.status === "REJECTED";
   const envidoWinnerTeamId = envidoState.pointsAwardedToTeamId;
   const envidoWonByMe = envidoWinnerTeamId === localTeamId;
-  const envidoPoints = envidoState.pointsAtStake || envidoState.pointsIfDeclined || 0;
+  const envidoPoints =
+    envidoState.pointsAtStake || envidoState.pointsIfDeclined || 0;
 
-  // Teams score
   const teamA = gameState.teams.find((t) => t.id === "team_a");
   const teamB = gameState.teams.find((t) => t.id === "team_b");
-  const myTeamScore = localTeamId === "team_a" ? teamA?.score ?? 0 : teamB?.score ?? 0;
-  const oppTeamScore = localTeamId === "team_a" ? teamB?.score ?? 0 : teamA?.score ?? 0;
+  const myTeamScore =
+    localTeamId === "team_a" ? teamA?.score ?? 0 : teamB?.score ?? 0;
+  const oppTeamScore =
+    localTeamId === "team_a" ? teamB?.score ?? 0 : teamA?.score ?? 0;
+
+  const handleReturnToLobby = () => {
+    socketClient.disconnect();
+    resetGame();
+    socketClient.connect();
+  };
 
   return (
-    <div className="absolute inset-x-0 top-6 z-30 flex justify-center pointer-events-none select-none px-4 animate-in fade-in slide-in-from-top-4 duration-300">
-      <div className="bg-slate-950/92 backdrop-blur-2xl border border-slate-700/80 rounded-2xl shadow-2xl p-5 max-w-lg w-full text-white pointer-events-auto border-t-2 border-t-amber-400/80">
-        {/* Header Title */}
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed inset-x-0 top-5 z-30 flex justify-center pointer-events-none select-none px-4"
+    >
+      <div className="pulperia-panel rounded-2xl p-5 max-w-lg w-full text-[#f3e6cc] pointer-events-auto border-t-2 border-t-[#c59b4f]">
         <div className="text-center mb-3">
           {isMatchEnd ? (
             <div>
-              <span
-                className={`text-2xl font-black tracking-wider uppercase ${
-                  wonMatch ? "text-emerald-400" : "text-rose-500"
-                }`}
-              >
-                {wonMatch ? "¡PARTIDA GANADA! 🏆" : "¡PARTIDA PERDIDA!"}
-              </span>
-              <p className="text-xs text-slate-300 mt-0.5">
+              <div className="flex items-center justify-center gap-2 mb-1">
+                {wonMatch ? (
+                  <Trophy className="w-6 h-6 text-[#e3be74]" />
+                ) : (
+                  <AlertTriangle className="w-6 h-6 text-rose-400" />
+                )}
+                <span
+                  className={`text-2xl font-serif font-black tracking-wider uppercase ${
+                    wonMatch ? "text-[#e3be74]" : "text-rose-300"
+                  }`}
+                >
+                  {wonMatch ? "¡PARTIDA GANADA!" : "¡PARTIDA PERDIDA!"}
+                </span>
+              </div>
+              <p className="text-xs text-[#bfa984] font-serif">
                 Fin del encuentro a {gameState.config.targetScore} puntos
               </p>
             </div>
           ) : (
             <div>
               <span
-                className={`text-xl font-extrabold tracking-wide uppercase ${
-                  wonRound ? "text-emerald-400" : isRoundTie ? "text-amber-400" : "text-rose-400"
+                className={`text-lg font-serif font-extrabold tracking-wide uppercase ${
+                  wonRound
+                    ? "text-emerald-300"
+                    : isRoundTie
+                    ? "text-[#e3be74]"
+                    : "text-rose-300"
                 }`}
               >
                 {wonRound
@@ -81,7 +105,7 @@ export const RoundOutcomeBanner: React.FC = () => {
                   ? "¡MANO EMPATADA!"
                   : `¡MANO PERDIDA! (+${trucoPoints} ${trucoPoints === 1 ? "pto" : "pts"} para Ellos)`}
               </span>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-[11px] text-[#bfa984] mt-0.5 font-mono">
                 Mano #{gameState.roundNumber} completada
               </p>
             </div>
@@ -89,9 +113,9 @@ export const RoundOutcomeBanner: React.FC = () => {
         </div>
 
         {/* Bazas Breakdown */}
-        <div className="bg-slate-900/80 rounded-xl p-3 border border-slate-800 space-y-2 mb-3">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-            Resultado de las Bazas:
+        <div className="pulperia-card-inset rounded-xl p-3 space-y-2 mb-3">
+          <span className="text-[10px] font-bold text-[#c59b4f] uppercase tracking-[0.2em] block font-mono">
+            Resultado de las Bazas
           </span>
           <div className="grid grid-cols-3 gap-2 text-center">
             {[1, 2, 3].map((bazaNum) => {
@@ -100,9 +124,9 @@ export const RoundOutcomeBanner: React.FC = () => {
                 return (
                   <div
                     key={bazaNum}
-                    className="bg-slate-950/50 border border-slate-800/60 rounded-lg p-2 text-slate-600 text-xs flex flex-col justify-center"
+                    className="bg-[#120a06]/80 border border-[#c59b4f]/15 rounded-lg p-2 text-[#bfa984]/60 text-xs flex flex-col justify-center"
                   >
-                    <span className="font-semibold">{bazaNum}ª Baza</span>
+                    <span className="font-semibold text-[11px]">{bazaNum}ª Baza</span>
                     <span className="text-[10px] italic">No jugada</span>
                   </div>
                 );
@@ -110,35 +134,46 @@ export const RoundOutcomeBanner: React.FC = () => {
 
               const isTie = trick.winnerTeamId === "TIE";
               const isLocalTrickWin = trick.winnerTeamId === localTeamId;
-              const winnerPlayer = gameState.players.find((p) => p.id === trick.winnerPlayerId);
-              const winningTrickCard = trick.cards.find((c) => c.playerId === trick.winnerPlayerId);
+              const winnerPlayer = gameState.players.find(
+                (p) => p.id === trick.winnerPlayerId
+              );
+              const winningTrickCard = trick.cards.find(
+                (c) => c.playerId === trick.winnerPlayerId
+              );
 
               const cardText = winningTrickCard
-                ? `${winningTrickCard.card.value} de ${SUIT_LABELS[winningTrickCard.card.suit] || winningTrickCard.card.suit}`
+                ? `${winningTrickCard.card.value} de ${
+                    SUIT_LABELS[winningTrickCard.card.suit] || winningTrickCard.card.suit
+                  }`
                 : null;
 
               return (
                 <div
                   key={bazaNum}
-                  className={`border rounded-lg p-2 flex flex-col justify-center text-xs transition-colors ${
+                  className={`border rounded-lg p-2 flex flex-col justify-center text-xs ${
                     isTie
-                      ? "bg-amber-950/30 border-amber-600/50 text-amber-300"
+                      ? "bg-[#382711]/70 border-[#c59b4f]/60 text-[#e3be74]"
                       : isLocalTrickWin
-                      ? "bg-emerald-950/40 border-emerald-500/50 text-emerald-300"
-                      : "bg-rose-950/40 border-rose-500/50 text-rose-300"
+                      ? "bg-[#0f3b28]/75 border-emerald-400/50 text-emerald-200"
+                      : "bg-[#4f1219]/75 border-rose-400/50 text-rose-200"
                   }`}
                 >
-                  <span className="font-bold text-[11px]">{bazaNum}ª Baza</span>
-                  <span className="font-semibold text-xs mt-0.5">
+                  <span className="font-bold text-[10px] font-mono">
+                    {bazaNum}ª BAZA
+                  </span>
+                  <span className="font-bold text-xs mt-0.5">
                     {isTie ? "Parda" : isLocalTrickWin ? "Nosotros" : "Ellos"}
                   </span>
                   {cardText && (
-                    <span className="text-[10px] opacity-80 truncate" title={cardText}>
+                    <span
+                      className="text-[10px] opacity-85 truncate font-serif"
+                      title={cardText}
+                    >
                       ({cardText})
                     </span>
                   )}
                   {winnerPlayer && !isTie && (
-                    <span className="text-[9px] text-slate-400 truncate mt-0.5">
+                    <span className="text-[9px] text-[#f3e6cc]/75 truncate mt-0.5 font-mono">
                       {winnerPlayer.displayName}
                     </span>
                   )}
@@ -148,31 +183,47 @@ export const RoundOutcomeBanner: React.FC = () => {
           </div>
         </div>
 
-        {/* Envido / Extra Points Summary */}
+        {/* Envido Summary */}
         {envidoPlayed && envidoPoints > 0 && (
-          <div className="bg-slate-900/50 border border-slate-800 rounded-lg px-3 py-1.5 mb-3 flex items-center justify-between text-xs">
-            <span className="text-slate-400 font-medium">Envido:</span>
+          <div className="pulperia-card-inset rounded-lg px-3 py-1.5 mb-3 flex items-center justify-between text-xs">
+            <span className="text-[#bfa984] font-medium">Tanto Envido:</span>
             <span
               className={`font-semibold ${
-                envidoWonByMe ? "text-emerald-400" : "text-rose-400"
+                envidoWonByMe ? "text-emerald-300" : "text-rose-300"
               }`}
             >
-              {envidoWonByMe ? `+${envidoPoints} pts para Nosotros` : `+${envidoPoints} pts para Ellos`}
+              {envidoWonByMe
+                ? `+${envidoPoints} pts para Nosotros`
+                : `+${envidoPoints} pts para Ellos`}
             </span>
           </div>
         )}
 
         {/* Score Summary Bar */}
-        <div className="flex items-center justify-between pt-2 border-t border-slate-800 text-xs text-slate-400">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-emerald-400">Nosotros: {myTeamScore}</span>
-            <span>vs</span>
-            <span className="font-semibold text-rose-400">Ellos: {oppTeamScore}</span>
+        <div className="flex items-center justify-between pt-2 border-t border-[#c59b4f]/20 text-xs text-[#bfa984]">
+          <div className="flex items-center gap-2 font-mono">
+            <span className="font-bold text-emerald-300">
+              Nosotros: {myTeamScore}
+            </span>
+            <span className="text-[#c59b4f]/60">vs</span>
+            <span className="font-bold text-rose-300">Ellos: {oppTeamScore}</span>
           </div>
-          <span className="text-[11px] text-amber-400/90 font-mono font-medium animate-pulse">
-            {isMatchEnd ? "Partida finalizada" : "Mezclando y repartiendo..."}
+          <span className="text-[10px] text-[#e3be74] font-mono font-medium">
+            {isMatchEnd ? "Encuentro concluido" : "Repartiendo siguiente mano..."}
           </span>
         </div>
+
+        {isMatchEnd && (
+          <div className="mt-4 pt-3 border-t border-[#c59b4f]/25">
+            <button
+              type="button"
+              onClick={handleReturnToLobby}
+              className="w-full py-2.5 px-4 rounded-xl pulperia-baize-surface hover:brightness-110 text-[#f3e6cc] font-serif font-black text-xs rounded-xl transition tracking-[0.16em] uppercase"
+            >
+              Volver al Salón Principal
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -8,6 +8,8 @@ export interface CharacterDefinition {
 }
 
 export const CHARACTER_REGISTRY: CharacterDefinition[] = [
+  { id: "el_zorro", name: "Don Renzo 'El Zorro'", franchise: "Liar's Truco", modelUrl: "/models/el_zorro_v3.glb", hasRealGLB: true, color: "#d97706" },
+  { id: "seated_player", name: "Jugador Criollo", franchise: "Truco 3D", modelUrl: "/models/seated_player.glb", hasRealGLB: true, color: "#2563eb" },
   { id: "goku", name: "Goku", franchise: "Dragon Ball Z", modelUrl: "/models/goku.glb", hasRealGLB: true, color: "#ea580c" },
   { id: "mario", name: "Super Mario", franchise: "Super Mario", modelUrl: "/models/mario.glb", hasRealGLB: false, color: "#dc2626" },
   { id: "beerus", name: "Bills / Beerus", franchise: "Dragon Ball Super", modelUrl: "/models/beerus.glb", hasRealGLB: false, color: "#9333ea" },

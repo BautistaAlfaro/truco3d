@@ -1,67 +1,52 @@
-﻿# LIAR''S TRUCO — CHECKPOINT 1 STATUS
+# LIAR'S TRUCO — CHECKPOINT MASTER STATUS (FASES 1, 2 Y 3 COMPLETAS)
 
 **Date**: 2026-09-05
-**State**: Checkpoint 1 Reached (Stages 1 through 7 Complete)
-**Next Step**: Stage 8 — 3D Bar Depth (Zones A, B, C)
+**State**: Checkpoints 1, 2 & 3 Reached (All 20 Stages of the Master Roadmap Fully Implemented)
 
 ---
 
-## 1. Completed Stages (Phase 1: Tabletop & Presentation Core)
-
-- [x] **Stage 1: Presentation Architecture & Event Bus**
-  - Typed semantic event bus (presentationBus.ts) decoupling game-core engine from rendering.
-  - PresentationDirector.tsx translating store transitions into presentation events.
-  - Layered scene graph in GameScene.tsx (EnvironmentRoot, GameplayRoot, PresentationRoot, HUD).
-
-- [x] **Stage 2: Camera Composition & Seated Eye-Level View**
-  - First-person seated eye-level perspective ([0, 0.42, 3.10], target [0, -0.05, -0.8], FOV 48°).
-  - 60% table felt framing, cards in lower 25%, opponent eye-contact in upper half.
-  - Cardinal 3x3 gaze matrix with wide 93% central deadzone and strict 3.5% edge dwell.
-
-- [x] **Stage 3: Hand UX & 3D Card Physics**
-  - Ergonomic local card scaling (scale: 0.26) at [0, -0.06, 2.52].
-  - Dynamic card fan (-12°, 0°, +12°) facing player POV.
-  - 3D tactile drag-and-drop raycasting onto table felt plane (Y = -0.35) with spring return and click-to-play.
-
-- [x] **Stage 4: Table Mesh & High-Quality Props**
-  - High-definition Argentine green baize felt with woven fabric micro-noise and glass water marks.
-  - Beveled dark oak rim with brass divider inlays.
-  - High-detail 3D props: blued steel .38 revolver, lowball whiskey glass with brass coaster, Fragata matchbox with loose matches, cast-iron ashtray with burning cigar and rising smoke.
-
-- [x] **Stage 5: Player Avatars & Procedural Look-At**
-  - Procedural humanoid rigged avatars with full facial articulation.
-  - Living micro-saccades every 4s and dynamic gaze tracking cards/table/opponents.
-  - Skeletal gesture triggers (PLAY_CARD_SLAM on trumps, THINKING_CHIN on turn, CALL_TRUCO_CHALLENGE, WIN_CELEBRATE, LOSE_DISAPPOINT).
-
-- [x] **Stage 6: Truco Cinematic Moments & Tension Spikes**
-  - 3D high-res Canvas text banners (¡TRUCO!, ¡RETRUCO!, ¡VALE CUATRO!, ¡ENVIDO!).
-  - Stroboscopic bulb flicker and crimson-amber interrogation spotlight on *Vale Cuatro*.
-  - Screen micro-shake and audio ducking (ambient to 4% with heartbeat thud).
-  - Acoustic Spanish guitar chord strum on *Envido*.
-
-- [x] **Stage 7: Premium Radial Signal System & Señas del Truco**
-  - Hotkey [Q] opens weapon-wheel style radial menu anchored directly to cursor position.
-  - 5 traditional Argentine señas with custom SVG facial glyphs (zero emojis):
-    - EYEBROWS (Cejas) -> 3s / 1s Falsos
-    - WINK (Guiño) -> 1 de Espada / 1 de Basto
-    - MOUTH_RIGHT (Mueca Derecha) -> 7 de Espada
-    - KISS (Beso) -> Los 2s
-    - MOUTH_LEFT (Mueca Izquierda) -> 7 de Oro
-  - Circular SVG cooldown countdown timer (2.5s).
-  - 1.2s partner facial blend animation & discreet private whisper alert notification.
-  - Complete 100% private server routing (opponents never receive the packet).
+## Phase 1: Tabletop & Presentation Core (Stages 1–7)
+- [x] **Stage 1: Presentation Architecture & Event Bus** (`presentationBus.ts`, `PresentationDirector.tsx`, 4-layer scene graph in `GameScene.tsx`).
+- [x] **Stage 2: Camera Composition & Seated Eye-Level View** (FOV 48°, seated eye-level, cardinal 3x3 gaze with central deadzone).
+- [x] **Stage 3: Hand UX & 3D Card Physics** (Ergonomic scale 0.26, dynamic fan, tactile drag-and-drop raycast on felt with spring return).
+- [x] **Stage 4: Table Mesh & High-Quality Props** (Baize green felt, dark beveled oak rim, blued steel .38 revolver, whiskey glass, Fragata matches, smoking cigar).
+- [x] **Stage 5: Player Avatars & Procedural Look-At** (Humanoid rigged avatars, living saccades, procedural gaze tracking, skeletal gesture triggers).
+- [x] **Stage 6: Truco Cinematic Moments & Tension Spikes** (3D high-res text banners, stroboscopic incandescent bulb flicker, audio ducking, Spanish guitar strum).
+- [x] **Stage 7: Premium Radial Signal System & Señas del Truco** ([Q] radial weapon-wheel, 5 Argentine señas with custom SVGs, circular cooldown ring, 1.2s partner facial blend).
 
 ---
 
-## 2. Technical Health & Quality Gates
-- **TypeScript**: 0 errors across 4 packages (pnpm -r run typecheck).
-- **Tests**: 26/26 tests passing in Vitest (pnpm test).
-- **Dev Servers**: Functional and verified on http://localhost:3000 & http://localhost:3001.
+## Phase 2: Atmosphere & World Living (Stages 8–11)
+- [x] **Stage 8: 3D Bar Depth (Zones A, B, C)**
+  - Zone A: Overhead hanging lamp with natural breeze sway, 150 floating dust motes (`DustMotes.tsx`), plank seams, 4 heavy timber pillars.
+  - Zone B: 13m oak bar counter, brass footrail, 3-tap beer dispenser, 3-tier mirrored shelf with 36 translucent liquor bottles, damajuana criolla, 4 leather bar stools.
+  - Zone C: Exposed brick walls, antique double doors with street lamp light bleed, leaded stained-glass windows with soft nocturnal blue moonlight shafts.
+- [x] **Stage 9: Dynamic Lighting Director (`LightingController.tsx`)**
+  - Smooth PBR mood interpolation (Normal, Envido acoustic surge, Truco tension, Retruco, Vale Cuatro bulb flicker, Russian Roulette razor-sharp interrogation spotlight).
+- [x] **Stage 10: Living Tavern NPCs (`TavernNPCs.tsx`)**
+  - 4 background patrons in boinas and fedoras with stochastic behavior (idle, drinking, talking, laughing) and real-time head turns to Truco calls.
+- [x] **Stage 11: Complete Audio Architecture (`AudioManager.ts`)**
+  - Procedural Web Audio pulpería soundscape (ambient bed + distant crystal glass clinks + wood creaks + murmurs, 0 external MP3 assets).
+  - Game stingers and fanfare (victory chords, defeat tone, timer tick, signal whisper).
+  - Volume persistence in `localStorage` across all 6 audio buses (`MASTER`, `MUSIC`, `AMBIENT`, `SFX`, `VOICE`, `UI`).
 
 ---
 
-## 3. Up Next (Phase 2: Atmosphere & World Living)
-- **Stage 8**: 3D Bar Depth (Zones A, B, C) — architectural expansion of the Argentine tavern.
-- **Stage 9**: Dynamic Lighting Director (PBR mood transitions, soft bloom).
-- **Stage 10**: Living Tavern NPCs (stochastic state machine, background patrons).
-- **Stage 11**: Complete Audio Architecture (hierarchical audio buses, tavern ambient loop).
+## Phase 3: Game Experience, Menus & Final Polish (Stages 12–20)
+- [x] **Stage 12 & 13: Premium Main Menu & Lobby with Live 3D Scene (`LobbyView.tsx`)**
+  - Live 3D tavern visible in background.
+  - Sleek dark amber glassmorphic floating menu (`bg-[#0e0a07]/90 border border-amber-900/60 ring-1 ring-amber-500/25`).
+  - Quick Play vs Bot (1v1 and 2v2 with señas), Create Room (1v1/2v2, 15/30 pts), Join by Code.
+  - Integrated settings and character customizer access.
+  - Zero emojis contract strictly maintained with custom SVG glyphs.
+- [x] **Stage 14 & 15: Ultra-Compact HUD & Contextual Actions (`ActionPanel.tsx`, `ScoreBoard.tsx`)**
+  - Compact HUD (<20% screen footprint).
+  - Ergonomic keyboard hotkeys: `[Space]` Quiero, `[Esc]` No Quiero / Fold, `[1]` Truco / Retruco / Vale Cuatro, `[2]` Envido / Real / Falta, `[M]` Al Mazo, `[Q]` Señas.
+  - Traditional Argentine scorekeeping ("BUENAS" / "MALAS" indicator, baza visualizers).
+- [x] **Stage 16 & 17: Haptic/Visual Feedback & Match Result Screen (`RoundOutcomeBanner.tsx`)**
+  - Match outcome victory / defeat screen with score breakdown, rematch/return to lobby button.
+  - Crosshair tactical reticle on Russian Roulette (`RussianRouletteOverlay.tsx`).
+- [x] **Stage 18, 19, 20: Settings, Performance Pass & Final Polish (`SettingsModal.tsx`, `PostProcessingLayer.tsx`)**
+  - Settings modal with 4 volume sliders and graphics toggles (Bloom, Vignette, High Quality MSAA).
+  - Shadow discipline strictly verified (exactly 1 shadow-casting light in the entire scene).
+  - Monorepo clean: 0 TypeScript errors, 26/26 Vitest unit tests passing.

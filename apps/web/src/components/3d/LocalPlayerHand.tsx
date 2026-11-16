@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState, useEffect, useCallback } from "react";
+import React, { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Card } from "@liars-truco/shared";
@@ -15,9 +15,10 @@ interface LocalPlayerHandProps {
   playableCardIds: readonly string[];
 }
 
-interface DragState {
+interface ActiveDrag {
   cardId: string;
-  startPointer: { x: number; y: number };
+  startX: number;
+  startY: number;
   dragged: boolean;
 }
 
@@ -28,19 +29,38 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
 }) => {
   const { camera, raycaster, pointer } = useThree();
   const pendingActionId = useGameStore((s) => s.pendingActionId);
+  const activePov = useGameStore((s) => s.activePov);
 
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
-  const [dragState, setDragState] = useState<DragState | null>(null);
+  const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
 
   const handGroupRef = useRef<THREE.Group>(null);
+  const cardGroupRefs = useRef<Record<string, THREE.Group | null>>({});
+  const dragRef = useRef<ActiveDrag | null>(null);
+  const lastDragDidHitRef = useRef(false);
+  const suppressNextClickRef = useRef(false);
+
   const audioManager = AudioManager.getInstance();
 
   const count = cards.length;
   const centerIndex = (count - 1) / 2;
 
-  // Table surface plane for physical card drag raycasting (tabletop at Y = -0.35)
-  const dragPlane = useRef(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.35));
-  const currentDragWorldPos = useRef(new THREE.Vector3());
+  // Pre-allocated math objects (zero per-render or per-frame allocations)
+  const dragPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.0), []);
+  const hitPoint = useMemo(() => new THREE.Vector3(), []);
+  const localHit = useMemo(() => new THREE.Vector3(), []);
+  const hitPointRef = useRef(hitPoint);
+  const localHitRef = useRef(localHit);
+
+  const clearSuppressNextClickSoon = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() => {
+        suppressNextClickRef.current = false;
+      });
+    } else {
+      suppressNextClickRef.current = false;
+    }
+  }, []);
 
   // Handle playing card
   const handlePlayCard = useCallback(
@@ -54,160 +74,224 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
     [canPlay, pendingActionId, audioManager]
   );
 
-  // Global Pointer Up listener to release dragged card
+  // Reset hover, active drag, and cursor when turn/playability ends or on unmount
   useEffect(() => {
-    const handlePointerUp = () => {
-      if (!dragState) return;
-
-      const wasDragged = dragState.dragged;
-      const targetCardId = dragState.cardId;
-      const finalPos = currentDragWorldPos.current;
-
-      setDragState(null);
-
-      if (wasDragged) {
-        // If dropped over table felt (Z < 1.75 and radius from table center < 2.5)
-        const distFromCenter = Math.sqrt(finalPos.x * finalPos.x + finalPos.z * finalPos.z);
-        if (finalPos.z < 1.75 && distFromCenter < 2.5) {
-          handlePlayCard(targetCardId);
-        } else {
-          // Dropped outside play zone -> Spring back to hand
-          audioManager.playCardSlide();
-        }
+    if (!canPlay) {
+      setHoveredCardId(null);
+      dragRef.current = null;
+      lastDragDidHitRef.current = false;
+      setDraggingCardId(null);
+      if (typeof document !== "undefined") {
+        document.body.style.cursor = "default";
       }
+    }
+  }, [canPlay]);
+
+  useEffect(() => {
+    return () => {
+      dragRef.current = null;
+      lastDragDidHitRef.current = false;
+      if (typeof document !== "undefined") {
+        document.body.style.cursor = "default";
+      }
+    };
+  }, []);
+
+  // Global Pointer Up / Cancel / Blur listeners to release or cancel dragged card
+  useEffect(() => {
+    const cancelDrag = () => {
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      lastDragDidHitRef.current = false;
+      setDraggingCardId(null);
+      if (typeof document !== "undefined") {
+        document.body.style.cursor = "default";
+      }
+      clearSuppressNextClickSoon();
+    };
+
+    const handlePointerUp = () => {
+      const current = dragRef.current;
+      if (!current) return;
+
+      const shouldPlay =
+        current.dragged &&
+        lastDragDidHitRef.current &&
+        hitPointRef.current.z < 0.55;
+
+      dragRef.current = null;
+      lastDragDidHitRef.current = false;
+      setDraggingCardId(null);
+      if (typeof document !== "undefined") {
+        document.body.style.cursor = "default";
+      }
+
+      if (shouldPlay) {
+        handlePlayCard(current.cardId);
+      }
+
+      clearSuppressNextClickSoon();
     };
 
     window.addEventListener("pointerup", handlePointerUp);
-    return () => window.removeEventListener("pointerup", handlePointerUp);
-  }, [dragState, handlePlayCard, audioManager]);
+    window.addEventListener("pointercancel", cancelDrag);
+    window.addEventListener("blur", cancelDrag);
+    return () => {
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", cancelDrag);
+      window.removeEventListener("blur", cancelDrag);
+    };
+  }, [handlePlayCard, clearSuppressNextClickSoon]);
 
-  // Per-frame drag raycasting
-  useFrame(() => {
-    if (dragState) {
+  // Dynamic Card Fan Transforms
+  const getCardFanTransform = useCallback(
+    (index: number, total: number) => {
+      if (total === 1) {
+        return { posX: 0, posY: 0, posZ: 0, rotZ: 0, rotY: 0 };
+      }
+      const offset = index - centerIndex;
+      const posX = offset * 0.075;
+      const posY = -Math.abs(offset) * 0.008;
+      const posZ = Math.abs(offset) * 0.006;
+      const rotZ = -offset * 0.08;
+      const rotY = offset * 0.04;
+      return { posX, posY, posZ, rotZ, rotY };
+    },
+    [centerIndex]
+  );
+
+  // Smooth POV-aware hand framing + imperative drag tracking (zero allocations in useFrame)
+  useFrame((state, delta) => {
+    const lerpAlpha = Math.min(1, delta * 8);
+
+    if (handGroupRef.current) {
+      const t = state.clock.getElapsedTime();
+      const breathOffset = Math.sin(t * 1.8) * 0.0025;
+
+      let targetX = 0;
+      let targetY = 0.175;
+      let targetZ = 0.65;
+      let targetRotX = -0.22;
+
+      if (activePov === 2) {
+        targetX = 0;
+        targetY = 0.175;
+        targetZ = 0.65;
+        targetRotX = -0.26;
+      } else if (activePov === 3) {
+        targetX = 0;
+        targetY = 0.22;
+        targetZ = 0.26;
+        targetRotX = -0.78;
+      }
+
+      handGroupRef.current.position.x = THREE.MathUtils.lerp(
+        handGroupRef.current.position.x,
+        targetX,
+        lerpAlpha
+      );
+      handGroupRef.current.position.y = THREE.MathUtils.lerp(
+        handGroupRef.current.position.y,
+        targetY + breathOffset,
+        lerpAlpha
+      );
+      handGroupRef.current.position.z = THREE.MathUtils.lerp(
+        handGroupRef.current.position.z,
+        targetZ,
+        lerpAlpha
+      );
+      handGroupRef.current.rotation.x = THREE.MathUtils.lerp(
+        handGroupRef.current.rotation.x,
+        targetRotX,
+        lerpAlpha
+      );
+    }
+
+    const activeDrag = dragRef.current;
+    if (activeDrag) {
       raycaster.setFromCamera(pointer, camera);
-      const hitPoint = new THREE.Vector3();
-      if (raycaster.ray.intersectPlane(dragPlane.current, hitPoint)) {
-        // Clamp drag area so cards don't fly offscreen
-        hitPoint.x = THREE.MathUtils.clamp(hitPoint.x, -2.0, 2.0);
-        hitPoint.z = THREE.MathUtils.clamp(hitPoint.z, -1.5, 2.6);
-        hitPoint.y = -0.32; // Float slightly above felt
-        currentDragWorldPos.current.copy(hitPoint);
+      const hit = raycaster.ray.intersectPlane(dragPlane, hitPointRef.current);
+      lastDragDidHitRef.current = hit !== null;
 
-        // Check if moved enough to qualify as dragging
-        const dx = pointer.x - dragState.startPointer.x;
-        const dy = pointer.y - dragState.startPointer.y;
-        if (!dragState.dragged && Math.sqrt(dx * dx + dy * dy) > 0.02) {
-          setDragState((s) => (s ? { ...s, dragged: true } : null));
+      if (hit !== null) {
+        const dist = Math.hypot(
+          pointer.x - activeDrag.startX,
+          pointer.y - activeDrag.startY
+        );
+
+        if (!activeDrag.dragged && dist > 0.04) {
+          activeDrag.dragged = true;
+          suppressNextClickRef.current = true;
+          setDraggingCardId(activeDrag.cardId);
+          setHoveredCardId(null);
+        }
+
+        if (activeDrag.dragged && handGroupRef.current) {
+          localHitRef.current.copy(hitPointRef.current);
+          handGroupRef.current.worldToLocal(localHitRef.current);
+
+          const cardGroup = cardGroupRefs.current[activeDrag.cardId];
+          if (cardGroup) {
+            cardGroup.position.set(
+              localHitRef.current.x,
+              localHitRef.current.y,
+              localHitRef.current.z
+            );
+            cardGroup.rotation.set(-Math.PI / 3, 0, 0);
+            cardGroup.scale.setScalar(1.05);
+          }
         }
       }
     }
+
+    // Keep non-dragged cards smoothly aligned to their fan + hover transform
+    const cardLerp = Math.min(1, delta * 14);
+    for (let i = 0; i < count; i++) {
+      const card = cards[i];
+      if (!card) continue;
+      if (activeDrag && activeDrag.dragged && activeDrag.cardId === card.id) {
+        continue;
+      }
+
+      const cardGroup = cardGroupRefs.current[card.id];
+      if (!cardGroup) continue;
+
+      const fan = getCardFanTransform(i, count);
+      const isPlayable = canPlay && playableCardIds.includes(card.id) && pendingActionId === null;
+      const isHovered = hoveredCardId === card.id && isPlayable && !draggingCardId;
+
+      const targetPosX = fan.posX;
+      const targetPosY = fan.posY + (isHovered ? 0.025 : 0);
+      const targetPosZ = fan.posZ + (isHovered ? 0.015 : 0);
+
+      cardGroup.position.x = THREE.MathUtils.lerp(cardGroup.position.x, targetPosX, cardLerp);
+      cardGroup.position.y = THREE.MathUtils.lerp(cardGroup.position.y, targetPosY, cardLerp);
+      cardGroup.position.z = THREE.MathUtils.lerp(cardGroup.position.z, targetPosZ, cardLerp);
+      cardGroup.rotation.x = THREE.MathUtils.lerp(cardGroup.rotation.x, 0, cardLerp);
+      cardGroup.rotation.y = THREE.MathUtils.lerp(cardGroup.rotation.y, fan.rotY, cardLerp);
+      cardGroup.rotation.z = THREE.MathUtils.lerp(cardGroup.rotation.z, fan.rotZ, cardLerp);
+      cardGroup.scale.setScalar(1);
+    }
   });
 
-  // Calculate dynamic fan configuration per card count
-  const getCardFanTransform = (index: number, total: number) => {
-    if (total === 1) {
-      return { posX: 0, posY: 0, posZ: 0, rotZ: 0, rotY: 0 };
-    }
-    if (total === 2) {
-      const dir = index === 0 ? -1 : 1;
-      return {
-        posX: dir * 0.12,
-        posY: 0,
-        posZ: dir * 0.01,
-        rotZ: -dir * 0.11, // ~6.3 degrees
-        rotY: dir * 0.05
-      };
-    }
-    // 3 Cards: -12°, 0°, +12° fan
-    const offset = index - centerIndex;
-    return {
-      posX: offset * 0.22,
-      posY: -Math.abs(offset) * 0.015,
-      posZ: -Math.abs(offset) * 0.018,
-      rotZ: -offset * 0.21, // ~12 degrees
-      rotY: offset * 0.08   // subtle concave curve toward player's eyes
-    };
-  };
-
   return (
-    <group ref={handGroupRef} position={[0, -0.06, 2.52]} rotation={[-0.38, 0, 0]}>
-      {/* First-Person Forearms and Hands Supporting the Hand */}
-      {count > 0 && (
-        <group position={[0, -0.28, -0.05]} scale={[0.42, 0.42, 0.42]}>
-          {/* Left Arm & Hand */}
-          <group position={[-0.42, -0.25, 0.05]} rotation={[0.45, 0.15, -0.15]}>
-            <mesh position={[0, -0.38, 0]} castShadow>
-              <cylinderGeometry args={[0.16, 0.22, 0.85, 14]} />
-              <meshStandardMaterial color="#3e2318" roughness={0.78} />
-            </mesh>
-            {/* Leather Wristband */}
-            <mesh position={[0, 0.04, 0]}>
-              <cylinderGeometry args={[0.17, 0.17, 0.1, 14]} />
-              <meshStandardMaterial color="#1a1a1a" roughness={0.5} metalness={0.25} />
-            </mesh>
-            {/* Left Hand Holding Left Edge */}
-            <mesh position={[0.14, 0.18, 0.04]} rotation={[0, 0, 0.25]} castShadow>
-              <boxGeometry args={[0.22, 0.18, 0.14]} />
-              <meshStandardMaterial color="#4d2c1d" roughness={0.72} />
-            </mesh>
-          </group>
-
-          {/* Right Arm & Hand */}
-          <group position={[0.42, -0.25, 0.05]} rotation={[0.45, -0.15, 0.15]}>
-            <mesh position={[0, -0.38, 0]} castShadow>
-              <cylinderGeometry args={[0.16, 0.22, 0.85, 14]} />
-              <meshStandardMaterial color="#3e2318" roughness={0.78} />
-            </mesh>
-            {/* Leather Wristband */}
-            <mesh position={[0, 0.04, 0]}>
-              <cylinderGeometry args={[0.17, 0.17, 0.1, 14]} />
-              <meshStandardMaterial color="#1a1a1a" roughness={0.5} metalness={0.25} />
-            </mesh>
-            {/* Right Hand Ready */}
-            <mesh position={[-0.14, 0.18, 0.04]} rotation={[0, 0, -0.25]} castShadow>
-              <boxGeometry args={[0.22, 0.18, 0.14]} />
-              <meshStandardMaterial color="#4d2c1d" roughness={0.72} />
-            </mesh>
-          </group>
-        </group>
-      )}
-
+    <group ref={handGroupRef} position={[0, 0.245, 0.62]} rotation={[-0.22, 0, 0]}>
       {/* 3D Cards Fanned in Hand */}
       {cards.map((card, i) => {
         const fan = getCardFanTransform(i, count);
         const isPlayable = canPlay && playableCardIds.includes(card.id) && pendingActionId === null;
-        const isHovered = hoveredCardId === card.id && isPlayable;
-        const isDragging = dragState?.cardId === card.id && dragState.dragged;
-
-        // Hover elevates card slightly and steps toward camera
-        let posX = fan.posX;
-        let posY = fan.posY + (isHovered ? 0.06 : 0);
-        let posZ = fan.posZ + (isHovered ? 0.03 : 0);
-        let rotX = 0;
-        let rotY = fan.rotY;
-        let rotZ = fan.rotZ;
-        let cardScale = isHovered ? 0.28 : 0.26;
-
-        // When actively dragged, render at projected world position
-        if (isDragging) {
-          // Convert world drag position into local hand group coordinates
-          const localHit = handGroupRef.current
-            ? handGroupRef.current.worldToLocal(currentDragWorldPos.current.clone())
-            : new THREE.Vector3(0, 0, 0);
-
-          posX = localHit.x;
-          posY = localHit.y;
-          posZ = localHit.z;
-          rotX = -Math.PI / 3; // Tilt flat to look like it's hovering over the table
-          rotZ = 0;
-          cardScale = 0.29;
-        }
+        const isHovered = hoveredCardId === card.id && isPlayable && !draggingCardId;
+        const isDragging = draggingCardId === card.id;
+        const cardScale = isDragging || isHovered ? 1.05 : 0.98;
 
         return (
           <group
             key={card.id}
-            position={[posX, posY, posZ]}
-            rotation={[rotX, rotY, rotZ]}
+            ref={(el) => {
+              cardGroupRefs.current[card.id] = el;
+            }}
+            position={[fan.posX, fan.posY, fan.posZ]}
+            rotation={[0, fan.rotY, fan.rotZ]}
           >
             <Card3D
               card={card}
@@ -215,21 +299,24 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
               isPlayable={isPlayable}
               suppressInternalHover={true}
               onClick={() => {
-                if (!dragState?.dragged) {
-                  handlePlayCard(card.id);
+                if (suppressNextClickRef.current || dragRef.current?.dragged) {
+                  return;
                 }
+                handlePlayCard(card.id);
               }}
               onPointerDown={() => {
                 if (isPlayable) {
-                  setDragState({
+                  lastDragDidHitRef.current = false;
+                  dragRef.current = {
                     cardId: card.id,
-                    startPointer: { x: pointer.x, y: pointer.y },
+                    startX: pointer.x,
+                    startY: pointer.y,
                     dragged: false
-                  });
+                  };
                 }
               }}
               onPointerOver={() => {
-                if (isPlayable && !dragState) {
+                if (isPlayable && !dragRef.current) {
                   setHoveredCardId(card.id);
                   audioManager.playCardSlide();
                 }

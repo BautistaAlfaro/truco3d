@@ -1,18 +1,105 @@
+@layer ui-sdk;
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
   color-scheme: dark;
+  --pulperia-mahogany: #1a0f0a;
+  --pulperia-mahogany-deep: #0e0704;
+  --pulperia-baize: #0f3b28;
+  --pulperia-baize-bright: #185a3e;
+  --pulperia-bronze: #c59b4f;
+  --pulperia-bronze-bright: #e3be74;
+  --pulperia-parchment: #f3e6cc;
+  --pulperia-parchment-muted: #bfa984;
+  --pulperia-crimson: #8f2532;
 }
 
 body {
-  background-color: #0f172a;
-  color: #f8fafc;
+  background-color: var(--pulperia-mahogany);
+  color: var(--pulperia-parchment);
   overflow: hidden;
   user-select: none;
 }
 
+.pulperia-panel {
+  background: linear-gradient(
+    165deg,
+    rgba(26, 15, 10, 0.94) 0%,
+    rgba(16, 9, 6, 0.96) 55%,
+    rgba(11, 6, 4, 0.98) 100%
+  );
+  border: 1px solid rgba(197, 155, 79, 0.36);
+  box-shadow:
+    0 22px 55px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(243, 230, 204, 0.08);
+}
+
+.pulperia-card-inset {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 8, 5, 0.85) 0%,
+    rgba(22, 12, 8, 0.78) 100%
+  );
+  border: 1px solid rgba(197, 155, 79, 0.22);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+.pulperia-baize-surface {
+  background: linear-gradient(
+    160deg,
+    rgba(15, 59, 40, 0.92) 0%,
+    rgba(10, 41, 28, 0.96) 100%
+  );
+  border: 1px solid rgba(197, 155, 79, 0.45);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(243, 230, 204, 0.12);
+}
+
+.pulperia-bronze-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(197, 155, 79, 0.55) 50%,
+    transparent 100%
+  );
+}
+
+.pulperia-title-scrim {
+  background: linear-gradient(
+    90deg,
+    rgba(14, 7, 4, 0.92) 0%,
+    rgba(26, 15, 10, 0.78) 42%,
+    rgba(26, 15, 10, 0.25) 72%,
+    transparent 100%
+  );
+}
+
 .bg-radial-vignette {
-  background: radial-gradient(circle, rgba(0, 0, 0, 0.2) 30%, rgba(136, 19, 55, 0.7) 100%);
+  background: radial-gradient(
+    circle,
+    rgba(16, 8, 5, 0.15) 35%,
+    rgba(115, 18, 28, 0.76) 100%
+  );
+}
+
+.pulperia-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.pulperia-scroll::-webkit-scrollbar-track {
+  background: rgba(14, 7, 4, 0.6);
+}
+
+.pulperia-scroll::-webkit-scrollbar-thumb {
+  background: rgba(197, 155, 79, 0.35);
+  border-radius: 9999px;
+}
+
+.pulperia-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(197, 155, 79, 0.6);
 }

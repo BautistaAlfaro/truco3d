@@ -1,259 +1,766 @@
 "use client";
 
 import React, { useState } from "react";
+import { checkedAttrs, announce } from "@ui-sdk/core";
+import {
+  Bot,
+  Check,
+  Copy,
+  DoorOpen,
+  KeyRound,
+  Play,
+  PlusCircle,
+  Settings,
+  Swords,
+  Users,
+  Wifi,
+  WifiOff,
+  ArrowLeft,
+  X
+} from "lucide-react";
 import { socketClient } from "../../network/socket-client";
 import { useGameStore } from "../../store/game-store";
 
+type LandingPanel = "MAIN" | "CREATE" | "JOIN";
+
 export const LobbyView: React.FC = () => {
+  const connected = useGameStore((s) => s.connected);
   const roomCode = useGameStore((s) => s.roomCode);
   const lobbyInfo = useGameStore((s) => s.lobbyInfo);
   const playerId = useGameStore((s) => s.playerId);
   const lastError = useGameStore((s) => s.lastError);
+  const setLastError = useGameStore((s) => s.setLastError);
+  const setSettingsOpen = useGameStore((s) => s.setSettingsOpen);
+  const setCharacterModalOpen = useGameStore((s) => s.setCharacterModalOpen);
+  const resetGame = useGameStore((s) => s.resetGame);
 
+  const [landingPanel, setLandingPanel] = useState<LandingPanel>("MAIN");
   const [displayName, setDisplayName] = useState("");
   const [targetCode, setTargetCode] = useState("");
   const [targetScore, setTargetScore] = useState<15 | 30>(15);
   const [mode, setMode] = useState<"1V1" | "2V2">("1V1");
   const [loading, setLoading] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
-  // If in a room that is currently in LOBBY phase
-  if (roomCode && lobbyInfo && lobbyInfo.status === "LOBBY") {
-    const me = lobbyInfo.players.find((p) => p.id === playerId);
-    const isReady = me?.ready || false;
+  const resolvedName = () => displayName.trim() || "Jugador";
 
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4 select-none">
-        <div className="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-6 max-w-lg w-full shadow-2xl text-slate-100 backdrop-blur-xl">
-          <div className="text-center border-b border-slate-800 pb-4 mb-5">
-            <span className="text-xs uppercase font-mono tracking-widest text-amber-400 font-bold">
-              SALA DE ESPERA
-            </span>
-            <div className="text-4xl font-mono font-bold tracking-wider text-amber-300 mt-2">
-              {roomCode}
-            </div>
-            <p className="text-xs text-slate-300 mt-1 font-serif">
-              Modo {lobbyInfo.config.mode} • A {lobbyInfo.config.targetScore} puntos
+  const handlePracticeBot = async (botMode: "1V1" | "2V2") => {
+    if (loading) return;
+    setLoading(true);
+    setLastError(null);
+    try {
+      await socketClient.createRoomWithBot(resolvedName(), targetScore, botMode);
+    } catch {
+      // Error surfaced via store.lastError
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateRoom = async (
+    nextMode: "1V1" | "2V2" = mode,
+    nextScore: 15 | 30 = targetScore
+  ) => {
+    if (loading) return;
+    setLoading(true);
+    setLastError(null);
+    try {
+      await socketClient.createRoom(resolvedName(), nextScore, nextMode);
+    } catch {
+      // Error surfaced via store.lastError
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleJoinRoom = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (loading || !targetCode.trim()) return;
+    setLoading(true);
+    setLastError(null);
+    try {
+      await socketClient.joinRoom(targetCode.trim().toUpperCase(), resolvedName());
+    } catch {
+      // Error surfaced via store.lastError
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopyRoomCode = async () => {
+    if (!roomCode) return;
+    try {
+      await navigator.clipboard?.writeText(roomCode);
+      setCopiedCode(true);
+      announce(`Código de sala ${roomCode} copiado`, { priority: "polite" });
+      setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      setCopiedCode(false);
+    }
+  };
+
+  const handleLeaveLobby = () => {
+    socketClient.disconnect();
+    resetGame();
+    socketClient.connect();
+    setLandingPanel("MAIN");
+  };
+
+  const handleReconfigureSoloRoom = async (
+    nextMode: "1V1" | "2V2",
+    nextScore: 15 | 30
+  ) => {
+    if (loading || !lobbyInfo || lobbyInfo.players.length > 1) return;
+    const hostName =
+      lobbyInfo.players.find((p) => p.id === playerId)?.displayName || resolvedName();
+    setMode(nextMode);
+    setTargetScore(nextScore);
+    setLoading(true);
+    setLastError(null);
+    try {
+      socketClient.disconnect();
+      socketClient.connect();
+      await socketClient.createRoom(hostName, nextScore, nextMode);
+    } catch {
+      // Error surfaced via store.lastError
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const renderTopUtilityBar = () => (
+    <div className="fixed top-4 right-4 z-40 flex items-center gap-2 pointer-events-auto">
+      <div
+        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-mono tracking-wider backdrop-blur-md ${
+          connected
+            ? "bg-[#0f3b28]/85 border-[#c59b4f]/40 text-[#f3e6cc]"
+            : "bg-[#1a0f0a]/90 border-[#c59b4f]/30 text-[#bfa984]"
+        }`}
+      >
+        {connected ? (
+          <Wifi className="w-3.5 h-3.5 text-emerald-400" />
+        ) : (
+          <WifiOff className="w-3.5 h-3.5 text-[#c59b4f] animate-pulse" />
+        )}
+        <span>{connected ? "SALÓN EN LÍNEA" : "CONECTANDO..."}</span>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setCharacterModalOpen(true)}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1a0f0a]/90 hover:bg-[#2a1810] border border-[#c59b4f]/40 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-medium transition shadow-lg backdrop-blur-md"
+        title="Elegir personajes 3D"
+      >
+        <Users className="w-3.5 h-3.5 text-[#c59b4f]" />
+        <span>Elenco</span>
+      </button>
+
+      <button
+        type="button"
+        aria-label="Configuración"
+        title="Configuración de Audio y Gráficos"
+        onClick={() => setSettingsOpen(true)}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1a0f0a]/90 hover:bg-[#2a1810] border border-[#c59b4f]/40 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-medium transition shadow-lg backdrop-blur-md"
+      >
+        <Settings className="w-3.5 h-3.5 text-[#c59b4f]" />
+        <span>Configuración</span>
+      </button>
+    </div>
+  );
+
+  // MENU screen: waiting room inside a created or joined room
+  if (roomCode) {
+    if (!lobbyInfo) {
+      return (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0e0704]/60 backdrop-blur-sm p-4 select-none">
+          {renderTopUtilityBar()}
+          <div className="pulperia-panel rounded-2xl p-8 max-w-md w-full text-center">
+            <p className="text-xs font-mono uppercase tracking-[0.25em] text-[#c59b4f]">
+              Mesa {roomCode}
             </p>
-          </div>
-
-          <div className="space-y-3 mb-6">
-            <div className="text-xs font-semibold tracking-wider text-slate-300 uppercase">
-              Jugadores ({lobbyInfo.players.length}/{lobbyInfo.config.mode === "1V1" ? 2 : 4})
-            </div>
-            <div className="grid grid-cols-1 gap-2">
-              {lobbyInfo.players.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700/60"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div
-                      className={`w-3 h-3 rounded-full ${
-                        p.connected ? "bg-emerald-400 animate-pulse" : "bg-slate-500"
-                      }`}
-                    />
-                    <span className="font-medium text-sm text-slate-100">
-                      {p.displayName} {p.id === playerId && "(Tú)"}
-                    </span>
-                  </div>
-                  <span
-                    className={`text-xs px-2.5 py-1 rounded-full font-bold ${
-                      p.ready
-                        ? "bg-emerald-900/60 text-emerald-300 border border-emerald-600/50"
-                        : "bg-amber-900/60 text-amber-300 border border-amber-600/50"
-                    }`}
-                  >
-                    {p.ready ? "LISTO" : "ESPERANDO"}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex gap-3">
+            <h2 className="text-2xl font-serif font-bold text-[#f3e6cc] mt-2">
+              Preparando el Paño...
+            </h2>
+            <p className="text-xs text-[#bfa984] mt-2">
+              Sincronizando asientos con la pulpería.
+            </p>
             <button
-              onClick={() => socketClient.setReady(!isReady)}
-              className={`w-full py-3.5 rounded-xl font-bold tracking-wider text-sm transition shadow-lg ${
-                isReady
-                  ? "bg-rose-700 hover:bg-rose-600 text-white border border-rose-500"
-                  : "bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400"
-              }`}
+              type="button"
+              onClick={handleLeaveLobby}
+              className="mt-5 px-4 py-2 rounded-lg border border-[#c59b4f]/40 text-xs text-[#f3e6cc] hover:bg-[#2a1810] transition"
             >
-              {isReady ? "CANCELAR LISTO" : "ESTOY LISTO"}
+              Cancelar y volver
             </button>
           </div>
         </div>
+      );
+    }
+
+    const me = lobbyInfo.players.find((p) => p.id === playerId);
+    const isReady = me?.ready || false;
+    const maxSeats = lobbyInfo.config.mode === "1V1" ? 2 : 4;
+    const canEditRules = lobbyInfo.players.length <= 1 && !isReady && !loading;
+
+    return (
+      <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0e0704]/55 backdrop-blur-[3px] p-4 select-none overflow-y-auto">
+        {renderTopUtilityBar()}
+
+        <section
+          aria-label="Sala de Espera"
+          className="pulperia-panel rounded-2xl p-6 sm:p-7 max-w-xl w-full text-[#f3e6cc] my-auto"
+        >
+          {/* Top Header & Room Code Copy Badge */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#c59b4f]/25">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-[0.26em] text-[#c59b4f] font-bold">
+                  Sala de Espera
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLeaveLobby}
+                  className="inline-flex items-center gap-1 text-[10px] font-mono text-[#bfa984] hover:text-[#f3e6cc] px-2 py-0.5 rounded border border-[#c59b4f]/25 hover:border-[#c59b4f]/50 transition"
+                >
+                  <DoorOpen className="w-3 h-3" />
+                  Salir
+                </button>
+              </div>
+              <h2 className="text-2xl font-serif font-black tracking-wide text-[#f3e6cc] mt-1">
+                Mesa Clandestina
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCopyRoomCode}
+              title="Copiar código de sala"
+              className="group flex items-center gap-3 px-4 py-2.5 rounded-xl pulperia-card-inset hover:border-[#c59b4f]/70 transition text-left"
+            >
+              <div>
+                <span className="block text-[9px] font-mono uppercase tracking-[0.22em] text-[#bfa984]">
+                  Código de Sala
+                </span>
+                <span className="text-xl font-mono font-black tracking-[0.22em] text-[#c59b4f] group-hover:text-[#e3be74]">
+                  {roomCode}
+                </span>
+              </div>
+              <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0f3b28] border border-[#c59b4f]/40 text-[10px] font-mono text-[#f3e6cc]">
+                {copiedCode ? (
+                  <>
+                    <Check className="w-3 h-3 text-emerald-300" />
+                    <span>Copiado</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3 text-[#c59b4f]" />
+                    <span>Copiar</span>
+                  </>
+                )}
+              </div>
+            </button>
+          </div>
+
+          {lastError && (
+            <div className="mt-4 p-2.5 rounded-xl bg-[#4f1219]/80 border border-[#c23b4b]/60 text-[#f3e6cc] text-xs flex items-center justify-between gap-2">
+              <span>{lastError}</span>
+              <button
+                type="button"
+                aria-label="Cerrar error"
+                onClick={() => setLastError(null)}
+                className="text-[#f3e6cc]/70 hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Mode & Points Selectors */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-5">
+            <div className="pulperia-card-inset rounded-xl p-2.5">
+              <span className="block text-[10px] font-mono uppercase tracking-[0.2em] text-[#bfa984] mb-1.5">
+                Modo de Juego
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Modo de juego en sala"
+                className="grid grid-cols-2 gap-1.5"
+              >
+                {(["1V1", "2V2"] as const).map((m) => {
+                  const active = lobbyInfo.config.mode === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      {...checkedAttrs(active)}
+                      disabled={!canEditRules}
+                      onClick={() =>
+                        handleReconfigureSoloRoom(m, lobbyInfo.config.targetScore)
+                      }
+                      title={
+                        canEditRules
+                          ? `Cambiar a ${m === "1V1" ? "1v1" : "2v2"}`
+                          : "Regla fijada para la sala"
+                      }
+                      className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition border ${
+                        active
+                          ? "bg-[#0f3b28] border-[#c59b4f] text-[#f3e6cc] shadow-md"
+                          : "bg-[#140b07] border-[#c59b4f]/20 text-[#bfa984] enabled:hover:text-[#f3e6cc] enabled:hover:border-[#c59b4f]/50 disabled:opacity-60"
+                      }`}
+                    >
+                      {m === "1V1" ? "1v1 Mano" : "2v2 Parejas"}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pulperia-card-inset rounded-xl p-2.5">
+              <span className="block text-[10px] font-mono uppercase tracking-[0.2em] text-[#bfa984] mb-1.5">
+                Meta de Puntos
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Puntos objetivo en sala"
+                className="grid grid-cols-2 gap-1.5"
+              >
+                {([15, 30] as const).map((pts) => {
+                  const active = lobbyInfo.config.targetScore === pts;
+                  return (
+                    <button
+                      key={pts}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      {...checkedAttrs(active)}
+                      disabled={!canEditRules}
+                      onClick={() =>
+                        handleReconfigureSoloRoom(lobbyInfo.config.mode, pts)
+                      }
+                      title={
+                        canEditRules
+                          ? `Cambiar a ${pts} puntos`
+                          : "Regla fijada para la sala"
+                      }
+                      className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition border ${
+                        active
+                          ? "bg-[#0f3b28] border-[#c59b4f] text-[#f3e6cc] shadow-md"
+                          : "bg-[#140b07] border-[#c59b4f]/20 text-[#bfa984] enabled:hover:text-[#f3e6cc] enabled:hover:border-[#c59b4f]/50 disabled:opacity-60"
+                      }`}
+                    >
+                      {pts} Puntos
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Player Seats */}
+          <div className="space-y-2.5 mb-6">
+            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.2em] text-[#bfa984]">
+              <span>Asientos en la Mesa</span>
+              <span className="text-[#c59b4f] font-bold">
+                {lobbyInfo.players.length}/{maxSeats} Sentados
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {Array.from({ length: maxSeats }, (_, seatIndex) => {
+                const player = lobbyInfo.players.find((p) => p.seat === seatIndex);
+                const isTeamA = seatIndex % 2 === 0;
+
+                if (!player) {
+                  return (
+                    <div
+                      key={`empty-seat-${seatIndex}`}
+                      className="p-3.5 rounded-xl border border-dashed border-[#c59b4f]/25 bg-[#120a06]/60 flex items-center justify-between"
+                    >
+                      <div>
+                        <span className="text-xs font-serif italic text-[#bfa984]/80">
+                          Silla vacía...
+                        </span>
+                        <span className="block text-[10px] font-mono text-[#bfa984]/60 mt-0.5">
+                          Asiento {seatIndex + 1} · {isTeamA ? "Nosotros" : "Ellos"}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-[#c59b4f]/20 text-[#bfa984]/70">
+                        LIBRE
+                      </span>
+                    </div>
+                  );
+                }
+
+                const isLocal = player.id === playerId;
+                return (
+                  <div
+                    key={player.id}
+                    className={`p-3.5 rounded-xl border transition flex items-center justify-between gap-2 ${
+                      player.ready
+                        ? "bg-[#0f3b28]/45 border-[#c59b4f]/60"
+                        : "pulperia-card-inset"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        aria-label={player.connected ? "Conectado" : "Desconectado"}
+                        className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                          player.connected
+                            ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"
+                            : "bg-rose-500"
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-serif font-bold text-sm text-[#f3e6cc] truncate">
+                            {player.displayName}
+                          </span>
+                          {isLocal && (
+                            <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-[#c59b4f]/20 text-[#e3be74] border border-[#c59b4f]/40 shrink-0">
+                              Tú
+                            </span>
+                          )}
+                        </div>
+                        <span className="block text-[10px] font-mono text-[#bfa984] mt-0.5">
+                          Asiento {player.seat + 1} ·{" "}
+                          {player.teamId === "team_a" ? "Equipo 1 (Nos)" : "Equipo 2 (Ellos)"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`text-[10px] px-2.5 py-1 rounded-full font-bold font-mono tracking-wider shrink-0 border ${
+                        player.ready
+                          ? "bg-[#0f3b28] text-emerald-200 border-[#c59b4f]/60"
+                          : "bg-[#26160d] text-[#c59b4f] border-[#c59b4f]/30"
+                      }`}
+                    >
+                      {player.ready ? "LISTO" : "ESPERANDO"}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Ready / Start CTA */}
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => socketClient.setReady(!isReady)}
+            className={`w-full py-3.5 px-5 rounded-xl font-serif font-black tracking-[0.14em] uppercase text-sm transition flex items-center justify-center gap-2 shadow-xl border ${
+              isReady
+                ? "bg-[#5e1821] hover:bg-[#751f2a] text-[#f3e6cc] border-[#c59b4f]/40"
+                : "pulperia-baize-surface hover:brightness-110 text-[#f3e6cc] border-[#c59b4f]"
+            }`}
+          >
+            {isReady ? (
+              <>
+                <X className="w-4 h-4" />
+                <span>Cancelar Listo</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 text-[#c59b4f]" />
+                <span>Listo / Iniciar Partida</span>
+              </>
+            )}
+          </button>
+        </section>
       </div>
     );
   }
 
-  // Not in a room: Create or Join Screen
+  // LANDING screen: Cinematic Video-Game Title Screen over live 3D Pulpería canvas
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4 select-none">
-      <div className="bg-slate-900/95 border border-slate-700/80 rounded-2xl p-7 max-w-md w-full shadow-2xl text-slate-100 backdrop-blur-2xl">
-        <div className="text-center mb-6">
-          <h1 className="text-3xl font-serif font-black tracking-wider text-amber-400">
-            TRUCO ARGENTINO 3D
+    <div className="fixed inset-0 z-30 pointer-events-none select-none flex">
+      {renderTopUtilityBar()}
+
+      {/* Left Title & Menu Scrim */}
+      <div className="pulperia-title-scrim w-full md:w-[540px] h-full flex flex-col justify-between p-6 sm:p-10 pointer-events-auto overflow-y-auto pulperia-scroll">
+        {/* Top Crest */}
+        <div className="pt-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1a0f0a]/90 border border-[#c59b4f]/45 text-[10px] font-mono uppercase tracking-[0.26em] text-[#c59b4f]">
+            <span>Pulpería Noir · 3D</span>
+          </div>
+          <h1 className="mt-4 text-4xl sm:text-5xl font-serif font-black tracking-[0.06em] text-[#f3e6cc] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)] leading-none">
+            LIAR&apos;S TRUCO
           </h1>
-          <p className="text-xs text-slate-300 mt-1 font-serif">
-            Mesa interactiva • 1v1 y 2v2 • Partida con Bot
+          <div className="w-28 h-[2px] bg-gradient-to-r from-[#c59b4f] to-transparent my-3" />
+          <p className="text-sm font-serif italic text-[#bfa984] max-w-sm leading-relaxed">
+            Naipes criollos, señas al compañero y pólvora fría bajo la luz del farol.
           </p>
         </div>
 
-        {lastError && (
-          <div className="p-3 mb-4 rounded-xl bg-rose-900/60 border border-rose-600 text-rose-200 text-xs font-medium">
-            {lastError}
-          </div>
-        )}
+        {/* Center Menu Stack */}
+        <div className="my-6 space-y-4 max-w-sm w-full">
+          {lastError && (
+            <div className="p-3 rounded-xl bg-[#4f1219]/90 border border-[#c23b4b]/70 text-[#f3e6cc] text-xs flex items-center justify-between gap-2 shadow-lg">
+              <span>{lastError}</span>
+              <button
+                type="button"
+                aria-label="Cerrar aviso"
+                onClick={() => setLastError(null)}
+                className="text-[#f3e6cc]/75 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
-        <div className="space-y-4">
+          {/* Player Alias Field */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              Tu Nombre de Jugador
+            <label
+              htmlFor="pulperia-alias"
+              className="block text-[10px] font-mono uppercase tracking-[0.22em] text-[#c59b4f] mb-1.5"
+            >
+              Tu Apodo en la Mesa
             </label>
             <input
+              id="pulperia-alias"
               type="text"
               maxLength={20}
               placeholder="Ej: Santos Vega"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-slate-800/90 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#120a06]/90 border border-[#c59b4f]/35 text-[#f3e6cc] placeholder-[#bfa984]/45 text-sm font-serif focus:outline-none focus:border-[#c59b4f] transition shadow-inner"
             />
           </div>
 
-          <div className="pt-2 border-t border-slate-800">
-            <div className="grid grid-cols-2 gap-2 mb-3">
+          {landingPanel === "MAIN" && (
+            <div className="space-y-2.5">
+              {/* Primary JUGAR CTA */}
               <button
                 type="button"
-                onClick={() => setMode("1V1")}
-                className={`py-2.5 rounded-xl text-xs font-bold transition border ${
-                  mode === "1V1"
-                    ? "bg-amber-600 border-amber-400 text-white shadow-md"
-                    : "bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700/60"
-                }`}
+                disabled={loading}
+                onClick={() => handlePracticeBot("1V1")}
+                className="w-full py-3.5 px-5 rounded-xl pulperia-baize-surface hover:brightness-110 active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-serif font-black text-base tracking-[0.18em] uppercase transition flex items-center justify-between group"
               >
-                Mano a Mano (1v1)
+                <span className="flex items-center gap-3">
+                  <Play className="w-5 h-5 text-[#c59b4f] fill-[#c59b4f]/25 group-hover:translate-x-0.5 transition-transform" />
+                  <span>JUGAR</span>
+                </span>
+                <span className="text-[10px] font-mono tracking-widest text-[#e3be74]">
+                  DUELO RÁPIDO
+                </span>
               </button>
+
+              {/* Practice Bot Modes */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handlePracticeBot("1V1")}
+                  className="py-2.5 px-3 rounded-xl pulperia-panel hover:border-[#c59b4f]/75 active:scale-[0.99] disabled:opacity-50 text-left transition group"
+                >
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#f3e6cc]">
+                    <Bot className="w-4 h-4 text-[#c59b4f] shrink-0" />
+                    <span>Práctica 1v1 (Bot)</span>
+                  </div>
+                  <span className="block text-[10px] text-[#bfa984] mt-0.5 pl-6">
+                    Mano a mano clásico
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handlePracticeBot("2V2")}
+                  className="py-2.5 px-3 rounded-xl pulperia-panel hover:border-[#c59b4f]/75 active:scale-[0.99] disabled:opacity-50 text-left transition group"
+                >
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#f3e6cc]">
+                    <Users className="w-4 h-4 text-[#c59b4f] shrink-0" />
+                    <span>Mesa 2v2 (Bots + Señas)</span>
+                  </div>
+                  <span className="block text-[10px] text-[#bfa984] mt-0.5 pl-6">
+                    En parejas con señas
+                  </span>
+                </button>
+              </div>
+
+              <div className="pulperia-bronze-divider my-2" />
+
+              {/* Multiplayer & Settings Buttons */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    setLastError(null);
+                    setLandingPanel("CREATE");
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-[#1a0f0a]/90 hover:bg-[#271710] border border-[#c59b4f]/40 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-2"
+                >
+                  <PlusCircle className="w-4 h-4 text-[#c59b4f]" />
+                  <span>Crear Sala</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    setLastError(null);
+                    setLandingPanel("JOIN");
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-[#1a0f0a]/90 hover:bg-[#271710] border border-[#c59b4f]/40 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-2"
+                >
+                  <KeyRound className="w-4 h-4 text-[#c59b4f]" />
+                  <span>Unirse a Sala</span>
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setMode("2V2")}
-                className={`py-2.5 rounded-xl text-xs font-bold transition border ${
-                  mode === "2V2"
-                    ? "bg-amber-600 border-amber-400 text-white shadow-md"
-                    : "bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700/60"
-                }`}
+                onClick={() => setSettingsOpen(true)}
+                className="w-full py-2 px-3 rounded-xl bg-[#120a06]/80 hover:bg-[#1e120c] border border-[#c59b4f]/25 hover:border-[#c59b4f]/50 text-[#bfa984] hover:text-[#f3e6cc] text-xs font-mono uppercase tracking-widest transition flex items-center justify-center gap-2"
               >
-                En Equipos (2v2)
+                <Settings className="w-3.5 h-3.5 text-[#c59b4f]" />
+                <span>Configuración</span>
               </button>
             </div>
+          )}
 
-            <div className="grid grid-cols-2 gap-2 mb-4">
+          {landingPanel === "CREATE" && (
+            <div className="pulperia-panel rounded-2xl p-4 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-[#c59b4f]/25">
+                <span className="text-xs font-mono uppercase tracking-[0.2em] text-[#c59b4f] font-bold">
+                  Crear Sala Privada
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLandingPanel("MAIN")}
+                  className="inline-flex items-center gap-1 text-xs text-[#bfa984] hover:text-[#f3e6cc]"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Volver
+                </button>
+              </div>
+
+              <div>
+                <span className="block text-[10px] font-mono uppercase tracking-widest text-[#bfa984] mb-1.5">
+                  Modalidad
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-label="Modalidad de sala"
+                  className="grid grid-cols-2 gap-2"
+                >
+                  {(["1V1", "2V2"] as const).map((m) => {
+                    const active = mode === m;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        {...checkedAttrs(active)}
+                        onClick={() => setMode(m)}
+                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                          active
+                            ? "bg-[#0f3b28] border-[#c59b4f] text-[#f3e6cc]"
+                            : "bg-[#120a06] border-[#c59b4f]/25 text-[#bfa984] hover:text-[#f3e6cc]"
+                        }`}
+                      >
+                        <Swords className="w-3.5 h-3.5 text-[#c59b4f]" />
+                        <span>{m === "1V1" ? "1v1 Mano a Mano" : "2v2 En Parejas"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-[10px] font-mono uppercase tracking-widest text-[#bfa984] mb-1.5">
+                  Puntos de Partida
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-label="Puntos de partida"
+                  className="grid grid-cols-2 gap-2"
+                >
+                  {([15, 30] as const).map((pts) => {
+                    const active = targetScore === pts;
+                    return (
+                      <button
+                        key={pts}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        {...checkedAttrs(active)}
+                        onClick={() => setTargetScore(pts)}
+                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
+                          active
+                            ? "bg-[#0f3b28] border-[#c59b4f] text-[#f3e6cc]"
+                            : "bg-[#120a06] border-[#c59b4f]/25 text-[#bfa984] hover:text-[#f3e6cc]"
+                        }`}
+                      >
+                        A {pts} Puntos
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setTargetScore(15)}
-                className={`py-2 rounded-xl text-xs font-bold transition border ${
-                  targetScore === 15
-                    ? "bg-amber-700/80 border-amber-500 text-amber-100"
-                    : "bg-slate-800 border-slate-700 text-slate-300"
-                }`}
+                disabled={loading}
+                onClick={() => handleCreateRoom(mode, targetScore)}
+                className="w-full py-3 rounded-xl pulperia-baize-surface hover:brightness-110 disabled:opacity-50 text-[#f3e6cc] font-serif font-bold tracking-[0.14em] uppercase text-xs transition"
               >
-                A 15 Puntos (Corto)
-              </button>
-              <button
-                type="button"
-                onClick={() => setTargetScore(30)}
-                className={`py-2 rounded-xl text-xs font-bold transition border ${
-                  targetScore === 30
-                    ? "bg-amber-700/80 border-amber-500 text-amber-100"
-                    : "bg-slate-800 border-slate-700 text-slate-300"
-                }`}
-              >
-                A 30 Puntos (Completo)
+                {loading ? "Abriendo Mesa..." : "Abrir Sala Multijugador"}
               </button>
             </div>
+          )}
 
-            {/* Solo Practice vs Bots */}
-            <div className="grid grid-cols-2 gap-2.5 mb-3">
+          {landingPanel === "JOIN" && (
+            <form onSubmit={handleJoinRoom} className="pulperia-panel rounded-2xl p-4 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-[#c59b4f]/25">
+                <span className="text-xs font-mono uppercase tracking-[0.2em] text-[#c59b4f] font-bold">
+                  Unirse a una Mesa
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLandingPanel("MAIN")}
+                  className="inline-flex items-center gap-1 text-xs text-[#bfa984] hover:text-[#f3e6cc]"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Volver
+                </button>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pulperia-room-code"
+                  className="block text-[10px] font-mono uppercase tracking-widest text-[#bfa984] mb-1.5"
+                >
+                  Código de Sala
+                </label>
+                <input
+                  id="pulperia-room-code"
+                  type="text"
+                  maxLength={8}
+                  placeholder="EJ: K7PX2A"
+                  value={targetCode}
+                  onChange={(e) => setTargetCode(e.target.value.toUpperCase())}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#120a06] border border-[#c59b4f]/40 text-[#f3e6cc] placeholder-[#bfa984]/40 font-mono uppercase tracking-[0.25em] text-sm focus:outline-none focus:border-[#c59b4f]"
+                />
+              </div>
+
               <button
-                disabled={loading || !displayName.trim()}
-                onClick={async () => {
-                  setLoading(true);
-                  try {
-                    await socketClient.createRoomWithBot(displayName.trim(), targetScore, "1V1");
-                  } finally {
-                    setLoading(false);
-                  }
-                }}
-                className="py-3 px-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.98] disabled:opacity-50 text-white font-bold rounded-xl transition text-xs shadow-lg flex items-center justify-center gap-1.5 border border-emerald-400/40"
+                type="submit"
+                disabled={loading || !targetCode.trim()}
+                className="w-full py-3 rounded-xl pulperia-baize-surface hover:brightness-110 disabled:opacity-45 text-[#f3e6cc] font-serif font-bold tracking-[0.14em] uppercase text-xs transition"
               >
-                <span>🤖</span>
-                <span>BOT 1v1</span>
+                {loading ? "Entrando..." : "Sentarse en la Mesa"}
               </button>
+            </form>
+          )}
+        </div>
 
-              <button
-                disabled={loading || !displayName.trim()}
-                onClick={async () => {
-                  setLoading(true);
-                  try {
-                    await socketClient.createRoomWithBot(displayName.trim(), targetScore, "2V2");
-                  } finally {
-                    setLoading(false);
-                  }
-                }}
-                className="py-3 px-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 active:scale-[0.98] disabled:opacity-50 text-white font-bold rounded-xl transition text-xs shadow-lg flex items-center justify-center gap-1.5 border border-cyan-400/40"
-              >
-                <span>👥</span>
-                <span>BOTS 2v2 (SEÑAS)</span>
-              </button>
-            </div>
-
-            <button
-              disabled={loading || !displayName.trim()}
-              onClick={async () => {
-                setLoading(true);
-                try {
-                  await socketClient.createRoom(displayName.trim(), targetScore, mode);
-                } finally {
-                  setLoading(false);
-                }
-              }}
-              className="w-full py-3 bg-slate-800 hover:bg-slate-700 active:scale-[0.98] disabled:opacity-50 text-slate-100 font-bold rounded-xl transition text-sm shadow-lg mb-4 border border-slate-600"
-            >
-              CREAR SALA MULTIJUGADOR
-            </button>
-
-            <div className="relative flex items-center justify-center my-4">
-              <div className="border-t border-slate-800 w-full" />
-              <span className="bg-slate-900 px-3 text-[11px] uppercase font-mono text-slate-400">
-                O unirse con código
-              </span>
-            </div>
-
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="CÓDIGO (Ej: K7PX2A)"
-                maxLength={8}
-                value={targetCode}
-                onChange={(e) => setTargetCode(e.target.value.toUpperCase())}
-                className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 uppercase font-mono text-sm tracking-wider"
-              />
-              <button
-                disabled={loading || !displayName.trim() || !targetCode.trim()}
-                onClick={async () => {
-                  setLoading(true);
-                  try {
-                    await socketClient.joinRoom(targetCode.trim(), displayName.trim());
-                  } finally {
-                    setLoading(false);
-                  }
-                }}
-                className="px-5 py-2.5 bg-amber-600 hover:bg-amber-500 active:scale-95 disabled:opacity-50 text-white font-bold rounded-xl transition text-sm border border-amber-400"
-              >
-                ENTRAR
-              </button>
-            </div>
-          </div>
+        {/* Footer Legal/Controls Hint */}
+        <div className="pb-1 text-[10px] font-mono text-[#bfa984]/75 tracking-wider">
+          TRUCO ARGENTINO CANÓNICO · ARRASTRÁ EL NAIPE AL PAÑO PARA JUGAR
         </div>
       </div>
     </div>

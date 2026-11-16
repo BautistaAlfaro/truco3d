@@ -1,14 +1,192 @@
 import { io, Socket } from "socket.io-client";
-import { GameActionResponse, PlayerGameView, SignalType, TeammateSignalEvent } from "@liars-truco/shared";
+import {
+  ChatMessageEvent,
+  EnvidoCall,
+  GameActionResponse,
+  GameDomainEvent,
+  GameErrorCode,
+  PlayerGameView,
+  SignalType,
+  TeammateSignalEvent,
+  TrucoCall
+} from "@liars-truco/shared";
 import { LobbyInfo, useGameStore } from "../store/game-store";
+
+export type RoomSessionResponse =
+  | {
+      readonly success: true;
+      readonly roomId: string;
+      readonly code: string;
+      readonly playerId: string;
+      readonly sessionToken: string;
+      readonly teamId: string;
+      readonly seat: number;
+    }
+  | {
+      readonly success: false;
+      readonly code?: GameErrorCode;
+      readonly message: string;
+    };
+
+export type SignalResponse =
+  | { readonly success: true }
+  | {
+      readonly success: false;
+      readonly code?: GameErrorCode;
+      readonly message: string;
+    };
+
+type GameActionEventName =
+  | "play_card"
+  | "call_envido"
+  | "call_real_envido"
+  | "call_falta_envido"
+  | "call_truco"
+  | "call_retruco"
+  | "call_vale_cuatro"
+  | "accept_call"
+  | "reject_call"
+  | "fold";
+
+const COMMAND_ACK_TIMEOUT_MS = 10000;
+const PENDING_FALLBACK_CLEAR_MS = 1500;
+
+export const formatEnvidoCall = (call?: EnvidoCall | string): string => {
+  switch (call?.toUpperCase()) {
+    case "ENVIDO":
+      return "Envido";
+    case "REAL_ENVIDO":
+      return "Real Envido";
+    case "FALTA_ENVIDO":
+      return "Falta Envido";
+    default:
+      return "Envido";
+  }
+};
+
+export const formatTrucoCall = (call?: TrucoCall | string): string => {
+  switch (call?.toUpperCase()) {
+    case "TRUCO":
+      return "Truco";
+    case "RETRUCO":
+      return "Retruco";
+    case "VALE_CUATRO":
+      return "Vale Cuatro";
+    default:
+      return "Truco";
+  }
+};
 
 class SocketClient {
   private socket: Socket | null = null;
   private readonly serverUrl: string;
+  private readonly signalTimers: Set<ReturnType<typeof setTimeout>> = new Set();
+  private readonly pendingClearTimers: Set<ReturnType<typeof setTimeout>> = new Set();
 
   constructor() {
     this.serverUrl =
       process.env.NEXT_PUBLIC_GAME_SERVER_URL || "http://localhost:3001";
+  }
+
+  private clearActiveTimers(): void {
+    this.signalTimers.forEach((timerId) => clearTimeout(timerId));
+    this.signalTimers.clear();
+    this.pendingClearTimers.forEach((timerId) => clearTimeout(timerId));
+    this.pendingClearTimers.clear();
+  }
+
+  private clearPendingActionIfMatches(actionId: string): void {
+    const store = useGameStore.getState();
+    if (store.pendingActionId === actionId) {
+      store.setPendingActionId(null);
+    }
+  }
+
+  private handleDomainEvent(event: GameDomainEvent): void {
+    const store = useGameStore.getState();
+    const gamePlayers = store.gameState?.players || [];
+    const lobbyPlayers = store.lobbyInfo?.players || [];
+
+    const getPlayerName = (id: string): string => {
+      const fromGame = gamePlayers.find((p) => p.id === id)?.displayName;
+      if (fromGame) return fromGame;
+      const fromLobby = lobbyPlayers.find((p) => p.id === id)?.displayName;
+      return fromLobby || "Jugador";
+    };
+
+    let logText: string | null = null;
+    switch (event.type) {
+      case "CARD_PLAYED": {
+        const pName = getPlayerName(event.playerId);
+        logText = `[MESA] ${pName} jugó ${event.card.value} de ${event.card.suit.toLowerCase()}.`;
+        break;
+      }
+      case "ENVIDO_CALLED": {
+        const pName = getPlayerName(event.callerPlayerId);
+        logText = `[ENVIDO] ${pName} cantó ${formatEnvidoCall(event.call)}.`;
+        break;
+      }
+      case "ENVIDO_ACCEPTED": {
+        logText = `[ENVIDO] ${getPlayerName(event.responderPlayerId)} dijo ¡Quiero!`;
+        break;
+      }
+      case "ENVIDO_REJECTED": {
+        logText = `[ENVIDO] ${getPlayerName(event.responderPlayerId)} dijo No Quiero (+${event.pointsAwarded} pts).`;
+        break;
+      }
+      case "ENVIDO_RESOLVED": {
+        logText = `[ENVIDO] ${getPlayerName(event.winnerPlayerId)} ganó el envido (+${event.points} pts).`;
+        break;
+      }
+      case "TRUCO_CALLED": {
+        const pName = getPlayerName(event.callerPlayerId);
+        logText = `[TRUCO] ${pName} cantó ${formatTrucoCall(event.call)}.`;
+        break;
+      }
+      case "TRUCO_ACCEPTED": {
+        logText = `[TRUCO] ${getPlayerName(event.responderPlayerId)} dijo ¡Quiero! En juego: ${formatTrucoCall(event.level)}.`;
+        break;
+      }
+      case "TRUCO_REJECTED": {
+        logText = `[TRUCO] ${getPlayerName(event.responderPlayerId)} dijo No Quiero (+${event.pointsAwarded} pts).`;
+        break;
+      }
+      case "TRICK_COMPLETED": {
+        if (event.winnerTeamId === "TIE") {
+          logText = `[BAZA] Baza ${event.trickNumber}: Parda (empate).`;
+        } else {
+          const pName = event.winnerPlayerId
+            ? getPlayerName(event.winnerPlayerId)
+            : event.winnerTeamId;
+          logText = `[BAZA] Baza ${event.trickNumber} ganada por ${pName}.`;
+        }
+        break;
+      }
+      case "PLAYER_FOLDED": {
+        logText = `[MAZO] ${getPlayerName(event.playerId)} se fue al mazo (+${event.pointsAwarded} pts).`;
+        break;
+      }
+      case "ROUND_STARTED": {
+        logText = `[SISTEMA] Mano #${event.roundNumber} iniciada.`;
+        break;
+      }
+      case "ROUND_COMPLETED": {
+        const teamName = event.winnerTeamId === "team_a" ? "Nosotros" : "Ellos";
+        logText = `[SISTEMA] Mano finalizada. Puntos para ${teamName} (+${event.pointsAwarded} pts).`;
+        break;
+      }
+    }
+
+    if (logText) {
+      store.addChatMessage({
+        id: `sys_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        senderId: "system",
+        senderDisplayName: "SISTEMA",
+        text: logText,
+        timestamp: Date.now(),
+        isSystem: true
+      });
+    }
   }
 
   public connect(): Socket {
@@ -26,7 +204,10 @@ class SocketClient {
     });
 
     this.socket.on("disconnect", () => {
-      useGameStore.getState().setConnected(false);
+      this.clearActiveTimers();
+      const store = useGameStore.getState();
+      store.setConnected(false);
+      store.setPendingActionId(null);
     });
 
     this.socket.on("lobby_updated", (info: LobbyInfo) => {
@@ -40,91 +221,32 @@ class SocketClient {
     this.socket.on("teammate_signal", (event: TeammateSignalEvent) => {
       useGameStore.getState().setTeammateSignal(event);
 
-      setTimeout(() => {
+      const timerId = setTimeout(() => {
+        this.signalTimers.delete(timerId);
         const current = useGameStore.getState().activeTeammateSignal;
         if (current && current.timestamp === event.timestamp) {
           useGameStore.getState().setTeammateSignal(null);
         }
       }, 1200);
+      this.signalTimers.add(timerId);
     });
 
     this.socket.on("player_look_changed", (data: { playerId: string; row: number; col: number }) => {
       useGameStore.getState().setPlayerLook(data.playerId, { row: data.row, col: data.col });
     });
 
-    this.socket.on("chat_message", (msg: any) => {
+    this.socket.on("chat_message", (msg: ChatMessageEvent) => {
       useGameStore.getState().addChatMessage(msg);
     });
 
-    this.socket.on("domain_event", (event: any) => {
-      const state = useGameStore.getState().gameState;
-      const players = state?.players || [];
-      const getPlayerName = (id: string) => players.find((p) => p.id === id)?.displayName || "Jugador";
+    this.socket.on("domain_event", (event: GameDomainEvent) => {
+      this.handleDomainEvent(event);
+    });
 
-      let logText: string | null = null;
-      switch (event.type) {
-        case "CARD_PLAYED": {
-          const pName = getPlayerName(event.playerId);
-          logText = `[MESA] ${pName} jugo ${event.card.value} de ${event.card.suit.toLowerCase()}.`;
-          break;
-        }
-        case "ENVIDO_CALLED": {
-          const pName = getPlayerName(event.callerPlayerId);
-          logText = `[ENVIDO] ${pName} canto ${event.call}.`;
-          break;
-        }
-        case "ENVIDO_ACCEPTED": {
-          logText = `[ENVIDO] Envido aceptado.`;
-          break;
-        }
-        case "ENVIDO_RESOLVED": {
-          const pName = getPlayerName(event.winnerPlayerId);
-          logText = `[ENVIDO] ${pName} gano con ${event.points} pts.`;
-          break;
-        }
-        case "TRUCO_CALLED": {
-          const pName = getPlayerName(event.callerPlayerId);
-          logText = `[TRUCO] ${pName} canto ${event.level}.`;
-          break;
-        }
-        case "TRUCO_ACCEPTED": {
-          logText = `[TRUCO] Truco aceptado. En juego: ${event.level}.`;
-          break;
-        }
-        case "TRUCO_REJECTED": {
-          logText = `[TRUCO] Truco rechazado.`;
-          break;
-        }
-        case "TRICK_RESOLVED": {
-          if (event.winnerTeamId === "TIE") {
-            logText = `[BAZA] Baza ${event.trickNumber}: Parda (empate).`;
-          } else {
-            const pName = event.winnerPlayerId ? getPlayerName(event.winnerPlayerId) : event.winnerTeamId;
-            logText = `[BAZA] Baza ${event.trickNumber} ganada por ${pName}.`;
-          }
-          break;
-        }
-        case "ROUND_STARTED": {
-          logText = `[SISTEMA] Mano #${event.roundNumber} iniciada.`;
-          break;
-        }
-        case "ROUND_COMPLETED": {
-          const teamName = event.winnerTeamId === "team_a" ? "Nosotros" : "Ellos";
-          logText = `[SISTEMA] Mano finalizada. Puntos para ${teamName}.`;
-          break;
-        }
-      }
-
-      if (logText) {
-        useGameStore.getState().addChatMessage({
-          id: `sys_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-          senderId: "system",
-          senderDisplayName: "SISTEMA",
-          text: logText,
-          timestamp: Date.now(),
-          isSystem: true
-        });
-      }
+    this.socket.on("game_started", (payload: { events?: GameDomainEvent[] }) => {
+      payload?.events?.forEach((event) => {
+        this.handleDomainEvent(event);
+      });
     });
 
     return this.socket;
@@ -144,13 +266,13 @@ class SocketClient {
     displayName: string,
     targetScore: 15 | 30 = 15,
     mode: "1V1" | "2V2" = "1V1"
-  ): Promise<any> {
+  ): Promise<RoomSessionResponse> {
     const s = this.connect();
     return new Promise((resolve, reject) => {
       s.emit(
         "create_room",
         { displayName, targetScore, mode },
-        (res: any) => {
+        (res: RoomSessionResponse) => {
           if (res.success) {
             useGameStore.getState().setSession({
               sessionToken: res.sessionToken,
@@ -175,13 +297,13 @@ class SocketClient {
     displayName: string,
     targetScore: 15 | 30 = 15,
     mode: "1V1" | "2V2" = "1V1"
-  ): Promise<any> {
+  ): Promise<RoomSessionResponse> {
     const s = this.connect();
     return new Promise((resolve, reject) => {
       s.emit(
         "create_room_with_bot",
         { displayName, targetScore, mode },
-        (res: any) => {
+        (res: RoomSessionResponse) => {
           if (res.success) {
             useGameStore.getState().setSession({
               sessionToken: res.sessionToken,
@@ -202,7 +324,7 @@ class SocketClient {
     });
   }
 
-  public async joinRoom(codeOrId: string, displayName: string): Promise<any> {
+  public async joinRoom(codeOrId: string, displayName: string): Promise<RoomSessionResponse> {
     const s = this.connect();
     const existingSession = useGameStore.getState().sessionToken;
 
@@ -214,7 +336,7 @@ class SocketClient {
           displayName,
           sessionToken: existingSession || undefined
         },
-        (res: any) => {
+        (res: RoomSessionResponse) => {
           if (res.success) {
             useGameStore.getState().setSession({
               sessionToken: res.sessionToken,
@@ -240,27 +362,65 @@ class SocketClient {
     s.emit("set_ready", { ready });
   }
 
-  public async playCard(cardId: string): Promise<void> {
+  private emitGameCommand<TPayload extends { readonly actionId: string }>(
+    eventName: GameActionEventName,
+    payload: TPayload
+  ): Promise<void> {
     const s = this.connect();
-    const actionId = `act_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const { actionId } = payload;
 
     useGameStore.getState().setPendingActionId(actionId);
 
     return new Promise((resolve, reject) => {
-      s.emit(
-        "play_card",
-        { cardId, actionId },
-        (res: GameActionResponse) => {
-          if (!res.success) {
-            useGameStore.getState().setLastError(res.message);
-            useGameStore.getState().setPendingActionId(null);
-            reject(new Error(res.message));
-          } else {
-            resolve();
-          }
+      let settled = false;
+
+      const cleanup = () => {
+        clearTimeout(timeoutId);
+        s.off("disconnect", onDisconnect);
+      };
+
+      const onDisconnect = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        this.clearPendingActionIfMatches(actionId);
+        reject(new Error("Socket disconnected before action acknowledgement"));
+      };
+
+      const timeoutId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        this.clearPendingActionIfMatches(actionId);
+        reject(new Error(`Action "${eventName}" timed out waiting for server acknowledgement`));
+      }, COMMAND_ACK_TIMEOUT_MS);
+
+      s.on("disconnect", onDisconnect);
+
+      s.emit(eventName, payload, (res: GameActionResponse) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+
+        if (!res.success) {
+          useGameStore.getState().setLastError(res.message);
+          this.clearPendingActionIfMatches(actionId);
+          reject(new Error(res.message));
+        } else {
+          const fallbackTimerId = setTimeout(() => {
+            this.pendingClearTimers.delete(fallbackTimerId);
+            this.clearPendingActionIfMatches(actionId);
+          }, PENDING_FALLBACK_CLEAR_MS);
+          this.pendingClearTimers.add(fallbackTimerId);
+          resolve();
         }
-      );
+      });
     });
+  }
+
+  public async playCard(cardId: string): Promise<void> {
+    const actionId = `act_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    return this.emitGameCommand("play_card", { cardId, actionId });
   }
 
   public async sendAction(
@@ -275,28 +435,27 @@ class SocketClient {
       | "reject_call"
       | "fold"
   ): Promise<void> {
-    const s = this.connect();
     const actionId = `act_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-
-    return new Promise((resolve, reject) => {
-      s.emit(eventName, { actionId }, (res: GameActionResponse) => {
-        if (!res.success) {
-          useGameStore.getState().setLastError(res.message);
-          reject(new Error(res.message));
-        } else {
-          resolve();
-        }
-      });
-    });
+    return this.emitGameCommand(eventName, { actionId });
   }
 
   public sendSignal(signal: SignalType): void {
     const s = this.connect();
-    s.emit("send_signal", { signal }, (res: any) => {
+    s.emit("send_signal", { signal }, (res: SignalResponse) => {
       if (!res.success) {
         useGameStore.getState().setLastError(res.message);
       }
     });
+  }
+
+  public disconnect(): void {
+    this.clearActiveTimers();
+    useGameStore.getState().setPendingActionId(null);
+    if (this.socket) {
+      this.socket.removeAllListeners();
+      this.socket.disconnect();
+      this.socket = null;
+    }
   }
 }
 

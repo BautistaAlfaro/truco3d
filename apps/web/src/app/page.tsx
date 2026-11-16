@@ -6,16 +6,16 @@ import { socketClient } from "../network/socket-client";
 import { useGameStore } from "../store/game-store";
 import { ActionPanel } from "../components/ui/ActionPanel";
 import { ChatSidebar } from "../components/ui/ChatSidebar";
-import { GazeCompass } from "../components/ui/GazeCompass";
 import { LobbyView } from "../components/ui/LobbyView";
 import { RoundOutcomeBanner } from "../components/ui/RoundOutcomeBanner";
 import { RussianRouletteOverlay } from "../components/ui/RussianRouletteOverlay";
 import { ScoreBoard } from "../components/ui/ScoreBoard";
 import { SignalRadialMenu } from "../components/ui/SignalRadialMenu";
 import { TeammateSignalNotification } from "../components/ui/TeammateSignalNotification";
+import { SettingsModal } from "../components/ui/SettingsModal";
+import { PovSwitcher } from "../components/ui/PovSwitcher";
 import { CharacterSelectorModal } from "../components/ui/CharacterSelectorModal";
 
-// Dynamically import 3D Canvas Scene without SSR
 const GameScene = dynamic(
   () => import("../components/3d/GameScene").then((mod) => mod.GameScene),
   { ssr: false }
@@ -24,34 +24,57 @@ const GameScene = dynamic(
 export default function HomePage() {
   const gameState = useGameStore((s) => s.gameState);
   const roomCode = useGameStore((s) => s.roomCode);
+  const setCurrentScreen = useGameStore((s) => s.setCurrentScreen);
 
   useEffect(() => {
     socketClient.connect();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const char = params.get("char") || params.get("character");
+      if (char) {
+        useGameStore.getState().setSeatCharacter("partner", char);
+        useGameStore.getState().setSeatCharacter("rivalLeft", char);
+        useGameStore.getState().setSeatCharacter("rivalRight", char);
+      }
+    }
   }, []);
 
-  const isPlaying = gameState && gameState.phase !== "LOBBY";
+  const isPlaying = Boolean(gameState && gameState.phase !== "LOBBY");
+
+  useEffect(() => {
+    if (isPlaying) {
+      setCurrentScreen("GAME_TABLE");
+    } else if (roomCode) {
+      setCurrentScreen("MENU");
+    } else {
+      setCurrentScreen("LANDING");
+    }
+  }, [isPlaying, roomCode, setCurrentScreen]);
 
   return (
-    <main className="relative w-screen h-screen bg-slate-900 overflow-hidden select-none">
-      {/* 3D WebGL Canvas Layer */}
+    <main className="relative w-screen h-screen bg-[#1a0f0a] overflow-hidden select-none">
+      {/* 3D WebGL Pulpería Canvas */}
       <GameScene />
 
-      {/* 2D HUD Overlays */}
+      {/* In-Game HUD (GAME_TABLE) */}
       {isPlaying && (
         <>
+          <PovSwitcher />
           <ScoreBoard />
           <RoundOutcomeBanner />
           <ActionPanel />
-          <GazeCompass />
           <ChatSidebar />
           <SignalRadialMenu />
           <TeammateSignalNotification />
           <RussianRouletteOverlay />
-          <CharacterSelectorModal />
         </>
       )}
 
-      {/* Lobby / Join Screen */}
+      {/* Global Settings & Character Modals */}
+      <SettingsModal />
+      <CharacterSelectorModal />
+
+      {/* Start Screen (LANDING) & Room Lobby (MENU) */}
       {(!isPlaying || !roomCode) && <LobbyView />}
     </main>
   );

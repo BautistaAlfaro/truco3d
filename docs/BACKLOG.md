@@ -1,0 +1,869 @@
+# LIAR'S TRUCO — Backlog & Task Board (`LT-XXX`)
+
+**Source Plan**: [MASTER_PLAN.md](./MASTER_PLAN.md)
+**Last Updated**: 2026-11-15
+**Rule**: No task may transition to `DONE` without verified `pnpm test`, `pnpm -r run typecheck`, `pnpm build` (if applicable), and `/browser` screenshot evidence for UI/3D work.
+
+---
+
+## Task Board (Single Source of Truth)
+
+> **Board Usage**: This Markdown table is the authoritative project board. During active multi-agent execution, use Antigravity's native **Swarm UI Board** (`[Open the Swarm UI]`) to monitor live agent messages and worktree runs, and inspect this file in IDE Markdown Preview. No custom web dashboard is needed.
+
+| BACKLOG | READY | IN PROGRESS | IN REVIEW | DONE | BLOCKED |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **LT-009** Bar Zones & Lighting QA | **LT-007** 2v2 Signal Privacy Tests *(Tech)* | *(empty)* | **LT-013** El Zorro Art & 3D Prototype | **LT-001** TS Baseline Sanitization | *(empty)* |
+| **LT-010** Audio & Soundscape QA | **LT-008** Reconnect & Idempotency Tests *(Tech)* | | | **LT-002** 3D Seat Turn Highlight | |
+| **LT-011** Roulette & Match End QA | | | | **LT-003** Camera POV & Screen Sync | |
+| **LT-012** Full E2E Playable Sign-off | | | | **LT-004** Seated Avatar Visibility | |
+| **LT-014** Turnarounds (Carpincho/Yaguareté/Lechuza) | | | | **LT-005** POV 1 Cards & HUD Overlap | |
+| **LT-015** Pulpería Noir Design System & Stitch | | | | **LT-006** T-Pose Fix & Envido Log Bug | |
+| **LT-016** 3D Pipeline & Asset Manifest Setup | | | | | |
+| **LT-017** El Zorro 3D Model, Retopo & PBR | | | | | |
+| **LT-018** El Zorro Rig, Señas & Seated Clips | | | | | |
+| **LT-019** El Zorro Voice Bank & RMS Lip-Sync | | | | | |
+| **LT-020** Saloon Lighting, IBL & Props Overhaul | | | | | |
+| **LT-021** Visual Vertical Slice Gate Sign-off | | | | | |
+| **LT-022** El Carpincho Full 3D & Voice | | | | | |
+| **LT-023** El Yaguareté Full 3D & Voice | | | | | |
+| **LT-024** La Lechuza Full 3D & Voice | | | | | |
+| **LT-025** 4-Char Registry & Pop-Culture Purge | | | | | |
+| **LT-026** Act A: Exterior Facade & Entry | | | | | |
+| **LT-027** Act B: 3D Character Select Alcove | | | | | |
+| **LT-028** Act C: Diegetic 4-Seat Table Lobby | | | | | |
+| **LT-029** Act D: Pulpería Noir HUD & Card Mesh | | | | | |
+| **LT-030** Act E: Tabletop Roulette & Rematch | | | | | |
+| **LT-031** Acoustic Foley & Tavern Ambience | | | | | |
+| **LT-032** Full 4-Char Voice Catalog & Buses | | | | | |
+| **LT-033** GLB Meshopt/WebP & Shadow Pruning | | | | | |
+| **LT-034** 0-Alloc `useFrame` & 60 FPS Gate | | | | | |
+| **LT-035** 5-Act Visual & Audio Walkthrough | | | | | |
+| **LT-036** Commercial Indie RC Sign-off | | | | | |
+
+---
+
+## Milestone 1 — Foundation & Visual Baseline (`DONE`)
+
+### `LT-001` — Monorepo Audit & TypeScript Baseline Sanitization
+- **ID**: `LT-001`
+- **Title**: Baseline Quality Gate & TypeScript Sanitization
+- **Status**: `DONE`
+- **Priority**: P0 (Blocker)
+- **Owner**: `coordinator`
+- **Dependencies**: None
+- **Files Involved**:
+  - `apps/web/src/components/3d/characters/GLBCharacterLoader.tsx`
+  - `apps/web/src/components/ui/PovSwitcher.tsx`
+- **Acceptance Criteria**:
+  1. Resolve `robotScale` redeclaration in `GLBCharacterLoader.tsx`.
+  2. Align `PovSwitcher.tsx` camera presets (`1 | 2 | 3`) with `game-store.ts` and `CameraController.tsx`.
+  3. Restore `pnpm -r run typecheck` to 0 errors across all 4 workspace packages.
+- **Required Tests**: `pnpm test`, `pnpm -r run typecheck`
+- **Completion Evidence**:
+  - `pnpm -r run typecheck`: 0 errors (`game-core`, `shared`, `server`, `web`).
+  - `pnpm test`: 26/26 tests passing (`game-core`: 23, `server`: 3).
+
+---
+
+### `LT-002` — 3D Active Seat Turn Highlight
+- **ID**: `LT-002`
+- **Title**: 3D Seat Turn Highlight & Visual Feedback
+- **Status**: `DONE`
+- **Priority**: P1
+- **Owner**: `dev-3d` (verified by `qa`)
+- **Dependencies**: `LT-001`
+- **Files Involved**:
+  - `apps/web/src/components/3d/SeatTurnHighlight.tsx` (new)
+  - `apps/web/src/components/3d/AvatarLayer.tsx`
+- **Acceptance Criteria**:
+  1. Visually highlight the active seat (`currentTurnPlayerId`) on the table rim and floor without modifying `game-core`, `shared`, or `server`.
+  2. Add zero new shadow-casting lights; use additive blending and `THREE.MathUtils.damp` smooth fade.
+  3. Pass `pnpm -r run typecheck` and `pnpm test`.
+- **Required Tests**: `pnpm -r run typecheck`, `pnpm test`
+- **Completion Evidence**:
+  - Verified by `verifier` in Swarm #5: `pnpm -r run typecheck` passed, `pnpm test` passed (26/26).
+
+---
+
+### `LT-003` — First-Person Camera POV & Screen Sync
+- **ID**: `LT-003`
+- **Title**: Camera POV Transitions & Screen State Synchronization
+- **Status**: `DONE`
+- **Priority**: P0 (Blocker)
+- **Owner**: `dev-3d` (verified by `qa`)
+- **Dependencies**: `LT-001`
+- **Files Involved**:
+  - `apps/web/src/presentation/CameraController.tsx`
+  - `apps/web/src/app/page.tsx`
+- **Acceptance Criteria**:
+  1. Synchronize `currentScreen` (`LANDING` / `MENU` / `GAME_TABLE`) with real match/lobby phase in `page.tsx`.
+  2. Route `CameraController.tsx` to `POV_PRESETS[activePov]` whenever `isAtTable` is true or user switches POV (`1` Jugador, `2` Saloon, `3` Mesa).
+  3. Smooth lerp to POV 1 (`[0, 0.38, 0.96]` looking at `[0, -0.04, -0.75]`, FOV `52`) verified in live browser.
+- **Required Tests**: `pnpm -r run typecheck`, `pnpm test`, `/browser` inspection on `http://localhost:3000`.
+- **Completion Evidence**:
+  - Verified by `verifier` in Swarm #10 (`typecheck` + `test` clean) and visually confirmed by `/browser` subagent (`022eec61-1ae7-4b41-ae17-681de4929884`) across POV 1, 2, and 3.
+
+---
+
+### `LT-004` — 3D Seated Avatar Visibility & Scale Calibration
+- **ID**: `LT-004`
+- **Title**: 3D Seated Avatar Rendering & Frustum/Scale Normalization
+- **Status**: `DONE`
+- **Priority**: P0 (Blocker)
+- **Owner**: `dev-3d` (verified by `qa` + `/browser`)
+- **Dependencies**: `LT-003`
+- **Files Involved**:
+  - `apps/web/src/components/3d/characters/GLBCharacterLoader.tsx`
+  - `apps/web/src/components/3d/AvatarLayer.tsx`
+  - `apps/web/src/components/3d/characters/HumanoidCharacter.tsx`
+- **Acceptance Criteria**:
+  1. Confirm `/models/seated_player.glb` returns HTTP 200 and loads without aborted `HEAD` pre-flight blocks.
+  2. Disable `frustumCulled` on skinned meshes so tiny unskinned FBX bounds do not cull visible characters.
+  3. Calibrate seated scale (`0.74`) and remove `useFrame(..., 1)` render priority clash so the seated avatar is clearly framed across the table on the saloon chair.
+  4. Pass `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, and live `/browser` screenshot confirmation.
+- **Required Tests**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, `/browser` screenshot & console check.
+- **Completion Evidence**:
+  - `curl.exe -I http://localhost:3000/models/seated_player.glb` -> `200 OK` (7,409,764 bytes).
+  - Verified by `verifier` in Swarm #15 (`typecheck`, 26/26 `test`, production `pnpm build` passed).
+  - `/browser` subagent (`022eec61-1ae7-4b41-ae17-681de4929884`) captured `final_step_22.png` and `step_14_shot_1.png`: seated avatar visibly rendered on chair across the table with 0 console/network errors.
+
+---
+
+## Milestone 2 — Tabletop Ergonomics & Visual Fixes (`DONE`)
+
+### `LT-005` — Unobstructed POV 1 Hand Framing & Opponent Held Cards
+- **ID**: `LT-005`
+- **Title**: Fix Bottom HUD Card Overlap & Align Opponent Held Cards
+- **Status**: `DONE`
+- **Priority**: P1
+- **Owner**: `dev-3d` -> `qa` -> `reviewer`
+- **Dependencies**: `LT-003`, `LT-004`
+- **Files Involved**:
+  - `apps/web/src/components/3d/LocalPlayerHand.tsx`
+  - `apps/web/src/components/3d/Card3D.tsx`
+  - `apps/web/src/components/3d/characters/GLBCharacterLoader.tsx`
+  - `apps/web/src/components/3d/characters/HumanoidCharacter.tsx`
+  - `apps/web/src/components/ui/ActionPanel.tsx`
+- **Acceptance Criteria**:
+  1. In POV 1 ("Ojo de Jugador"), all 3 local player cards are fully visible and clickable above the bottom `ActionPanel` buttons without occlusion at 1280x720 and 1920x1080.
+  2. Seated opponents visibly display their `cardCount` card backs positioned naturally in front of their seated arms/chest (or attached cleanly without clipping the torso).
+  3. Playing a card still updates remaining card counts and triggers drag/click smoothly.
+- **Required Tests**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, `/browser` screenshot check in POV 1 & POV 3.
+- **Completion Evidence**:
+  - `pnpm test`: 26/26 passed (`packages/game-core`: 4 files / 23 tests; `apps/server`: 2 files / 3 tests).
+  - `pnpm -r run typecheck`: 0 errors across `game-core`, `shared`, `server`, `web`.
+  - `pnpm build`: passed (`apps/server` `tsc` + `apps/web` `next build`, `/` 264 kB, `/_not-found` 872 B).
+  - Independent `reviewer` (`30bc816e-a7d9-4c8b-b3d9-e66693547a90`): Cycle 1 fixes audited and returned Verdict `APPROVED` (imperative `useFrame` drag tracking, procedural fallback card height, non-colliding `ActionPanel` `[T]/[E]/[M]/[N]` hotkeys, zero `any`, zero per-frame allocations, zero changes outside `apps/web`).
+  - `/browser` subagent (`cc9740fa-300d-45d8-aee1-0ca9b8496c58`): host-verified visit to `http://localhost:3000` (0 blocked origins, 0 console/network errors), verified POV 1 (720p & 1080p), POV 2, POV 3, and interactive card play; host-verified screenshot `final_step_52.png`.
+
+---
+
+### `LT-006` — Eliminate Spawn T-Pose Flash & Fix Envido Chat Log Bug
+- **ID**: `LT-006`
+- **Title**: Fix Avatar Initial Pose Blend & `socket-client.ts` Envido Log Undefined
+- **Status**: `DONE`
+- **Priority**: P1
+- **Owner**: `dev-3d` -> `qa` -> `reviewer`
+- **Dependencies**: `LT-004` (`DONE` — verified)
+- **Files Involved**:
+  - `apps/web/src/components/3d/characters/GLBCharacterLoader.tsx`
+  - `apps/web/src/network/socket-client.ts`
+  - `packages/shared/src/socket-events.ts` & `packages/game-core/src/game-event.ts` (read-only contract verification)
+- **Acceptance Criteria**:
+  1. When entering a match from the lobby, seated avatars mount directly into their idle sitting pose (no visible 1-frame standing T-pose flash in front of camera).
+  2. Calling Envido/Real Envido/Falta Envido logs the exact Spanish call name in `ChatSidebar` instead of `"canto undefined"`.
+  3. Zero modifications to `packages/game-core` or `packages/shared` contracts.
+- **Required Tests**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, `/browser` 1v1 bot match calling Envido + chat drawer inspection.
+- **Completion Evidence**:
+  - `pnpm test`: 26/26 passed (`packages/game-core`: 4 files / 23 tests; `apps/server`: 2 files / 3 tests).
+  - `pnpm -r run typecheck`: 0 errors across `game-core`, `shared`, `server`, `web`.
+  - `pnpm build`: passed (`apps/server` `tsc` + `apps/web` `next build`, `/` 265 kB, `/_not-found` 872 B).
+  - Independent `reviewer` (`30bc816e-a7d9-4c8b-b3d9-e66693547a90`): Cycle 1 re-audit returned Verdict `APPROVED` (frame-0 seated bone rotation in `useMemo` + `useLayoutEffect` with `mixer.update(0)` and `!hasEmbeddedSitting` leg preservation; full `GameDomainEvent` Spanish formatting for `ENVIDO_CALLED`/`TRUCO_CALLED`/`TRUCO_ACCEPTED`/`TRICK_COMPLETED`; `emitGameCommand` timeout/disconnect/fallback lock cleanup; strict `RoomSessionResponse`/`SignalResponse` types; zero changes outside `apps/web`).
+  - `/browser` subagent (`ffa6e387-cd19-4609-8706-198283a807b6`): host-verified visit to `http://localhost:3000` (0 blocked origins, 0 console errors, 0 failed network requests); confirmed immediate seated spawn with zero T-pose flash and real Envido/Truco flow logging `[ENVIDO] Gauchito cantó Envido.`, `[ENVIDO] Freezer dijo ¡Quiero!`, `[ENVIDO] Gauchito ganó el envido (+2 pts).`, `[TRUCO] Gauchito cantó Truco.` with zero `"undefined"`; host-verified screenshot `final_step_51.png`.
+
+---
+
+## Milestone 3 — Multiplayer Security & Contract Hardening (`READY`)
+
+### `LT-007` — 2v2 Private Signal (`Señas`) Privacy Integration Tests
+- **ID**: `LT-007`
+- **Title**: Automated Socket.io Privacy Tests for 2v2 Teammate Signals
+- **Status**: `READY` *(Next eligible task selected & brief prepared; paused awaiting user sign-off on `LT-006`)*
+- **Priority**: P1
+- **Owner**: `dev-backend` -> `qa` -> `reviewer`
+- **Dependencies**: `LT-001` (`DONE` — verified)
+- **Files Involved**:
+  - `apps/server/test/signal-privacy.test.ts` (new)
+  - `apps/server/src/network/socket-gateway.ts` (read/verify; fix only if leak found)
+  - `apps/server/src/domain/game-room.ts` (read/verify; fix only if leak found)
+- **Acceptance Criteria**:
+  1. Connect 4 real Socket.io clients in a 2v2 room (`team_a`: P1 + P3, `team_b`: P2 + P4).
+  2. When P1 sends a valid `seña` (`WINK`, `EYEBROWS`, etc.), ONLY P3 receives the `teammate_signal` event; P2 and P4 MUST NOT receive it.
+  3. Verify cooldown anti-spam rejection and invalid payload Zod rejection return explicit error ACKs.
+  4. Verify `buildPlayerView` never leaks opponent hand cards in 2v2 payloads.
+- **Required Tests**: `pnpm test`, `pnpm -r run typecheck`
+- **Completion Evidence**: Pending execution.
+
+---
+
+### `LT-008` — Reconnection & `actionId` Idempotency Integration Matrix
+- **ID**: `LT-008`
+- **Title**: Socket Reconnection (`sessionToken`) & Duplicate Command Idempotency Tests
+- **Status**: `READY`
+- **Priority**: P1
+- **Owner**: `dev-backend` -> `qa` -> `reviewer`
+- **Dependencies**: `LT-001`
+- **Files Involved**:
+  - `apps/server/test/reconnect-idempotency.test.ts` (new)
+  - `apps/server/src/domain/GameRoom.ts` (read/verify)
+  - `apps/server/src/network/SocketGateway.ts` (read/verify)
+- **Acceptance Criteria**:
+  1. Disconnecting a client mid-hand and reconnecting with `sessionToken` restores exact seat, hand cards, team, and `availableActions` without resetting the round.
+  2. Sending duplicate commands with the same `actionId` executes the state mutation at most once and returns deterministic idempotent ACK behavior.
+  3. Out-of-turn commands from a non-active socket are rejected with explicit error ACK without mutating game state.
+- **Required Tests**: `pnpm test`, `pnpm -r run typecheck`
+- **Completion Evidence**: Pending execution.
+
+---
+
+## Milestone 4 — Atmosphere, Lighting & Audio Verification (`BACKLOG`)
+
+### `LT-009` — Bar Zones A/B/C & Dynamic Lighting Mood Verification
+- **ID**: `LT-009`
+- **Title**: Audit & Polish Dynamic Lighting Directors, Postprocessing & Saloon Zones
+- **Status**: `BACKLOG`
+- **Priority**: P2
+- **Owner**: `scout` -> `dev-3d` -> `qa` -> `reviewer`
+- **Dependencies**: `LT-005`, `LT-006`
+- **Files Involved**:
+  - `apps/web/src/presentation/LightingController.tsx`
+  - `apps/web/src/components/3d/PostProcessingLayer.tsx`
+  - `apps/web/src/components/3d/TavernEnvironment.tsx`
+  - `apps/web/src/components/3d/environment/SaloonEnvironment.tsx`
+- **Acceptance Criteria**:
+  1. Verify lighting mood transitions across Normal, Envido, Truco, Retruco, Vale Cuatro, and Punishment states in live gameplay.
+  2. Confirm single shadow-casting light discipline is maintained and Settings toggles (`Bloom`, `Vignette`, `High Quality`) function cleanly without runtime errors.
+  3. Verify stable frame pacing and zero memory/listener leaks across scene re-renders.
+- **Required Tests**: `pnpm -r run typecheck`, `pnpm build`, `/browser` screenshots across Truco/Envido escalation states.
+- **Completion Evidence**: Pending execution.
+
+---
+
+### `LT-010` — Audio Architecture & Contextual Stingers QA
+- **ID**: `LT-010`
+- **Title**: Verify AudioManager Buses, Asset Paths & Listener Cleanup
+- **Status**: `BACKLOG`
+- **Priority**: P2
+- **Owner**: `dev-3d` -> `qa` -> `reviewer`
+- **Dependencies**: `LT-006`
+- **Files Involved**:
+  - `apps/web/src/presentation/AudioManager.ts`
+  - `apps/web/src/components/ui/SettingsModal.tsx`
+  - `apps/web/public/audio/`, `apps/web/public/sounds/`
+- **Acceptance Criteria**:
+  1. Confirm all referenced audio paths in `AudioManager.ts` exist and return HTTP 200 (zero 404 audio requests).
+  2. Verify volume sliders in `SettingsModal.tsx` persist to `localStorage` and scale output correctly across buses.
+  3. Confirm clean teardown of audio nodes and event listeners on unmount.
+- **Required Tests**: `pnpm -r run typecheck`, `pnpm build`, `/browser` network & console audit during gameplay actions.
+- **Completion Evidence**: Pending execution.
+
+---
+
+## Milestone 5 — Full Playable Release & E2E QA (`BACKLOG`)
+
+### `LT-011` — Russian Roulette Climax & Match Outcome Loop Verification
+- **ID**: `LT-011`
+- **Title**: End-to-End Russian Roulette Framing & Rematch Flow Verification
+- **Status**: `BACKLOG`
+- **Priority**: P2
+- **Owner**: `dev-3d` -> `qa` -> `reviewer`
+- **Dependencies**: `LT-007`, `LT-008`, `LT-009`
+- **Files Involved**:
+  - `apps/web/src/components/3d/RussianRoulettePunishment.tsx`
+  - `apps/web/src/components/ui/RussianRouletteOverlay.tsx`
+  - `apps/web/src/components/ui/RoundOutcomeBanner.tsx`
+  - `apps/web/src/presentation/CameraController.tsx`
+- **Acceptance Criteria**:
+  1. Trigger `PUNISHMENT` camera director framing cleanly onto the table revolver during Russian Roulette phase.
+  2. Verify `RoundOutcomeBanner` displays match victory/defeat breakdown and cleanly supports Rematch / Return to Lobby without stale state.
+- **Required Tests**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, `/browser` match completion playthrough.
+- **Completion Evidence**: Pending execution.
+
+---
+
+### `LT-012` — Release Readiness, Git Cleanup & Dual-Client E2E Sign-off
+- **ID**: `LT-012`
+- **Title**: Final Dual-Client 2v2/1v1 E2E QA & Repository Hygiene Check
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `coordinator` + `qa` + `reviewer`
+- **Dependencies**: `LT-009`, `LT-010`, `LT-011`
+- **Files Involved**: Full monorepo (`packages/*`, `apps/*`, `docs/*`)
+- **Acceptance Criteria**:
+  1. Full 7-point release checklist passes: 0 TS errors, 100% Vitest suites green, clean `pnpm build`, dual-tab browser multiplayer session completed, screenshots archived, 0 console/network errors, `reviewer` final audit clean.
+  2. Working tree sanitized (temporary debug scripts/artifacts separated or excluded) and ready for user-approved commit/merge.
+- **Required Tests**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, dual-client `/browser` E2E walkthrough.
+- **Completion Evidence**: Pending execution.
+
+
+---
+
+## Milestone 6 — Art Direction, Concept Art & Technical Foundation (`READY — HUMAN GATE`)
+
+### `LT-013` — Art Direction Bible, Color Script & El Zorro Orthographic Turnaround Sheet & 3D Base Prototype
+- **ID**: `LT-013`
+- **Title**: Author Formal Art Direction Guide, Lighting Color Script, El Zorro Turnaround Sheets & 3D In-Game Prototype
+- **Status**: `IN REVIEW` (Human Gate Pending)
+- **Priority**: P0 (Blocker for M7)
+- **Owner**: `art-director` + `dev-3d` -> `coordinator`
+- **Objective**: Lock the visual look, lighting color script, PBR roughness/metallic standards, produce approved turnaround and Truco señas sheets for **El Zorro** (*Don Renzo Aguilera*), build editable `.blend` source and runtime `.glb` base prototype, and verify in-game seating at table via live browser evidence.
+- **Dependencies**: `LT-006` (`DONE`)
+- **Files Delivered**:
+  - `docs/ART_DIRECTION.md` (complete Bible with calibrated Truco señas and lighting key)
+  - `apps/web/public/concepts/el_zorro_production_sheet.jpg` (3-view turnaround + insets + swatches)
+  - `apps/web/public/concepts/el_zorro_expressions.jpg` (6 master Truco señas with antique plaques)
+  - `apps/web/public/concepts/el_zorro_seated_table.jpg` (Cinematic in-game POV illustration)
+  - `apps/web/public/concepts/pulperia_color_script.jpg` (Atmospheric lighting & palette script)
+  - `assets-src/blender/build_zorro_prototype.py` (Headless Python script for reproducible geometry)
+  - `assets-src/blender/el_zorro_prototype.blend` (163 KB editable Blender 5.2 master scene)
+  - `apps/web/public/models/el_zorro_prototype.glb` (515 KB runtime GLB with shape keys and sitting animation)
+  - `apps/web/public/concepts/el_zorro_pov1_live.png` (Live browser POV 1 "Ojo de Jugador" screenshot)
+  - `apps/web/public/concepts/el_zorro_pov3_live.png` (Live browser POV 3 "Mesa" tactical screenshot)
+- **Acceptance Criteria**:
+  1. Complete `docs/ART_DIRECTION.md` auditing server señas contracts and clarifying lighting/materials. (PASSED)
+  2. Production sheet with Front, Side, Rear views and detailed insets for paws, snout/eyes, and tail clearance. (PASSED)
+  3. Working 3D prototype rendered seated at table with fox ears, snout, amber eyes, and compadrito attire. (PASSED)
+  4. Non-obstructive card framing and zero console/network errors. (PASSED)
+  5. Human Art Direction sign-off required before advancing to full high-poly sculpt / retopology (`LT-017`). (PENDING)
+- **Required Evidence**: Inspected concept sheets, Blender exports, and live browser screenshots (`el_zorro_pov1_live.png`, `el_zorro_pov3_live.png`).
+
+---
+
+### `LT-014` — Turnaround Reference Sheets for El Carpincho, El Yaguareté & La Lechuza
+- **ID**: `LT-014`
+- **Title**: Produce Orthographic Front/Side/Back Reference Sheets for Remaining 3 Characters
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `art-director` -> `coordinator`
+- **Objective**: Generate matching orthographic turnaround sheets and facial expression sheets for **El Carpincho**, **El Yaguareté**, and **La Lechuza**, maintaining unified stylized caricature proportions against El Zorro.
+- **Dependencies**: `LT-013`
+- **Files Involved**:
+  - `apps/web/public/concepts/el_carpincho_turnaround.png` (new)
+  - `apps/web/public/concepts/el_yaguarete_turnaround.png` (new)
+  - `apps/web/public/concepts/la_lechuza_turnaround.png` (new)
+- **Acceptance Criteria**:
+  1. All 3 sheets show Front, Left Profile, Back views, color HEX callouts, and garment chair-clearance notes (poncho fold, leather coat split, lace *mantilla* wing silhouette).
+  2. Unified head-to-body ratio and eye/brow readability calibrated against El Zorro (`LT-013`).
+- **Required Evidence**: Inspected concept sheets saved to `apps/web/public/concepts/` and human Art Direction sign-off.
+- **Estimation**: 1 day
+- **Risks**: Garment drape clipping through saloon chairs -> mitigated by marking chair backrest clearance zones on side views.
+
+---
+
+### `LT-015` — Pulpería Noir UI/UX Design System Tokens, Typography & Stitch Prototypes
+- **ID**: `LT-015`
+- **Title**: Build Exclusive "Pulpería Noir" Design System Tokens, Google Fonts & Stitch UI Prototypes (Powered by `@ui-sdk/core`)
+- **Status**: `IN_PROGRESS`
+- **Priority**: P1
+- **Owner**: `ui-ux-designer` + `art-director` -> `reviewer`
+- **Objective**: Establish the visual UI/UX design system replacing generic `slate-950` overlays with wood, leather, brass, parchment, and green baize tokens, typography (`Cinzel`, `Plus Jakarta Sans`, `JetBrains Mono`), and high-fidelity screen prototypes via StitchMCP. Standardize interactive HUD behaviors on `@ui-sdk/core` for accessibility, roving focus, checked attributes, and typeahead navigation without React 19 version lock.
+- **Dependencies**: `LT-013`
+- **Technical Architecture Decision**:
+  - `@ui-sdk/core` (0 dependencies, framework-agnostic) is formally approved as the technical engine for HUD and modal interactions.
+  - `@ui-sdk/react` is deferred because it requires React 19+, which conflicts with `@react-three/postprocessing` v2 and R3F v8 in our React 18.3.1 / Next.js 14 stack.
+  - Implemented headless roving focus engine (`roving-focus-engine.ts`) with `createTypeahead()`, `isTypeaheadKey()`, and `checkedAttrs()`.
+- **Files Involved**:
+  - `docs/DESIGN_SYSTEM.md` (new)
+  - `apps/web/package.json` (`@ui-sdk/core` installed)
+  - `apps/web/src/components/ui/pulperia/roving-focus-engine.ts` (new)
+  - `apps/web/src/components/ui/pulperia/usePulperiaRovingFocus.ts` (new)
+  - `apps/web/src/components/ui/pulperia/PulperiaCharacterSelector.tsx` (new)
+  - `apps/web/src/app/experiments/character-selector/page.tsx` (new)
+  - `apps/web/tailwind.config.js`
+  - `apps/web/src/app/layout.tsx`
+  - `apps/web/src/app/globals.css`
+- **Acceptance Criteria**:
+  1. Load `Cinzel`, `Plus Jakarta Sans`, and `JetBrains Mono` cleanly via `next/font/google` with zero layout shift.
+  2. Configure `pulperia.*` color tokens, etched brass borders, button state tokens, WCAG AA contrast (`>= 4.5:1`), and typographic scale in Tailwind + `docs/DESIGN_SYSTEM.md`.
+  3. Interactive UI elements implement `@ui-sdk/core` keyboard roving focus, WAI-ARIA radio group semantics, and typeahead search.
+  4. Unit test suite passes for focus management, arrow cycling, Escape handling, and selection.
+  5. Generate StitchMCP interactive design references for Entry, Character Select, Table Lobby, Match HUD, and Match Outcome overlays.
+- **Required Evidence**: `pnpm -r run typecheck`, `pnpm test` (all tests passing), `pnpm build`, Stitch screen exports, browser visual QA screenshots, and `reviewer` diff audit.
+- **Completion Progress**:
+  - Research & stack audit complete: `@ui-sdk/core@0.1.0-beta.3` installed.
+  - Headless roving focus engine & React hook created with 8 unit tests in `vitest`.
+  - Prototype character selector verified live in browser with gold focus ring, audio cues, and 3D preview.
+- **Estimation**: 1 day
+- **Risks**: Decorative typography reducing small-label legibility on 720p screens -> mitigated by restricting `Cinzel` to headers/banners and using `Plus Jakarta Sans` for HUD actions.
+
+---
+
+### `LT-016` — 3D Pipeline Validation, Asset Manifest & Placeholder Purge Plan
+- **ID**: `LT-016`
+- **Title**: Validate Blender MCP + `gltf-transform` Pipeline & Initialize `docs/ASSET_MANIFEST.md`
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `character-artist` + `technical-animator` -> `reviewer`
+- **Objective**: Verify end-to-end Blender MCP (`bpy`, viewport `look`, GLB export), `gltf-transform` compression (Meshopt + WebP), unified humanoid armature template (`Hips..Hand.L/R`, eye/jaw bones, 15 standard facial shape keys), and create `docs/ASSET_MANIFEST.md` logging provenance and licenses.
+- **Dependencies**: `LT-013`
+- **Files Involved**:
+  - `docs/ASSET_MANIFEST.md` (new)
+  - `assets-src/blender/rig_template_pulperia.blend` (new)
+- **Acceptance Criteria**:
+  1. Standardized Blender rig template created with `Hand.L` card-fan socket, seated pelvis alignment, and all 15 facial blendshape names tested in R3F (`SkeletonUtils` + `morphTargetInfluences`).
+  2. Working optimization script verified compressing a test GLB cleanly under budget without broken normals or skin weights.
+  3. `docs/ASSET_MANIFEST.md` documents every current asset on disk (marking pop-culture GLBs for deprecation in M8) and defines license audit schema.
+- **Required Evidence**: Blender MCP viewport check (`look`), test GLB inspection output, and `docs/ASSET_MANIFEST.md` review.
+- **Estimation**: 0.5–1 day
+- **Risks**: Blender MCP or `gltf-transform` missing local CLI package -> mitigated by checking tooling availability before `LT-017` starts and documenting exact CLI step.
+
+---
+
+## Milestone 7 — First Production Character ("El Zorro") & Visual Vertical Slice (`BACKLOG`)
+
+### `LT-017` — El Zorro 3D Modeling, Retopology, UV & PBR Texturing in Blender
+- **ID**: `LT-017`
+- **Title**: Produce Original Production 3D Model & Baked PBR Atlases for El Zorro
+- **Status**: `BACKLOG`
+- **Priority**: P0 (Vertical Slice Blocker)
+- **Owner**: `character-artist` -> `art-director` + `qa`
+- **Objective**: Create **El Zorro** (*Don Renzo Aguilera*) from the approved turnaround (`LT-013`), preserving `.blend` source and exporting optimized `.glb` (`<= 18,000` tris, `<= 4.0 MB`) with baked `BaseColor`, `Normal`, and `ORM` (`2048x2048`) PBR maps.
+- **Dependencies**: `LT-013`, `LT-016`
+- **Files Involved**:
+  - `assets-src/blender/el_zorro.blend` (new)
+  - `apps/web/public/models/el_zorro.glb` (new)
+  - `docs/ASSET_MANIFEST.md`
+- **Acceptance Criteria**:
+  1. Clean quad-based retopology around eyes, muzzle, brows, elbows, and fingers; verified `<= 18,000` triangles total.
+  2. Non-overlapping UV unwrap and calibrated PBR maps matching `LT-013` HEX palette (`#9A3412` fur, `#991B1B` silk *lengue*, `#D97706` brass watch).
+  3. Seated proportions align cleanly with the saloon table rim and chair without intersecting table geometry.
+- **Required Evidence**: Blender MCP `look` renders (Front/Side/Perspective), `gltf-transform` stat output (`<= 4 MB`), and `art-director` approval.
+- **Estimation**: 1.5–2 days
+- **Risks**: Raw AI blockout topology producing pinching during facial deformation -> mitigated by mandatory quad retopology around facial loops in Blender before baking.
+
+---
+
+### `LT-018` — El Zorro Humanoid Rig, Facial Señas Blendshapes & Seated Animation Suite
+- **ID**: `LT-018`
+- **Title**: Rig El Zorro, Author Facial Señas Blendshapes & Wire 3-Layer Event Animation System
+- **Status**: `BACKLOG`
+- **Priority**: P0 (Vertical Slice Blocker)
+- **Owner**: `technical-animator` -> `qa` + `reviewer`
+- **Objective**: Bind `el_zorro.blend` to the unified humanoid rig (`LT-016`), author all 15 facial blendshapes (blinks, visemes, `smirk`, *señas*) and seated NLA clips (`Idle_Seated_Breathing`, `Play_Card_RightHand`, `Call_Truco_TableSlam`, `Call_Envido_Gesture`, `React_Challenge_Lean`, `Win_Celebrate`, `Lose_Slump`), attach card fan to `Hand.L`, and wire `CharacterAnimationController.ts` + `GLBCharacterLoader.tsx` to `presentationBus`.
+- **Dependencies**: `LT-017`
+- **Files Involved**:
+  - `assets-src/blender/el_zorro.blend`
+  - `apps/web/public/models/el_zorro.glb`
+  - `apps/web/src/components/3d/characters/GLBCharacterLoader.tsx`
+  - `apps/web/src/components/3d/characters/CharacterAnimationController.ts`
+- **Acceptance Criteria**:
+  1. Mounts directly into `Idle_Seated_Breathing` on frame 0 with zero T-pose flash and left hand gripping `Card3D` fan cleanly.
+  2. `Play_Card_RightHand` and `Call_Truco_TableSlam` fire smoothly via `presentationBus` without floating cards or arm/torso intersection.
+  3. All *señas* (`wink_L`, `brow_raise_both`, `mouth_pout`, `mouth_side_L`, `nose_scrunch`) visibly deform the GLB face via `morphTargetInfluences`; zero allocations inside `useFrame`.
+- **Required Evidence**: `pnpm -r run typecheck`, `pnpm build`, `/browser` screenshots capturing idle, card play, Truco slam, and *seña* blendshapes, plus `reviewer` audit.
+- **Estimation**: 1.5–2 days
+- **Risks**: Meshopt compression stripping morph targets if misconfigured -> mitigated by verifying `morphTargetDictionary` presence in `useGLTF` load test.
+
+---
+
+### `LT-019` — El Zorro Rioplatense Voice Bank, RMS Lip-Sync & Spatial Audio Prototype
+- **ID**: `LT-019`
+- **Title**: Produce El Zorro Voice Clips (`-16 LUFS`), Stereo Seat Panning & Jaw Lip-Sync
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `audio-director` + `dev-3d` -> `qa`
+- **Objective**: Create offline normalized Rioplatense voice clips for El Zorro (Truco, Envido, Quiero, No quiero, Victoria, Derrota, greeting), route through `AudioManager.ts` `VOICE` bus + seat `StereoPannerNode`, disable intrusive idle meme autoplay, and expose real-time RMS amplitude to drive `mouth_open`/`viseme_O` lip-sync on `el_zorro.glb`.
+- **Dependencies**: `LT-018`
+- **Files Involved**:
+  - `apps/web/public/audio/voices/el_zorro/*.ogg` (new)
+  - `apps/web/src/presentation/AudioManager.ts`
+  - `apps/web/src/components/3d/characters/GLBCharacterLoader.tsx`
+  - `docs/ASSET_MANIFEST.md`
+- **Acceptance Criteria**:
+  1. Clicking *Truco*, *Envido*, *Quiero*, or *No quiero* triggers spatialized Rioplatense El Zorro audio routed through `MASTER`/`VOICE` Web Audio buses (`SettingsModal` controls volume).
+  2. Real-time jaw/mouth morph syncs cleanly with speech envelope and closes cleanly when audio stops.
+  3. Zero 404 audio requests, zero meme scheduler firing in lobby/menus, and documented voice origin in `docs/ASSET_MANIFEST.md`.
+- **Required Evidence**: `pnpm -r run typecheck`, `pnpm build`, `/browser` network audit (`0` 404s) + console check during live match calls.
+- **Estimation**: 1 day
+- **Risks**: Browser `AudioContext` autoplay policy muting early voice lines -> mitigated by clean resume on first user interaction before entering Act B/Match.
+
+---
+
+### `LT-020` — Saloon Sector Lighting Overhaul (Single-Shadow Chiaroscuro, IBL & Props Fix)
+- **ID**: `LT-020`
+- **Title**: Enforce Single-Shadow Chiaroscuro Lighting, Add IBL Environment & Fix Props/Roulette Placement
+- **Status**: `BACKLOG`
+- **Priority**: P0 (Vertical Slice Blocker)
+- **Owner**: `dev-3d` + `art-director` -> `qa` + `reviewer`
+- **Objective**: Refactor `SaloonEnvironment.tsx`, `LightingController.tsx`, `PostProcessingLayer.tsx`, `TableProps.tsx`, and `RussianRoulettePunishment.tsx` so the hero table sector achieves final *"Pulpería Nocturna"* quality inside performance budgets.
+- **Dependencies**: `LT-006`, `LT-013`
+- **Files Involved**:
+  - `apps/web/src/components/3d/environment/SaloonEnvironment.tsx`
+  - `apps/web/src/presentation/LightingController.tsx`
+  - `apps/web/src/components/3d/PostProcessingLayer.tsx`
+  - `apps/web/src/components/3d/TableProps.tsx`
+  - `apps/web/src/components/3d/RussianRoulettePunishment.tsx`
+- **Acceptance Criteria**:
+  1. **Strictly 1 shadow-casting light** active in scene (remove `castShadow` from `SaloonEnvironment.tsx:48` pointLight; remove duplicate static `<ambientLight>` wash so chiaroscuro ambient drops `<= 0.35`).
+  2. Disable `castShadow` on static outer saloon walls/floors; add lightweight warm bar `<Environment />` IBL so brass/wood/eyes catch specular highlights; enable subtle `N8AO` / `Bloom` / `ACES_FILMIC` tiers.
+  3. Fix `TableProps.tsx` local scale-position bug keeping glasses/ashtrays off the play felt, render revolvers dynamically per active seat count, and raise `RussianRoulettePunishment.tsx` revolver onto tabletop (`Y = 0.02`) aligned with `AudioManager` stages.
+- **Required Evidence**: `pnpm -r run typecheck`, `pnpm build`, `reviewer` audit, and `/browser` before/after screenshots showing shadow crispness & table prop framing.
+- **Estimation**: 1.5 days
+- **Risks**: Removing second shadow light darkening corner seats excessively -> mitigated by calibrated warm/cool non-shadow fill lights and IBL intensity tuning.
+
+---
+
+### `LT-021` — Visual Vertical Slice Integration & Gate Sign-Off (El Zorro + Bar + Diegetic HUD)
+- **ID**: `LT-021`
+- **Title**: Assemble & Sign Off Visual Vertical Slice with El Zorro, Chiaroscuro Table & Representative Pulpería Noir HUD
+- **Status**: `BACKLOG`
+- **Priority**: P0 (M8 Gate)
+- **Owner**: `dev-3d` + `ui-ux-designer` -> `qa` + `art-director` + `reviewer`
+- **Objective**: Integrate **El Zorro** (`LT-018`/`LT-019`), the overhauled hero lighting sector (`LT-020`), and a representative slice of the *"Pulpería Noir"* HUD (`LT-015`: loaded fonts, leather/brass `ActionPanel`, parchment `ScoreBoard` fixing `team_a`/`team_b`, carved-wood Truco banner replacing neon `Impact` box) and secure human Art Direction sign-off.
+- **Dependencies**: `LT-015`, `LT-018`, `LT-019`, `LT-020`
+- **Files Involved**:
+  - `apps/web/src/config/character-registry.ts`
+  - `apps/web/src/components/3d/GameEffectsDirector.tsx`
+  - `apps/web/src/components/ui/ScoreBoard.tsx`
+  - `apps/web/src/components/ui/ActionPanel.tsx`
+- **Acceptance Criteria**:
+  1. Vertical Slice renders El Zorro seated across the table holding cards (`Idle_Seated_Breathing`), playing a card, reacting to Truco, speaking with lip-sync, lit by final chiaroscuro lighting, behind the cohesive wood/brass/parchment HUD.
+  2. Meets all Section 13 budgets for 1 hero scene (`1` shadow light, `0` per-frame allocs, `0` console/HTTP errors, legible POV 1 cards at `1280x720` & `1920x1080`).
+  3. Approved explicitly by both `art-director` and user before starting `M8`.
+- **Required Evidence**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, `/browser` screenshots across POV 1–3 + Truco call banner, `reviewer` `APPROVED`, and human gate sign-off.
+- **Estimation**: 1 day
+- **Risks**: Visual disharmony between new El Zorro character fidelity and unoptimized table cards -> mitigated by verifying material roughness alignment inside the unified lighting pass.
+
+---
+
+## Milestone 8 — Full Four-Character Production Roster (`BACKLOG`)
+
+### `LT-022` — El Carpincho — 3D Model, PBR, Facial Rig, Seated Animations & Voice Bank
+- **ID**: `LT-022`
+- **Title**: Complete Production Asset, Rig, Facial Señas & Voice Bank for El Carpincho
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `character-artist` + `technical-animator` + `audio-director` -> `art-director` + `qa`
+- **Objective**: Produce **El Carpincho** (*Bautista Sosa*) following `LT-014` turnaround and the proven M7 pipeline: `.blend` source, compressed `.glb` (`<= 18k` tris, `<= 4 MB`), poncho fold weights with zero arm clipping, 15 facial blendshapes, seated NLA variations, and normalized *litoraleño* voice bank.
+- **Dependencies**: `LT-014`, `LT-021`
+- **Files Involved**:
+  - `assets-src/blender/el_carpincho.blend` (new)
+  - `apps/web/public/models/el_carpincho.glb` (new)
+  - `apps/web/public/audio/voices/el_carpincho/*.ogg` (new)
+  - `docs/ASSET_MANIFEST.md`
+- **Acceptance Criteria**:
+  1. Stocky broad silhouette cleanly seated on stool without poncho intersecting table rim or held `Card3D` fan.
+  2. All facial *señas* (`wink_L`, `mouth_pout`, `nose_scrunch`) and lip-sync visemes respond accurately to `presentationBus` & voice RMS envelope.
+- **Required Evidence**: `gltf-transform inspect`, `pnpm -r run typecheck`, `pnpm build`, `/browser` visual QA screenshot, `art-director` sign-off.
+- **Estimation**: 2–3 days
+- **Risks**: Shoulder poncho intersecting left forearm while holding cards -> mitigated by baking dedicated corrective bone/fold clearance on `Poncho.L`.
+
+---
+
+### `LT-023` — El Yaguareté — 3D Model, PBR, Facial Rig, Seated Animations & Voice Bank
+- **ID**: `LT-023`
+- **Title**: Complete Production Asset, Rig, Facial Señas & Voice Bank for El Yaguareté
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `character-artist` + `technical-animator` + `audio-director` -> `art-director` + `qa`
+- **Objective**: Produce **El Yaguareté** (*Lucio Quiroga*) following `LT-014` turnaround: `.blend` source, compressed `.glb` (`<= 18k` tris, `<= 4 MB`), oiled leather coat collar clearance, gold signet detail, predatory table-slam clips, 15 facial blendshapes, and bass Rioplatense voice bank.
+- **Dependencies**: `LT-014`, `LT-021`
+- **Files Involved**:
+  - `assets-src/blender/el_yaguarete.blend` (new)
+  - `apps/web/public/models/el_yaguarete.glb` (new)
+  - `apps/web/public/audio/voices/el_yaguarete/*.ogg` (new)
+  - `docs/ASSET_MANIFEST.md`
+- **Acceptance Criteria**:
+  1. Broadcoat & heavy shoulders cleanly framed across table without blocking center play zone or card legs.
+  2. Snarl/Truco-slam animation + jaw lip-sync + amber eye rim catchlights verified in live chiaroscuro lighting.
+- **Required Evidence**: `gltf-transform inspect`, `pnpm -r run typecheck`, `pnpm build`, `/browser` visual QA screenshot, `art-director` sign-off.
+- **Estimation**: 2–3 days
+- **Risks**: Long coat tail clipping through chair seat -> mitigated by splitting rear coat hem into non-intersecting seated weight zones.
+
+---
+
+### `LT-024` — La Lechuza — 3D Model, PBR, Facial Rig, Seated Animations & Voice Bank
+- **ID**: `LT-024`
+- **Title**: Complete Production Asset, Rig, Facial Señas & Voice Bank for La Lechuza
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `character-artist` + `technical-animator` + `audio-director` -> `art-director` + `qa`
+- **Objective**: Produce **La Lechuza** (*Doña Clara Robledo*) following `LT-014` turnaround: `.blend` source, compressed `.glb` (`<= 18k` tris, `<= 4 MB`), crisp alpha-tested Chantilly lace *mantilla*, luminous amber eye catchlights, owl head-tilt idle & *señas* rig, and smoky contralto voice bank.
+- **Dependencies**: `LT-014`, `LT-021`
+- **Files Involved**:
+  - `assets-src/blender/la_lechuza.blend` (new)
+  - `apps/web/public/models/la_lechuza.glb` (new)
+  - `apps/web/public/audio/voices/la_lechuza/*.ogg` (new)
+  - `docs/ASSET_MANIFEST.md`
+- **Acceptance Criteria**:
+  1. Lace *mantilla* renders cleanly via `alphaTest: 0.5` (`transparent: false`) avoiding WebGL alpha-sorting glitches over background props.
+  2. Smooth 45-degree owl head-tilt scan, wink/brow *señas*, and beak/disc speech visemes verified live in browser.
+- **Required Evidence**: `gltf-transform inspect`, `pnpm -r run typecheck`, `pnpm build`, `/browser` visual QA screenshot, `art-director` sign-off.
+- **Estimation**: 2–3 days
+- **Risks**: Transparent lace texture sorting over transparent whiskey glasses -> mitigated by enforcing binary `alphaTest` cutout instead of blended transparency.
+
+---
+
+### `LT-025` — 4-Character Registry Sync, Legacy Pop-Culture GLB Removal & 2v2 Table Seating
+- **ID**: `LT-025`
+- **Title**: Purge Legacy Pop-Culture GLBs, Sync Selected Character IDs Over Socket.io & Verify 4-Seat Table
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `dev-3d` + `dev-backend` -> `qa` + `reviewer`
+- **Objective**: Replace the 21 pop-culture entries in `character-registry.ts` with strictly the 4 original heroes (`el_zorro`, `el_carpincho`, `el_yaguarete`, `la_lechuza`), remove unauthorized/unused pop-culture `.glb` files (`spiderman`, `goku`, `sonic`, `kratos`, `master_chief`, `pikachu`, `robot`, `seated_player`), add optional validated `characterId` metadata on room join/lobby DTOs (`shared` -> `server` -> `web` sequentially), and verify 2v2 all-4-characters simultaneous rendering within budgets.
+- **Dependencies**: `LT-022`, `LT-023`, `LT-024`
+- **Files Involved**:
+  - `packages/shared/src/socket-events.ts` (character selection schema)
+  - `apps/server/src/domain/game-room.ts`, `apps/server/src/network/socket-gateway.ts`
+  - `apps/web/src/config/character-registry.ts`
+  - `apps/web/src/store/game-store.ts`, `apps/web/src/network/socket-client.ts`
+  - `apps/web/public/models/` (cleanup)
+- **Acceptance Criteria**:
+  1. `shared` -> `server` -> `web` sequential contract change passes all tests; all 4 characters render simultaneously in 2v2 (`<= 120k` total tris, `<= 18 MB` total assets).
+  2. Zero third-party pop-culture `.glb` files remain in `apps/web/public/models/`.
+  3. Zero `404` model requests and intact `buildPlayerView` hand/card privacy.
+- **Required Evidence**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, 2v2 `/browser` screenshot showing all 4 distinct characters seated together, `reviewer` audit.
+- **Estimation**: 1.5 days
+- **Risks**: Cross-layer contract change introducing type drift between `shared`, `server`, and `web` -> mitigated by strictly enforcing sequential coordination (`architecture-guard`).
+
+---
+
+## Milestone 9 — Bar Experience & Diegetic UI/UX Redesign (`BACKLOG`)
+
+### `LT-026` — Act A — Nocturnal Bar Facade, Original Sign & Skippable Door Entry Transition
+- **ID**: `LT-026`
+- **Title**: Build Exterior Pulpería Facade, Original Hanging Sign & Skippable Camera Entry Sequence
+- **Status**: `BACKLOG`
+- **Priority**: P2
+- **Owner**: `character-artist` + `dev-3d` -> `qa` + `art-director`
+- **Objective**: Replace the static dark lobby blur with an inviting exterior nocturnal *pulpería* entryway featuring cobblestones, warm amber lantern light, swinging carved wood-and-brass *"La Pulpería"* sign, and a smooth 2.2s camera dolly through swinging doors into the interior (skippable via `[Space]`/`[Esc]` or `"Saltar intro"` toggle).
+- **Dependencies**: `LT-020`, `LT-021`
+- **Files Involved**:
+  - `assets-src/blender/pulperia_facade.blend` (new) / `apps/web/public/models/saloon.glb`
+  - `apps/web/src/components/3d/environment/SaloonEnvironment.tsx`
+  - `apps/web/src/presentation/CameraController.tsx`
+  - `apps/web/src/components/ui/LobbyView.tsx`
+- **Acceptance Criteria**:
+  1. Landing opens cleanly on the exterior facade with crisp brass/leather *"ENTRAR AL BAR"* plaque (zero full-screen backdrop blur; `PovSwitcher` hidden outside gameplay).
+  2. Transition plays smoothly under 60 FPS and responds instantaneously to `[Esc]` / `[Space]` skip and `prefers-reduced-motion`.
+- **Required Evidence**: `pnpm -r run typecheck`, `pnpm build`, `/browser` screenshots of Landing facade + mid-door entry, `art-director` + `reviewer` sign-off.
+- **Estimation**: 2 days
+- **Risks**: Adding exterior geometry inflating `saloon.glb` draw calls -> mitigated by culling/simplifying exterior meshes behind fog (`<= 5 MB` combined saloon budget).
+
+---
+
+### `LT-027` — Act B — 3D Character Selection Alcove with Live Poses & Voice Previews
+- **ID**: `LT-027`
+- **Title**: Create Interactive 3D Bar Alcove Character Selector with Voice & Posture Previews
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `ui-ux-designer` + `dev-3d` -> `qa` + `reviewer`
+- **Objective**: Implement Act B between bar entry and lobby/match: camera frames the 4 characters around a lit bar alcove; hovering or stepping (`Arrow` keys / click) plays a character-specific signature flourish and Rioplatense voice sample alongside a stitched-leather bio card before locking in selection.
+- **Dependencies**: `LT-025`
+- **Files Involved**:
+  - `apps/web/src/components/ui/CharacterSelectView.tsx` (new)
+  - `apps/web/src/components/3d/CharacterSelectStage.tsx` (new)
+  - `apps/web/src/presentation/CameraController.tsx`
+  - `apps/web/src/app/page.tsx`
+- **Acceptance Criteria**:
+  1. All 4 characters are selectable via mouse and keyboard (`Left`/`Right`/`Enter`), immediately triggering idle variation + 1 clean pre-recorded Rioplatense phrase.
+  2. Choice persists cleanly in `game-store.ts` (`localStorage` + Socket.io sync).
+- **Required Evidence**: `pnpm -r run typecheck`, `pnpm build`, `/browser` screenshot showcasing 3D selector + bio parchment panel, `reviewer` audit.
+- **Estimation**: 1.5 days
+- **Risks**: Rendering 4 animated GLBs on an alcove increasing initial page memory -> mitigated by reusing the single cached GLB instances already preloaded for the game table.
+
+---
+
+### `LT-028` — Act C — Diegetic 4-Seat Table Lobby & Team Mapping Fix (`team_a`/`team_b`)
+- **ID**: `LT-028`
+- **Title**: Redesign Waiting Room as Live 4-Seat 3D Table Lobby & Fix `team_a` Mapping
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `ui-ux-designer` + `dev-3d` -> `qa` + `reviewer`
+- **Objective**: Replace `LobbyView`'s full-screen `backdrop-blur-md` waiting wall with a compact leather-bound left ledger while the camera frames the live table; each joined human or bot visibly takes their actual 3D character seat around the baize, fixing the existing `p.teamId === "A"` bug to `"team_a"`/`"team_b"`.
+- **Dependencies**: `LT-027`
+- **Files Involved**:
+  - `apps/web/src/components/ui/LobbyView.tsx`
+  - `apps/web/src/components/3d/AvatarLayer.tsx`
+  - `apps/web/src/presentation/CameraController.tsx`
+- **Acceptance Criteria**:
+  1. Zero full-screen `backdrop-blur` in lobby; joined players/bots appear seated in real time in Seats 0–3 with accurate `"Equipo Nosotros"` / `"Equipo Rivales"` (`team_a`/`team_b`) badges.
+  2. Room code copy, 1v1/2v2 toggle, 15/30 pts toggle, bot quick-play, and Ready toggle remain keyboard-accessible and responsive down to small screens.
+- **Required Evidence**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, dual-tab `/browser` screenshot showing 2+ chosen characters seated around the lobby table.
+- **Estimation**: 1.5 days
+- **Risks**: Side ledger overlapping West player at narrow `1280x720` viewports -> mitigated by shifting Act C camera framing slightly right/elevated.
+
+---
+
+### `LT-029` — Act D — Pulpería Noir In-Game HUD, Unified 3D Card Mesh & Wood Call Banners
+- **ID**: `LT-029`
+- **Title**: Complete Diegetic Match HUD (`ChatSidebar`, `PovSwitcher`, `SettingsModal`) & Unified 3D Card Back Geometry
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `ui-ux-designer` + `dev-3d` -> `qa` + `art-director` + `reviewer`
+- **Objective**: Finish migrating every in-game UI surface (`ChatSidebar` replacing `slate-950`, compact `PovSwitcher`, `SignalRadialMenu`, `SettingsModal` with all 6 audio bus sliders) to the *"Pulpería Noir"* system, ensure `Card3D.tsx` renders unified 3D card thickness/geometry for both face-up and face-down cards (replacing `FallbackCardMesh` 2D planes), and refine `GameEffectsDirector` call banners.
+- **Dependencies**: `LT-015`, `LT-021`
+- **Files Involved**:
+  - `apps/web/src/components/ui/ChatSidebar.tsx`
+  - `apps/web/src/components/ui/PovSwitcher.tsx`
+  - `apps/web/src/components/ui/SettingsModal.tsx`
+  - `apps/web/src/components/ui/SignalRadialMenu.tsx`
+  - `apps/web/src/components/3d/Card3D.tsx`
+- **Acceptance Criteria**:
+  1. Zero `slate-900`/`slate-950` dashboard remnants remain anywhere in the UI; `PovSwitcher` stays compact and hides outside gameplay.
+  2. Face-down and face-up Spanish cards share matching physical bevel/thickness and linen PBR sheen without breaking `LocalPlayerHand` drag/hover or POV 1 clearance.
+- **Required Evidence**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, `/browser` screenshots at `1280x720` and `1920x1080` across POV 1–3 + chat drawer open.
+- **Estimation**: 2 days
+- **Risks**: Unified 3D geometry on opponent held cards increasing triangle counts -> mitigated by instancing/reusing a tiny 24-tri beveled card slab for all face-down backs.
+
+---
+
+### `LT-030` — Act E — Tabletop Russian Roulette Alignment, Victory/Defeat Choreography & In-Place Rematch
+- **ID**: `LT-030`
+- **Title**: Polish Russian Roulette Climax Camera/Prop, Match End Choreography & In-Place Rematch Option
+- **Status**: `BACKLOG`
+- **Priority**: P2
+- **Owner**: `dev-3d` + `ui-ux-designer` -> `qa` + `reviewer`
+- **Objective**: Polish the detailed 3D revolver prop positioned cleanly on the felt during Russian Roulette, sync character Victory/Defeat NLA loops and voice stingers, render an embossed parchment `RoundOutcomeBanner` showing match stats without obscuring avatars, and add an instant **"REVANCHA"** / **"VOLVER AL BAR"** flow.
+- **Dependencies**: `LT-028`, `LT-029`
+- **Files Involved**:
+  - `apps/web/src/components/3d/RussianRoulettePunishment.tsx`
+  - `apps/web/src/components/ui/RussianRouletteOverlay.tsx`
+  - `apps/web/src/components/ui/RoundOutcomeBanner.tsx`
+  - `apps/web/src/network/socket-client.ts` (read/verify room reset support)
+- **Acceptance Criteria**:
+  1. `PUNISHMENT` camera director frames the tabletop revolver crisply at `Y = 0.02`; trigger/blank/boom states align identically between `RussianRoulettePunishment.tsx`, `RussianRouletteOverlay.tsx`, and `AudioManager.ts`.
+  2. Match end visibly plays loser slump + winner celebration + accurate victory/defeat audio and cleanly transitions back to Lobby or Rematch without stuck sockets.
+- **Required Evidence**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, `/browser` walkthrough screenshot of Punishment + Outcome screens, `reviewer` audit.
+- **Estimation**: 1.5 days
+- **Risks**: Rematch requiring server-side room reset if match terminates socket state -> mitigated by checking existing server rematch/restart support and coordinating sequentially with `dev-backend` only if a new event is needed.
+
+---
+
+## Milestone 10 — Audio Overhaul & WebGL Performance Optimization (`BACKLOG`)
+
+### `LT-031` — Acoustic Foley SFX Bank (Cards, Wood Knock, Chips, Revolver) & Tavern Ambience
+- **ID**: `LT-031`
+- **Title**: Replace Raw Oscillator SFX with Pre-Recorded/Mastered Acoustic Pulpería Foley & Ambience
+- **Status**: `BACKLOG`
+- **Priority**: P2
+- **Owner**: `audio-director` -> `qa` + `reviewer`
+- **Objective**: Replace all oscillator-synthesized SFX (`playCardSlide`, `playCardHit`, `playTableKnock`, `playHammerClick`, `playGunBlast`, tavern creaks/murmurs/glass clinks) with mastered `.ogg`/`.mp3` Foley buffers loaded via `AudioManager.ts`, preserving Web Audio reverb/delay ambiance and instant fallback safety.
+- **Dependencies**: `LT-019`
+- **Files Involved**:
+  - `apps/web/public/audio/sfx/*.ogg` (new)
+  - `apps/web/public/audio/ambient/*.ogg` (new)
+  - `apps/web/src/presentation/AudioManager.ts`
+  - `docs/ASSET_MANIFEST.md`
+- **Acceptance Criteria**:
+  1. Card snap, felt slide, wood knuckle knock, revolver cylinder click/boom, and rain/bar ambient bed play cleanly from preloaded `AudioBuffer` caches routed through `SFX`/`AMBIENT` buses.
+  2. Zero missing asset 404s, all licenses logged in `docs/ASSET_MANIFEST.md`, clean buffer disposal on unmount.
+- **Required Evidence**: `pnpm -r run typecheck`, `pnpm build`, `/browser` network audit (`200 OK` on every audio asset, `0` console errors).
+- **Estimation**: 1.5 days
+- **Risks**: Total audio payload bloating initial load -> mitigated by encoding compact `44.1kHz` mono SFX (`.ogg`, `< 4 MB` total pack) and lazy-decoding ambient stems after menu interaction.
+
+---
+
+### `LT-032` — Full 4-Character Phrase Catalog Integration, Bus Routing & Meme Scheduler Removal
+- **ID**: `LT-032`
+- **Title**: Integrate Complete 9-Category Phrase Banks for All 4 Heroes, Fix Defeat Stingers & Purge Legacy Meme Autoplay
+- **Status**: `BACKLOG`
+- **Priority**: P2
+- **Owner**: `audio-director` + `dev-3d` -> `qa` + `reviewer`
+- **Objective**: Ship complete offline voice clip banks (`Truco`, `Retruco`, `Vale Cuatro`, `Envido`, `Quiero`, `No quiero`, `Victoria`, `Derrota`, `Burlas`) for all 4 original characters, remove `startRandomMemeScheduler()` and legacy `/sounds/andate_fernando/` dependencies, and route defeat vs victory stingers accurately on `MATCH_OUTCOME`.
+- **Dependencies**: `LT-025`, `LT-031`
+- **Files Involved**:
+  - `apps/web/public/audio/voices/{el_zorro,el_carpincho,el_yaguarete,la_lechuza}/*.ogg` (new)
+  - `apps/web/src/presentation/AudioManager.ts`
+  - `apps/web/src/components/3d/GameScene.tsx`
+  - `apps/web/src/components/ui/SettingsModal.tsx`
+- **Acceptance Criteria**:
+  1. Every Truco/Envido call triggers the speaking seat character's original Rioplatense phrase with stereo panning (`-0.65`, `0`, `+0.65`) and jaw lip-sync without overlapping double-speech (cooldown/queue per channel).
+  2. Loss triggers defeat stinger + loser voice line; `SettingsModal` sliders control all 6 buses (`MASTER`, `MUSIC`, `AMBIENT`, `SFX`, `VOICE`, `UI`).
+- **Required Evidence**: `pnpm -r run typecheck`, `pnpm build`, `/browser` gameplay audio verification + network clean check.
+- **Estimation**: 1.5 days
+- **Risks**: Simultaneous bot + player calls talking over each other -> mitigated by implementing a lightweight single-slot `VOICE` priority queue with `250ms` spacing.
+
+---
+
+### `LT-033` — Saloon & Character GLB Compression (Meshopt/WebP), Draw-Call & Shadow Pruning
+- **ID**: `LT-033`
+- **Title**: Optimize `saloon.glb` & Complete 3D Payload Under `<= 18 MB` Total and `<= 85` Draw Calls
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `character-artist` + `dev-3d` -> `qa` + `reviewer`
+- **Objective**: Optimize `saloon.glb` geometry (`10.64 MB` -> `<= 5.0 MB` via dead-mesh pruning + Meshopt + WebP textures), prune redundant materials/draw calls, confirm `castShadow=false` on non-hero static walls, and verify total runtime 3D+audio download footprint satisfies Section 13 hard gates.
+- **Dependencies**: `LT-025`, `LT-026`
+- **Files Involved**:
+  - `assets-src/blender/saloon_pulperia.blend` (new)
+  - `apps/web/public/models/saloon.glb`
+  - `apps/web/public/models/spanish_playing_cards_low-poly.glb`
+  - `apps/web/src/components/3d/environment/SaloonEnvironment.tsx`
+  - `docs/ASSET_MANIFEST.md`
+- **Acceptance Criteria**:
+  1. Active 2v2 table renders `<= 120,000` triangles, `<= 85` draw calls (`High`), strictly `1` shadow-casting light, and `<= 18 MB` total `.glb` + audio runtime payload.
+  2. Visual inspection confirms zero clipped geometry or blurred focal card/character textures.
+- **Required Evidence**: `gltf-transform inspect` report, `pnpm build`, `/browser` `renderer.info` telemetry printout, `reviewer` audit.
+- **Estimation**: 1.5 days
+- **Risks**: Aggressive WebP downscaling softening Spanish card suit pip readability -> mitigated by locking card atlas resolution at `2048px` sharp nearest/anisotropic filtering while downscaling distant saloon background props to `512px`.
+
+---
+
+### `LT-034` — Zero-Allocation `useFrame` Audit, Post-Processing Quality Tiers & 60 FPS Benchmark
+- **ID**: `LT-034`
+- **Title**: Eliminate All Per-Frame Heap Allocations, Wire Graphics Quality Presets & Benchmark Frame Pacing
+- **Status**: `BACKLOG`
+- **Priority**: P1
+- **Owner**: `dev-3d` -> `qa` + `reviewer`
+- **Objective**: Remove remaining per-frame `new THREE.Vector3()` allocations (`CameraController.tsx:347-348` and any sibling hooks), expose crisp Low / Medium / High quality tiers (`multisampling`, shadow map `1024`/`2048`, `N8AO` toggle, `Bloom`/`Vignette`), clean up dead unmounted files (`TavernEnvironment.tsx`, `TavernNPCs.tsx` unless integrated safely), and benchmark frame times in headless/live browser.
+- **Dependencies**: `LT-030`, `LT-033`
+- **Files Involved**:
+  - `apps/web/src/presentation/CameraController.tsx`
+  - `apps/web/src/components/3d/PostProcessingLayer.tsx`
+  - `apps/web/src/store/game-store.ts`
+  - `apps/web/src/components/ui/SettingsModal.tsx`
+- **Acceptance Criteria**:
+  1. Zero `new THREE.Vector3/Matrix4/Quaternion/Color` inside any `useFrame` callback across `apps/web/src/`.
+  2. Toggling Low / High graphics presets works live mid-match without WebGL context loss or flicker; achieves smooth `>= 60 FPS` target on desktop WebGL.
+- **Required Evidence**: `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, `/browser` FPS/frame-time benchmark & context-loss check, `reviewer` `APPROVED`.
+- **Estimation**: 1 day
+- **Risks**: `N8AO` post-processing adding excessive GPU pass cost on integrated GPUs -> mitigated by enabling `N8AO` strictly on `highQuality: true` preset and falling back cleanly on `Medium`/`Low`.
+
+---
+
+## Milestone 11 — Final Visual QA & Commercial Indie Launch Sign-Off (`BACKLOG`)
+
+### `LT-035` — Full 5-Act Visual, Audio & Art Direction Walkthrough (1v1 & 2v2 Browser QA)
+- **ID**: `LT-035`
+- **Title**: Execute Complete 5-Act 1v1 & 2v2 Playthrough Verification Across Visual, Audio & Art Direction Criteria
+- **Status**: `BACKLOG`
+- **Priority**: P0 (Release Blocker)
+- **Owner**: `art-director` + `qa` -> `coordinator`
+- **Objective**: Perform a full dual-client 2v2 + 1v1 playthrough from Act A (Facade Entry) -> Act B (Character Select) -> Act C (Table Lobby) -> Act D (Full Truco/Envido/Señas Hand) -> Act E (Roulette & Rematch), validating visual cohesion, lip-sync, audio buses, POV 1–3 readability, and 0 console/network errors.
+- **Dependencies**: `LT-007`..`LT-012`, `LT-032`, `LT-034`
+- **Files Involved**: Full application verification (read-only QA pass; fixes routed to bounded bugfix tickets if any defect is discovered)
+- **Acceptance Criteria**:
+  1. Complete 5-Act walkthrough passes in real browsers at `1280x720` and `1920x1080` with zero visual seams, zero T-poses, zero `"undefined"` logs, zero 404s, and zero privacy leaks.
+  2. `art-director` formally signs off on character expressiveness, chiaroscuro lighting mood, and *"Pulpería Noir"* UI integration.
+- **Required Evidence**: Multi-act `/browser` screenshot archive, `renderer.info` stats, network/console log audit, and `art-director` + `qa` reports.
+- **Estimation**: 1 day
+- **Risks**: Dual-client timing uncovering late edge cases in character asset preloading during lobby-to-match transition -> mitigated by pre-warming selected character `.glb` assets during Act C lobby seating.
+
+---
+
+### `LT-036` — Commercial Indie Release Candidate Sign-Off, Asset License Audit & Clean Branch
+- **ID**: `LT-036`
+- **Title**: Final Independent Review, Asset Provenance/License Sign-Off & Git Repository Hygiene Gate
+- **Status**: `BACKLOG`
+- **Priority**: P0 (Release Gate)
+- **Owner**: `coordinator` + `reviewer` + `qa`
+- **Objective**: Execute the final release checklist: verify `docs/ASSET_MANIFEST.md` proves clean provenance/licensing for 100% of 3D, font, concept, and audio files, sanitize temporary artifacts from git working tree, run all quality gates (`pnpm test`, `pnpm -r run typecheck`, `pnpm build`), and obtain final `reviewer` `APPROVED` sign-off before human merge/deploy authorization.
+- **Dependencies**: `LT-035`
+- **Files Involved**: `docs/ASSET_MANIFEST.md`, `docs/MASTER_PLAN.md`, `docs/BACKLOG.md`, full repository verification
+- **Acceptance Criteria**:
+  1. 100% of shipped assets trace back to original `.blend`/audio sources or verified permissive licenses in `docs/ASSET_MANIFEST.md`; zero unauthorized third-party IP remains.
+  2. `pnpm test`, `pnpm -r run typecheck`, `pnpm build`, and `reviewer` full audit all pass cleanly after final cleanup.
+  3. Zero remote git `push`/`merge`/`deploy` executed without explicit user command.
+- **Required Evidence**: Final test/typecheck/build logs, `git status` clean inventory, `docs/ASSET_MANIFEST.md` verified, `reviewer` `APPROVED`.
+- **Estimation**: 0.5 day
+- **Risks**: Untracked scratch assets remaining in `public/` or root -> mitigated by full recursive asset directory diff against `docs/ASSET_MANIFEST.md`.

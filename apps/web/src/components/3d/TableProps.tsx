@@ -251,46 +251,52 @@ export const AshtrayWithSmoke: React.FC<{
 export const TableProps: React.FC = () => {
   return (
     <group>
-      {/* Revolver 1: Local Player (South) resting right on the table */}
+      {/* Revolver 1: Local Player (South) resting right on the table edge */}
       <Revolver3D
-        position={[0.78, -0.34, 1.85]}
+        position={[0.38, 0.002, 0.50]}
         rotation={[-Math.PI / 2, 0, -0.65]}
-        scale={1.3}
+        scale={0.32}
       />
 
       {/* Revolver 2: West Player (Left Flank) */}
       <Revolver3D
-        position={[-2.4, -0.34, -0.3]}
+        position={[-0.50, 0.002, -0.15]}
         rotation={[-Math.PI / 2, 0, Math.PI / 2 + 0.4]}
-        scale={1.3}
+        scale={0.32}
       />
 
       {/* Revolver 3: North Player (Across) */}
       <Revolver3D
-        position={[-0.6, -0.34, -2.4]}
+        position={[-0.38, 0.002, -0.50]}
         rotation={[-Math.PI / 2, 0, Math.PI - 0.5]}
-        scale={1.3}
+        scale={0.32}
       />
 
       {/* Revolver 4: East Player (Right Flank) */}
       <Revolver3D
-        position={[2.4, -0.34, 0.3]}
+        position={[0.50, 0.002, 0.15]}
         rotation={[-Math.PI / 2, 0, -Math.PI / 2 + 0.4]}
-        scale={1.3}
+        scale={0.32}
       />
 
       {/* Whiskey Glasses on Brass Coasters */}
-      <WhiskeyGlass position={[-1.6, -0.34, 1.3]} />
-      <WhiskeyGlass position={[1.4, -0.34, -1.8]} />
+      <group scale={[0.55, 0.55, 0.55]}>
+        <WhiskeyGlass position={[-0.72, 0.004, 0.58]} />
+        <WhiskeyGlass position={[0.72, 0.004, -0.58]} />
+      </group>
 
       {/* Argentine Matchbox with Loose Matches near Local Seat */}
-      <Matchbox3D
-        position={[-0.85, -0.34, 1.8]}
-        rotation={[0, 0.25, 0]}
-      />
+      <group scale={[0.55, 0.55, 0.55]}>
+        <Matchbox3D
+          position={[-0.60, 0.004, 0.72]}
+          rotation={[0, 0.25, 0]}
+        />
+      </group>
 
       {/* Cast Iron Ashtray with Smoldering Cigar & Animated Smoke */}
-      <AshtrayWithSmoke position={[-1.2, -0.34, -1.4]} />
+      <group scale={[0.50, 0.50, 0.50]}>
+        <AshtrayWithSmoke position={[-0.62, 0.004, -0.52]} />
+      </group>
     </group>
   );
 };

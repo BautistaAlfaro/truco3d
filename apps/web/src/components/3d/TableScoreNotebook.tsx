@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { useGameStore } from "../../store/game-store";
 
 // A single 3D wooden matchstick with a red sulfur head
+// A single 3D wooden matchstick with a red sulfur head (Scaled to real 3.5cm match)
 const MatchStick: React.FC<{
   position: [number, number, number];
   rotation: [number, number, number];
@@ -12,13 +13,13 @@ const MatchStick: React.FC<{
   return (
     <group position={position} rotation={rotation}>
       {/* Wooden Stick */}
-      <mesh castShadow position={[0, 0.12, 0]}>
-        <boxGeometry args={[0.016, 0.24, 0.016]} />
+      <mesh castShadow position={[0, 0.017, 0]}>
+        <boxGeometry args={[0.0025, 0.034, 0.0025]} />
         <meshStandardMaterial color="#d4a373" roughness={0.8} />
       </mesh>
       {/* Red Sulfur Head */}
-      <mesh castShadow position={[0, 0.245, 0]}>
-        <sphereGeometry args={[0.015, 10, 10]} />
+      <mesh castShadow position={[0, 0.035, 0]}>
+        <sphereGeometry args={[0.0022, 8, 8]} />
         <meshStandardMaterial color="#dc2626" roughness={0.4} />
       </mesh>
     </group>
@@ -31,7 +32,7 @@ const MatchBox: React.FC<{
   center: [number, number, number];
 }> = ({ count, center }) => {
   const [cx, cy, cz] = center;
-  const d = 0.11;
+  const d = 0.015;
 
   return (
     <group>
@@ -45,28 +46,28 @@ const MatchBox: React.FC<{
       {/* 2: Top Horizontal */}
       {count >= 2 && (
         <MatchStick
-          position={[cx - d, cy + 0.002, cz - d]}
+          position={[cx - d, cy + 0.0005, cz - d]}
           rotation={[0, 0, -Math.PI / 2]}
         />
       )}
       {/* 3: Right Vertical */}
       {count >= 3 && (
         <MatchStick
-          position={[cx + d, cy + 0.004, cz - d]}
+          position={[cx + d, cy + 0.001, cz - d]}
           rotation={[0, 0, 0]}
         />
       )}
       {/* 4: Bottom Horizontal */}
       {count >= 4 && (
         <MatchStick
-          position={[cx - d, cy + 0.006, cz + d]}
+          position={[cx - d, cy + 0.0015, cz + d]}
           rotation={[0, 0, -Math.PI / 2]}
         />
       )}
       {/* 5: Diagonal Cross */}
       {count >= 5 && (
         <MatchStick
-          position={[cx - d * 0.9, cy + 0.01, cz - d * 0.9]}
+          position={[cx - d * 0.9, cy + 0.002, cz - d * 0.9]}
           rotation={[0, 0, -Math.PI / 4]}
         />
       )}
@@ -136,29 +137,27 @@ export const TableScoreNotebook: React.FC = () => {
     return texture;
   }, [target]);
 
-  // Position: On the right side of the local player's POV
-  // Local POV camera is at [0, 4.2, 4.6] looking at [0, -0.25, 0].
-  // Right side on felt: X ≈ 1.75, Y = -0.33, Z ≈ 1.25.
-  // Rotated slightly towards the local camera for optimal readability.
+  // Position: On the right side of the local player's POV on the felt
+  // Real notebook dimensions: 0.16m x 0.22m (16cm x 22cm)
   return (
-    <group position={[1.8, -0.325, 1.25]} rotation={[-Math.PI / 2 + 0.12, 0, -0.15]}>
+    <group position={[0.38, 0.003, 0.28]} rotation={[-Math.PI / 2, 0, -0.22]}>
       {/* Wooden Cover / Notebook Base */}
-      <mesh castShadow receiveShadow position={[0, -0.015, 0]}>
-        <boxGeometry args={[1.05, 0.02, 1.45]} />
+      <mesh castShadow receiveShadow position={[0, -0.003, 0]}>
+        <boxGeometry args={[0.16, 0.006, 0.22]} />
         <meshStandardMaterial color="#451a03" roughness={0.7} />
       </mesh>
 
       {/* Spiral Wire Top Rings */}
       {Array.from({ length: 9 }).map((_, i) => (
-        <mesh key={i} position={[-0.4 + i * 0.1, 0.015, -0.71]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.03, 0.006, 8, 16]} />
+        <mesh key={i} position={[-0.06 + i * 0.015, 0.003, -0.108]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.005, 0.001, 8, 16]} />
           <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.2} />
         </mesh>
       ))}
 
       {/* Paper Page Surface */}
-      <mesh receiveShadow position={[0, 0.002, 0]}>
-        <planeGeometry args={[0.98, 1.38]} />
+      <mesh receiveShadow position={[0, 0.0005, 0]}>
+        <planeGeometry args={[0.15, 0.21]} />
         {pageTexture ? (
           <meshStandardMaterial map={pageTexture} roughness={0.9} />
         ) : (
@@ -167,7 +166,7 @@ export const TableScoreNotebook: React.FC = () => {
       </mesh>
 
       {/* Matchsticks for NOSOTROS (Left Column on Page) */}
-      <group position={[-0.24, 0.01, -0.25]}>
+      <group position={[-0.038, 0.0015, -0.04]}>
         {Array.from({ length: Math.ceil(target / 5) }).map((_, boxIdx) => {
           const pointsInBox = Math.max(0, Math.min(5, scoreNos - boxIdx * 5));
           if (pointsInBox <= 0) return null;
@@ -175,14 +174,14 @@ export const TableScoreNotebook: React.FC = () => {
             <MatchBox
               key={`nos_box_${boxIdx}`}
               count={pointsInBox}
-              center={[0, 0, boxIdx * 0.38]}
+              center={[0, 0, boxIdx * 0.055]}
             />
           );
         })}
       </group>
 
       {/* Matchsticks for ELLOS (Right Column on Page) */}
-      <group position={[0.24, 0.01, -0.25]}>
+      <group position={[0.038, 0.0015, -0.04]}>
         {Array.from({ length: Math.ceil(target / 5) }).map((_, boxIdx) => {
           const pointsInBox = Math.max(0, Math.min(5, scoreEllos - boxIdx * 5));
           if (pointsInBox <= 0) return null;
@@ -190,7 +189,7 @@ export const TableScoreNotebook: React.FC = () => {
             <MatchBox
               key={`ellos_box_${boxIdx}`}
               count={pointsInBox}
-              center={[0, 0, boxIdx * 0.38]}
+              center={[0, 0, boxIdx * 0.055]}
             />
           );
         })}

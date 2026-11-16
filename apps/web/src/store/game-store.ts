@@ -66,7 +66,27 @@ interface GameStoreState {
   };
   isCharacterModalOpen: boolean;
 
+  // Settings Modal & Graphics
+  isSettingsOpen: boolean;
+  graphicsSettings: {
+    bloom: boolean;
+    vignette: boolean;
+    highQuality: boolean;
+  };
+
+  // Navigation Screen (Landing -> Menu -> Game Table)
+  currentScreen: "LANDING" | "MENU" | "GAME_TABLE";
+
+  // Dynamic robot size scale (Default 1.15x)
+  robotScale: number;
+
+  // 3 Selectable Camera POVs (Jugador, Saloon, Mesa)
+  activePov: 1 | 2 | 3;
+
   // Actions
+  setCurrentScreen: (screen: "LANDING" | "MENU" | "GAME_TABLE") => void;
+  setRobotScale: (scale: number) => void;
+  setActivePov: (pov: 1 | 2 | 3) => void;
   setConnected: (connected: boolean) => void;
   setSession: (session: {
     sessionToken: string;
@@ -91,6 +111,8 @@ interface GameStoreState {
   setChatOpen: (open: boolean) => void;
   setSeatCharacter: (seat: "partner" | "rivalLeft" | "rivalRight", characterId: string) => void;
   setCharacterModalOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean) => void;
+  setGraphicsSettings: (settings: Partial<{ bloom: boolean; vignette: boolean; highQuality: boolean }>) => void;
   resetGame: () => void;
 }
 
@@ -121,11 +143,26 @@ export const useGameStore = create<GameStoreState>((set) => ({
   isChatOpen: false,
 
   seatCharacters: {
-    partner: "goku",
-    rivalLeft: "beerus",
-    rivalRight: "mario"
+    partner: "el_zorro",
+    rivalLeft: "el_zorro",
+    rivalRight: "el_zorro"
   },
   isCharacterModalOpen: false,
+
+  isSettingsOpen: false,
+  graphicsSettings: {
+    bloom: true,
+    vignette: true,
+    highQuality: true
+  },
+
+  currentScreen: "LANDING",
+  robotScale: 1.15,
+  activePov: 1,
+
+  setCurrentScreen: (currentScreen) => set({ currentScreen }),
+  setRobotScale: (robotScale) => set({ robotScale }),
+  setActivePov: (activePov) => set({ activePov }),
 
   setConnected: (connected) => set({ connected }),
   setSession: (session) => set(session),
@@ -160,6 +197,11 @@ export const useGameStore = create<GameStoreState>((set) => ({
       seatCharacters: { ...prev.seatCharacters, [seat]: characterId }
     })),
   setCharacterModalOpen: (isCharacterModalOpen) => set({ isCharacterModalOpen }),
+  setSettingsOpen: (isSettingsOpen) => set({ isSettingsOpen }),
+  setGraphicsSettings: (settings) =>
+    set((prev) => ({
+      graphicsSettings: { ...prev.graphicsSettings, ...settings }
+    })),
   resetGame: () =>
     set({
       roomId: null,
