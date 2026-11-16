@@ -108,7 +108,9 @@ export class TrucoEngine {
     return buildPlayerView(this.state, playerId);
   }
 
-  public startNewRound(): { state: InternalGameState; events: GameDomainEvent[] } {
+  public startNewRound(options?: {
+    seededHands?: Record<PlayerId, Card[]>;
+  }): { state: InternalGameState; events: GameDomainEvent[] } {
     if (this.state.winnerTeamId !== null) {
       throw new GameError(GameErrorCode.MATCH_ALREADY_FINISHED, "Match has already finished");
     }
@@ -132,19 +134,43 @@ export class TrucoEngine {
     const dealer = this.state.players[dealerIndex];
     const mano = this.state.players[manoIndex];
 
-    // Shuffle and deal 3 cards per player
+    // Build deck, reserving any seeded demo hands without duplicates
     const fullDeck = createSpanishDeck();
-    const shuffled = shuffleDeck(fullDeck, this.rng);
-
     const hands: Record<PlayerId, Card[]> = {};
+    const seededCardIds = new Set<string>();
+
+    if (options?.seededHands) {
+      for (const player of this.state.players) {
+        const seeded = options.seededHands[player.id];
+        if (!seeded) continue;
+        if (seeded.length !== 3) {
+          throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Seeded hand must contain exactly 3 cards");
+        }
+        const validatedCards: Card[] = [];
+        for (const card of seeded) {
+          const match = fullDeck.find(d => d.id === card.id);
+          if (!match || seededCardIds.has(match.id)) {
+            throw new GameError(GameErrorCode.INVALID_GAME_PHASE, `Invalid or duplicate seeded card: ${card.id}`);
+          }
+          seededCardIds.add(match.id);
+          validatedCards.push(match);
+        }
+        hands[player.id] = validatedCards;
+      }
+    }
+
+    const availableDeck = fullDeck.filter(c => !seededCardIds.has(c.id));
+    const shuffled = shuffleDeck(availableDeck, this.rng);
     let deckIndex = 0;
 
-    // Deal 3 cards starting from mano in seat order
+    // Deal 3 cards starting from mano in seat order for unseeded players
     for (let i = 0; i < this.state.players.length; i++) {
       const playerIdx = (manoIndex + i) % this.state.players.length;
       const player = this.state.players[playerIdx];
-      hands[player.id] = shuffled.slice(deckIndex, deckIndex + 3);
-      deckIndex += 3;
+      if (!hands[player.id]) {
+        hands[player.id] = shuffled.slice(deckIndex, deckIndex + 3);
+        deckIndex += 3;
+      }
     }
 
     const remainingDeck = shuffled.slice(deckIndex);

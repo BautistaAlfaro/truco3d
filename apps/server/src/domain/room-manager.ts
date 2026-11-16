@@ -1,4 +1,4 @@
-﻿import { MatchConfig } from "@liars-truco/shared";
+﻿import { MatchConfig, RoomKind } from "@liars-truco/shared";
 import { GameRoom } from "./game-room.js";
 
 export class RoomManager {
@@ -17,14 +17,14 @@ export class RoomManager {
     return code;
   }
 
-  public createRoom(config: MatchConfig): GameRoom {
+  public createRoom(config: MatchConfig, roomKind: RoomKind = "STANDARD"): GameRoom {
     let code = this.generateRoomCode();
     while (this.codeToRoomId.has(code)) {
       code = this.generateRoomCode();
     }
 
     const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-    const room = new GameRoom(roomId, code, config);
+    const room = new GameRoom(roomId, code, config, roomKind);
 
     this.rooms.set(roomId, room);
     this.codeToRoomId.set(code, roomId);

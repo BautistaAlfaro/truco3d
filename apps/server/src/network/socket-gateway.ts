@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { Server as SocketIOServer, Socket } from "socket.io";
 import {
   BaseActionPayloadSchema,
+  CreateDemoRoomPayloadSchema,
   CreateRoomPayloadSchema,
   GameActionResponse,
   GameError,
@@ -14,6 +15,7 @@ import {
   SendSignalPayloadSchema,
   SignalType
 } from "@liars-truco/shared";
+import { createPerfectDemoHand } from "../domain/demo-bot-policy.js";
 import { GameRoom } from "../domain/game-room.js";
 import { RoomManager } from "../domain/room-manager.js";
 
@@ -118,6 +120,56 @@ export class SocketGateway {
 
         // Auto start match vs bot immediately
         const { events } = room.startGame();
+        this.io.to(room.roomId).emit("game_started", { events });
+        this.broadcastGameState(room);
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    // 1.2 Create Guided Demo Room ("La Mano Perfecta" 2v2 vs 3 Bots)
+    socket.on("create_demo_room", async (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const parsed = CreateDemoRoomPayloadSchema.parse(payload ?? {});
+        const room = this.roomManager.createRoom(
+          { targetScore: 15, mode: "2V2" },
+          "DEMO_GUIDED_MATCH"
+        );
+
+        const playerId = `demo_${crypto.randomUUID().substring(0, 8)}`;
+        const sessionToken = crypto.randomUUID();
+
+        const human = room.addPlayer(playerId, parsed.displayName, socket.id, sessionToken);
+        human.ready = true;
+
+        // Seat 1: Team B (Rival 1)
+        room.addBotPlayer("bot_demo_renzo", "Don Renzo");
+        // Seat 2: Team A (Human's teammate)
+        room.addBotPlayer("bot_demo_chueco", "El Chueco");
+        // Seat 3: Team B (Rival 2)
+        room.addBotPlayer("bot_demo_turca", "La Turca");
+
+        this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
+        socket.join(room.roomId);
+
+        const response = {
+          success: true,
+          roomId: room.roomId,
+          code: room.code,
+          playerId: human.id,
+          sessionToken,
+          teamId: human.teamId,
+          seat: human.seat,
+          roomKind: room.roomKind
+        };
+
+        if (ack) ack(response);
+
+        const { events } = room.startGame({
+          seededHands: {
+            [human.id]: createPerfectDemoHand()
+          }
+        });
         this.io.to(room.roomId).emit("game_started", { events });
         this.broadcastGameState(room);
       } catch (err: any) {

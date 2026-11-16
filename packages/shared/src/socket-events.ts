@@ -112,4 +112,11 @@ export interface PublicEmoteEvent {
   readonly timestamp: number;
 }
 
+export type RoomKind = "STANDARD" | "DEMO_GUIDED_MATCH";
+
+export const CreateDemoRoomPayloadSchema = z.object({
+  displayName: z.string().min(1).max(24).default("Parroquiano")
+});
+export type CreateDemoRoomPayload = z.infer<typeof CreateDemoRoomPayloadSchema>;
+
 

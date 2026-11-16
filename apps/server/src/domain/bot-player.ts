@@ -4,6 +4,7 @@ import {
   GameDomainEvent,
   getTrucoRank
 } from "@liars-truco/shared";
+import { DemoBotPolicy } from "./demo-bot-policy.js";
 import { GameRoom } from "./game-room.js";
 
 export class BotPlayer {
@@ -33,6 +34,7 @@ export class BotPlayer {
     const botPlayer = this.room.players.find(p => p.id === this.id);
     if (!botPlayer) return;
     const botTeamId = botPlayer.teamId;
+    const isDemo = this.room.roomKind === "DEMO_GUIDED_MATCH";
 
     // 1. Check if bot needs to respond to a pending call (Envido or Truco)
     if (state.pendingCall !== null) {
@@ -41,18 +43,26 @@ export class BotPlayer {
         (state.pendingCall.type === "TRUCO" && state.truco.awaitingResponseFromTeamId === botTeamId);
 
       if (isAwaitingBot) {
+        const firstTeamBot = this.room.players.find(
+          p => p.teamId === botTeamId && p.socketId.startsWith("socket_bot_")
+        );
+        if (firstTeamBot && firstTeamBot.id !== this.id) {
+          return;
+        }
+        const delayMs = isDemo ? DemoBotPolicy.thinkDelayMs() : 1000 + Math.random() * 600;
         this.thinkTimer = setTimeout(() => {
           this.decideCallResponse(onEvents);
-        }, 1000 + Math.random() * 600);
+        }, delayMs);
         return;
       }
     }
 
     // 2. Check if it is bot turn to play a card
     if (state.currentTurnPlayerId === this.id && state.pendingCall === null) {
+      const delayMs = isDemo ? DemoBotPolicy.thinkDelayMs() : 1100 + Math.random() * 700;
       this.thinkTimer = setTimeout(() => {
         this.decidePlayCard(onEvents);
-      }, 1100 + Math.random() * 700);
+      }, delayMs);
     }
   }
 
@@ -62,7 +72,18 @@ export class BotPlayer {
     if (!state.pendingCall) return;
 
     const hand = state.hands[this.id] || [];
-    const actionId = `bot_act_${Date.now()}`;
+    const actionId = `bot_act_${this.id}_${Date.now()}`;
+
+    if (this.room.roomKind === "DEMO_GUIDED_MATCH") {
+      const commandType = DemoBotPolicy.decideCallResponse(state);
+      const { events } = this.room.executeGameCommand({
+        type: commandType,
+        playerId: this.id,
+        actionId
+      });
+      onEvents(events);
+      return;
+    }
 
     if (state.pendingCall.type === "ENVIDO") {
       const envidoScore = calculateEnvido(hand);
@@ -103,6 +124,19 @@ export class BotPlayer {
     if (hand.length === 0) return;
 
     const actionId = `bot_act_${Date.now()}`;
+
+    if (this.room.roomKind === "DEMO_GUIDED_MATCH") {
+      const demoCard = DemoBotPolicy.chooseCardToPlay(hand);
+      const { events } = this.room.executeGameCommand({
+        type: "PLAY_CARD",
+        playerId: this.id,
+        cardId: demoCard.id,
+        actionId
+      });
+      onEvents(events);
+      return;
+    }
+
     const trickCards = state.currentRound.currentTrickCards;
 
     // Optional aggressive call before playing:

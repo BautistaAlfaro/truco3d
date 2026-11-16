@@ -76,6 +76,7 @@ export default function LandingPage() {
         <p className="fl-overline">APRENDÉ ANTES DE SENTARTE</p>
         <h2 id="seo-links-title">EL TRUCO NO SE IMPROVISA.</h2>
         <nav aria-label="Guías del Truco argentino">
+          <Link href="/demo">LA MANO PERFECTA (DEMO)</Link>
           <Link href="/reglas-del-truco">REGLAS DEL TRUCO</Link>
           <Link href="/valor-de-las-cartas">VALOR DE LAS CARTAS</Link>
           <Link href="/calcular-envido">CALCULADORA DE ENVIDO</Link>

@@ -1,4 +1,5 @@
 import {
+  Card,
   GameCommand,
   GameDomainEvent,
   GameError,
@@ -7,6 +8,7 @@ import {
   Player,
   PlayerGameView,
   PlayerId,
+  RoomKind,
   Team,
   TeamId,
   TrucoEngine
@@ -35,6 +37,7 @@ export class GameRoom {
   public readonly code: string;
   public readonly createdAt: number;
   public readonly config: MatchConfig;
+  public readonly roomKind: RoomKind;
 
   public status: "LOBBY" | "PLAYING" | "FINISHED";
   public players: ConnectedPlayer[] = [];
@@ -54,10 +57,16 @@ export class GameRoom {
   private static readonly SIGNAL_COOLDOWN_MS = 3000;
   private static readonly EMOTE_COOLDOWN_MS = 2500;
 
-  constructor(roomId: string, code: string, config: MatchConfig) {
+  constructor(
+    roomId: string,
+    code: string,
+    config: MatchConfig,
+    roomKind: RoomKind = "STANDARD"
+  ) {
     this.roomId = roomId;
     this.code = code;
     this.config = config;
+    this.roomKind = roomKind;
     this.createdAt = Date.now();
     this.status = "LOBBY";
 
@@ -175,7 +184,9 @@ export class GameRoom {
     return allReady;
   }
 
-  public startGame(): { events: GameDomainEvent[] } {
+  public startGame(options?: {
+    seededHands?: Record<PlayerId, Card[]>;
+  }): { events: GameDomainEvent[] } {
     if (this.status !== "LOBBY") {
       throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Game already started");
     }
@@ -188,7 +199,7 @@ export class GameRoom {
       this.config
     );
 
-    const { events } = this.engine.startNewRound();
+    const { events } = this.engine.startNewRound(options);
     return { events };
   }
 

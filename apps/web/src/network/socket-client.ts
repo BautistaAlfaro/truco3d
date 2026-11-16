@@ -423,6 +423,38 @@ class SocketClient {
     });
   }
 
+  public async createDemoRoom(
+    displayName = "Parroquiano"
+  ): Promise<RoomSessionResponse> {
+    const s = this.connect();
+    clearPersistedSession();
+    return new Promise((resolve, reject) => {
+      s.emit(
+        "create_demo_room",
+        { displayName },
+        (res: RoomSessionResponse) => {
+          if (res.success) {
+            trackEvent("demo_started", { mode: "2V2" });
+            useGameStore.getState().setSession({
+              sessionToken: res.sessionToken,
+              playerId: res.playerId,
+              displayName,
+              roomId: res.roomId,
+              roomCode: res.code,
+              teamId: res.teamId,
+              seat: res.seat
+            });
+            resolve(res);
+          } else {
+            trackEvent("connection_error", { reason: res.code || "create_demo_room_failed" });
+            useGameStore.getState().setLastError(res.message);
+            reject(new Error(res.message));
+          }
+        }
+      );
+    });
+  }
+
   public async joinRoom(
     codeOrId: string,
     displayName: string,

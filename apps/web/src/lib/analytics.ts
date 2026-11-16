@@ -7,7 +7,11 @@ export type AnalyticsEventName =
   | "match_started"
   | "match_completed"
   | "match_abandoned"
-  | "connection_error";
+  | "connection_error"
+  | "demo_started"
+  | "demo_step_completed"
+  | "demo_completed"
+  | "demo_cta_jugar_clicked";
 
 const BLOCKED_KEYS = new Set([
   "myhand",
