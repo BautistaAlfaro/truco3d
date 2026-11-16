@@ -1,15 +1,25 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://liarstruco.com";
-
 export default function sitemap(): MetadataRoute.Sitemap {
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL || "https://liarstruco.com").replace(/\/$/, "");
   const now = new Date();
-  return [
-    { url: `${SITE_URL}/`, lastModified: now, changeFrequency: "weekly", priority: 1.0 },
-    { url: `${SITE_URL}/jugar`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
-    { url: `${SITE_URL}/reglas-truco-argentino`, lastModified: now, changeFrequency: "monthly", priority: 0.85 },
-    { url: `${SITE_URL}/jerarquia-cartas-truco`, lastModified: now, changeFrequency: "monthly", priority: 0.85 },
-    { url: `${SITE_URL}/senas-del-truco`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${SITE_URL}/calculadora-envido`, lastModified: now, changeFrequency: "monthly", priority: 0.85 }
-  ];
+  const pages = [
+    { path: "/", priority: 1.0, changeFrequency: "daily" },
+    { path: "/jugar", priority: 0.9, changeFrequency: "weekly" },
+    { path: "/reglas-del-truco", priority: 0.9, changeFrequency: "monthly" },
+    { path: "/valor-de-las-cartas", priority: 0.9, changeFrequency: "monthly" },
+    { path: "/calcular-envido", priority: 0.9, changeFrequency: "monthly" },
+    { path: "/senas-del-truco", priority: 0.85, changeFrequency: "monthly" },
+    { path: "/reglas-truco-argentino", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/jerarquia-cartas-truco", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/calculadora-envido", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/privacidad", priority: 0.2, changeFrequency: "yearly" }
+  ] as const;
+
+  return pages.map((page) => ({
+    url: `${origin}${page.path}`,
+    lastModified: now,
+    priority: page.priority,
+    changeFrequency: page.changeFrequency
+  }));
 }

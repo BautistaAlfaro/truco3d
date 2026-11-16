@@ -22,7 +22,7 @@ const BLOCKED_KEYS = new Set([
 
 declare global {
   interface Window {
-    dataLayer?: Record<string, unknown>[];
+    dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
   }
 }

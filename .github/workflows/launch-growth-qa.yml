@@ -1,0 +1,36 @@
+name: Launch Growth Pack QA
+
+on:
+  push:
+    branches:
+      - feat/launch-growth-pack
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'apps/server/**'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - '.github/workflows/launch-growth-qa.yml'
+
+jobs:
+  build-test-typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build

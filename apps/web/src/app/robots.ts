@@ -1,16 +1,15 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://liarstruco.com";
-
 export default function robots(): MetadataRoute.Robots {
+  const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://liarstruco.com").replace(/\/$/, "");
   return {
     rules: [
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/experiments/", "/*?room=*"]
+        disallow: ["/api/", "/confirmar", "/experiments/", "/*?room=*"]
       }
     ],
-    sitemap: `${SITE_URL}/sitemap.xml`
+    sitemap: `${base}/sitemap.xml`
   };
 }

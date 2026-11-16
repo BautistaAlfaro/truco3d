@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import HomePage from "../page";
+import { JugarClient } from "./JugarClient";
 
 interface JugarPageProps {
   searchParams?: { room?: string };
@@ -23,5 +23,5 @@ export async function generateMetadata({ searchParams }: JugarPageProps): Promis
 }
 
 export default function JugarPage() {
-  return <HomePage />;
+  return <JugarClient />;
 }

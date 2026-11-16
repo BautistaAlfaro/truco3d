@@ -1,83 +1,88 @@
-"use client";
+import type { Metadata } from "next";
+import { FigmaLaunchButtons, FigmaLaunchCountdown } from "./figma-launch-client";
+import { PulperiaHeroVideo } from "./pulperia-hero-video";
+import "./figma-launch.css";
+import { WaitlistSignup } from "./waitlist-signup";
+import { LaunchTrailer, DonRenzoEasterEgg } from "./launch-interactions";
+import { AnalyticsConsent } from "./launch-analytics";
+import Link from "next/link";
 
-import React, { useEffect } from "react";
-import dynamic from "next/dynamic";
-import { socketClient } from "../network/socket-client";
-import { useGameStore } from "../store/game-store";
-import { ActionPanel } from "../components/ui/ActionPanel";
-import { ChatSidebar } from "../components/ui/ChatSidebar";
-import { LobbyView } from "../components/ui/LobbyView";
-import { RoundOutcomeBanner } from "../components/ui/RoundOutcomeBanner";
-import { RussianRouletteOverlay } from "../components/ui/RussianRouletteOverlay";
-import { ScoreBoard } from "../components/ui/ScoreBoard";
-import { SignalRadialMenu } from "../components/ui/SignalRadialMenu";
-import { PublicEmoteWheel } from "../components/ui/PublicEmoteWheel";
-import { TeammateSignalNotification } from "../components/ui/TeammateSignalNotification";
-import { SettingsModal } from "../components/ui/SettingsModal";
-import { PovSwitcher } from "../components/ui/PovSwitcher";
-import { CharacterSelectorModal } from "../components/ui/CharacterSelectorModal";
+export const metadata: Metadata = {
+  title: "Liar's Truco — No es suerte. Es saber mentir.",
+  description: "Truco argentino 3D, amigos, cartas y mentiras. La primera mano de Liar's Truco está prevista para el 1 de diciembre de 2026. Jugá gratis 1v1 y 2v2.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "Liar's Truco — No es suerte. Es saber mentir.",
+    description: "Una nueva mesa. El mismo arte de mentir. Truco argentino online 3D.",
+    type: "website",
+    locale: "es_AR"
+  },
+  twitter: { card: "summary_large_image", title: "Liar's Truco — La pulpería está por abrir" }
+};
 
-const GameScene = dynamic(
-  () => import("../components/3d/GameScene").then((mod) => mod.GameScene),
-  { ssr: false }
-);
-
-export default function HomePage() {
-  const gameState = useGameStore((s) => s.gameState);
-  const roomCode = useGameStore((s) => s.roomCode);
-  const setCurrentScreen = useGameStore((s) => s.setCurrentScreen);
-
-  useEffect(() => {
-    socketClient.connect();
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const char = params.get("char") || params.get("character");
-      if (char) {
-        useGameStore.getState().setSeatCharacter("partner", char);
-        useGameStore.getState().setSeatCharacter("rivalLeft", char);
-        useGameStore.getState().setSeatCharacter("rivalRight", char);
-      }
-    }
-  }, []);
-
-  const isPlaying = Boolean(gameState && gameState.phase !== "LOBBY");
-
-  useEffect(() => {
-    if (isPlaying) {
-      setCurrentScreen("GAME_TABLE");
-    } else if (roomCode) {
-      setCurrentScreen("MENU");
-    } else {
-      setCurrentScreen("LANDING");
-    }
-  }, [isPlaying, roomCode, setCurrentScreen]);
-
+export default function LandingPage() {
   return (
-    <main className="relative w-screen h-screen bg-[#1a0f0a] overflow-hidden select-none">
-      {/* 3D WebGL Pulpería Canvas */}
-      <GameScene />
+    <main className="fl-page" id="inicio">
+      <div className="fl-film-grain" aria-hidden="true" />
+      <header className="fl-header">
+        <a className="fl-brand" href="#inicio" aria-label="Liar's Truco — Inicio">LIAR'S TRUCO</a>
+        <span className="fl-brand-tagline">EL ARTE DE MENTIR.</span>
+        <a className="fl-header-date" href="#lanzamiento">ABRIMOS EL 01.12.2026</a>
+      </header>
 
-      {/* In-Game HUD (GAME_TABLE) */}
-      {isPlaying && (
-        <>
-          <PovSwitcher />
-          <ScoreBoard />
-          <RoundOutcomeBanner />
-          <ActionPanel />
-          <ChatSidebar />
-          <SignalRadialMenu />
-          <PublicEmoteWheel />
-          <TeammateSignalNotification />
-          <RussianRouletteOverlay />
-        </>
-      )}
+      <section className="fl-launch" aria-labelledby="fl-headline">
+        <div className="fl-stage">
+          <PulperiaHeroVideo />
+          <DonRenzoEasterEgg />
+          <div className="fl-top-shadow" aria-hidden="true" />
+          <div className="fl-bottom-fade" aria-hidden="true" />
+          <div className="fl-side-vignette" aria-hidden="true" />
+          <div className="fl-title-area">
+            <p className="fl-overline">TRUCO ARGENTINO. MISMO SANTO.</p>
+            <h1 id="fl-headline"><span>NO ES SUERTE.</span><span>ES SABER MENTIR.</span></h1>
+            <div className="fl-title-ornament" aria-hidden="true"><span />✦<span /></div>
+          </div>
+          <p className="fl-photo-caption">ALGO BUENO SE ESTÁ POR REPARTIR.</p>
+        </div>
 
-      {/* Global Settings & Character Modals */}
-      <SettingsModal />
-      <CharacterSelectorModal />
+        <div className="fl-info" id="lanzamiento">
+          <div className="fl-copy-and-actions">
+            <p className="fl-lead">Una nueva mesa. El mismo arte de mentir.</p>
+            <p className="fl-free-tag">JUGÁ GRATIS · 1V1 Y 2V2</p>
+            <FigmaLaunchButtons />
+          </div>
+          <FigmaLaunchCountdown />
+        </div>
+        <p className="fl-table-legend">ACÁ EL ÚNICO QUE NO MIENTE ES EL DE ENFRENTE. <em>Y NI ESO.</em></p>
+      </section>
 
-      {/* Start Screen (LANDING) & Room Lobby (MENU) */}
-      {(!isPlaying || !roomCode) && <LobbyView />}
+      <footer className="fl-footer">
+        <span className="fl-footer-brand">LIAR'S TRUCO</span>
+        <span>LAS CARTAS SOBRE LA MESA. LAS INTENCIONES, NO.</span>
+        <span>01 / 12 / 2026</span>
+      </footer>
+
+      <section className="fl-about" id="el-juego" aria-labelledby="fl-about-title">
+        <p className="fl-overline">MUY PRONTO · BETA GRATUITA</p>
+        <h2 id="fl-about-title">EL TRUCO DE SIEMPRE.<br /><em>EN OTRA MESA.</em></h2>
+        <p>Envido, retruco, vale cuatro y esa confianza que solo tenés cuando no te queda nada. Liar's Truco lleva el Truco argentino a una pulpería 3D para jugar con tus amigos, de a dos o de a cuatro.</p>
+        <LaunchTrailer />
+        <a href="#lanzamiento" className="fl-backlink">VOLVER AL CONTADOR ↑</a>
+      </section>
+
+      <WaitlistSignup />
+
+      <section className="lg-seo-links" aria-labelledby="seo-links-title">
+        <p className="fl-overline">APRENDÉ ANTES DE SENTARTE</p>
+        <h2 id="seo-links-title">EL TRUCO NO SE IMPROVISA.</h2>
+        <nav aria-label="Guías del Truco argentino">
+          <Link href="/reglas-del-truco">REGLAS DEL TRUCO</Link>
+          <Link href="/valor-de-las-cartas">VALOR DE LAS CARTAS</Link>
+          <Link href="/calcular-envido">CALCULADORA DE ENVIDO</Link>
+          <Link href="/senas-del-truco">SEÑAS DEL TRUCO</Link>
+        </nav>
+      </section>
+      <AnalyticsConsent />
     </main>
   );
 }
