@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
+import { isSearchPreview } from "../lib/deployment-stage";
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  if (isSearchPreview(process.env)) return [];
   const origin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
   if (!origin) return [];
   const pages = [
