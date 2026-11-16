@@ -10,35 +10,19 @@
 
 > **Board Usage**: This Markdown table is the authoritative project board. During active multi-agent execution, use Antigravity's native **Swarm UI Board** (`[Open the Swarm UI]`) to monitor live agent messages and worktree runs, and inspect this file in IDE Markdown Preview. No custom web dashboard is needed.
 
-| BACKLOG | READY | IN PROGRESS | IN REVIEW | DONE | BLOCKED |
+| BACKLOG | READY | IN PROGRESS | IN REVIEW | DONE | SUPERSEDED / ABSORBED |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **LT-009** Bar Zones & Lighting QA | **LT-007** 2v2 Signal Privacy Tests *(Tech)* | *(empty)* | **LT-013** El Zorro Art & 3D Prototype | **LT-001** TS Baseline Sanitization | *(empty)* |
-| **LT-010** Audio & Soundscape QA | **LT-008** Reconnect & Idempotency Tests *(Tech)* | | | **LT-002** 3D Seat Turn Highlight | |
-| **LT-011** Roulette & Match End QA | | | | **LT-003** Camera POV & Screen Sync | |
-| **LT-012** Full E2E Playable Sign-off | | | | **LT-004** Seated Avatar Visibility | |
-| **LT-014** Turnarounds (Carpincho/Yaguareté/Lechuza) | | | | **LT-005** POV 1 Cards & HUD Overlap | |
-| **LT-015** Pulpería Noir Design System & Stitch | | | | **LT-006** T-Pose Fix & Envido Log Bug | |
-| **LT-016** 3D Pipeline & Asset Manifest Setup | | | | | |
-| **LT-017** El Zorro 3D Model, Retopo & PBR | | | | | |
-| **LT-018** El Zorro Rig, Señas & Seated Clips | | | | | |
-| **LT-019** El Zorro Voice Bank & RMS Lip-Sync | | | | | |
-| **LT-020** Saloon Lighting, IBL & Props Overhaul | | | | | |
-| **LT-021** Visual Vertical Slice Gate Sign-off | | | | | |
-| **LT-022** El Carpincho Full 3D & Voice | | | | | |
-| **LT-023** El Yaguareté Full 3D & Voice | | | | | |
-| **LT-024** La Lechuza Full 3D & Voice | | | | | |
-| **LT-025** 4-Char Registry & Pop-Culture Purge | | | | | |
-| **LT-026** Act A: Exterior Facade & Entry | | | | | |
-| **LT-027** Act B: 3D Character Select Alcove | | | | | |
-| **LT-028** Act C: Diegetic 4-Seat Table Lobby | | | | | |
-| **LT-029** Act D: Pulpería Noir HUD & Card Mesh | | | | | |
-| **LT-030** Act E: Tabletop Roulette & Rematch | | | | | |
-| **LT-031** Acoustic Foley & Tavern Ambience | | | | | |
-| **LT-032** Full 4-Char Voice Catalog & Buses | | | | | |
-| **LT-033** GLB Meshopt/WebP & Shadow Pruning | | | | | |
-| **LT-034** 0-Alloc `useFrame` & 60 FPS Gate | | | | | |
-| **LT-035** 5-Act Visual & Audio Walkthrough | | | | | |
-| **LT-036** Commercial Indie RC Sign-off | | | | | |
+| **LT-009** Bar Zones & Lighting QA *(V2.4)* | **LT-007** 2v2 Signal Privacy Tests *(Sprint 01 · V2.1)* | *(empty)* | *(empty)* | **LT-001**..**LT-006** Baseline Tech | **LT-013** → *Superseded by LT-039/LT-040* |
+| **LT-010** Audio & Soundscape QA *(V2.4)* | **LT-008** Reconnect & Idempotency Tests *(Sprint 01 · V2.1)* | | | **LT-037** WebGL FPS Telemetry | **LT-015** → *Absorbed by V1/V2 UI* |
+| **LT-011** Roulette & Match End QA *(V2.1/V2.4)* | **LT-046** Baraja Meme Legal/Manifest *(Sprint 01 · V2.2)* | | | **LT-038** 4-Sector Cards & Bazas | **LT-017** → *Absorbed by Don Renzo V3* |
+| **LT-012** Full E2E Playable Sign-off *(V2.1)* | **LT-047** Baraja Meme 2 Piloto *(Sprint 01 · V2.2)* | | | **LT-039** Don Renzo V3 Rig & Grip | **LT-018** → *Absorbed by LT-039/LT-040* |
+| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | **LT-049** Emotes `PresentationEvent` *(Sprint 01 · V2.3)* | | | **LT-040** Don Renzo V3 Exclusivity | **LT-020** → *Absorbed by LT-041* |
+| **LT-016** Asset Manifest *(V2.5)* | **LT-044** Disconnect Handling *(V2.1)* | | | **LT-041** Pulpería & Score Notebook | **LT-021** → *Absorbed by v1-vertical-slice* |
+| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | **LT-045** Multi-Client 1v1/2v2 E2E *(V2.1)* | | | **LT-042** Pulpería Noir HUD Polish | **LT-029** → *Absorbed by LT-038/LT-042* |
+| **LT-025** Pop-Culture Purge *(Parcial · V2.5)* | | | | **LT-043** V2 Browser QA & 60+ FPS | |
+| **LT-026**..**LT-028**, **LT-030**..**LT-031** *(V3.0)* | | | | | |
+| **LT-033**..**LT-036** Opt & RC *(V2.5)* | | | | | |
+| **LT-048**, **LT-050**..**LT-055** *(V2.2–V2.5)* | | | | | |
 
 ---
 
@@ -882,3 +866,100 @@
 | **LT-041** | Clean Table Center, Physical Score Notebook & Soft Dust/Lighting | `dev3d` + `integration3d` | `DONE` | `v1-vertical-slice` |
 | **LT-042** | Pulpería Noir HUD Polish (Active Turn, Trick Winner, Call Feedback) | `frontend-ui` | `DONE` | `v1-vertical-slice` |
 | **LT-043** | V2 Full 1v1/2v2 Browser QA, RX 6700 XT FPS & Before/After Sign-off | `verifier` | `DONE` | `LT-037`..`LT-042` |
+
+---
+
+## Reconciliación Histórica (`LT-001`..`LT-043`) al Cierre de V2
+
+- **Realmente terminadas (`DONE` — 13 tareas):** `LT-001`..`LT-006` (baseline) y `LT-037`..`LT-043` (Vertical Slice V1 + Polish V2, verificadas con `42/42` tests, `typecheck`, `build` y navegador en RX 6700 XT).
+- **Absorbidas / Superadas por V1+V2 (`SUPERSEDED / ABSORBED` — 7 tareas):**
+  - `LT-013` → superada por Don Renzo V3 (`LT-039`, `LT-040`).
+  - `LT-015` → implementada en `globals.css`, `@ui-sdk/core`, `LobbyView`, `ScoreBoard`, `ActionPanel`.
+  - `LT-017`, `LT-018` → absorbidas por `el_zorro_v3_final.blend` / `el_zorro_v3.glb` (56 huesos, morphs, clips sentados).
+  - `LT-020` → absorbida por `pulperia_noir.glb`, `pulperia_table.glb`, `LightingController.tsx` (`LT-041`).
+  - `LT-021` → absorbida por el sign-off de `v1-vertical-slice` y `LT-043`.
+  - `LT-029` → absorbida por `LT-038` (naipes/sectores) y `LT-042` (HUD Pulpería Noir).
+- **Parcial (`1`):** `LT-025` (UI restringida a Don Renzo V3, pero los `.glb` pop-culture heredados siguen en disco hasta la purga física en V2.5).
+- **Pendientes necesarias (`22` originales + `12` nuevas `LT-044`..`LT-055`):** distribuidas en `docs/ROADMAP.md` (V2.1 a V3.0).
+
+---
+
+## Roadmap Futuro — Nuevas Tareas Planificadas (`LT-044`..`LT-055`)
+
+### V2.1 — Estabilidad Multijugador *(Prioridad: ALTA)*
+- **`LT-044` — Manejo de Desconexiones y Grace Period en Partida Activa**
+  - **Prioridad:** ALTA | **Dependencias:** `LT-008` | **Owner:** `gameplay` + `frontend-ui`
+  - **Módulos:** `apps/server/src/domain/game-room.ts`, `apps/server/src/network/socket-gateway.ts`, `apps/web/src/components/ui/ScoreBoard.tsx`
+  - **Complejidad:** Media | **Riesgo técnico:** Medio (timeouts/race conditions al reconectar)
+  - **Criterio de aceptación:** Jugador desconectado muestra badge de estado sin congelar la sala; al reconectar con `sessionToken` recupera mano, asiento y turno intactos.
+- **`LT-045` — QA E2E Multi-Cliente Real (1v1 y 2v2 Sin Bots)**
+  - **Prioridad:** ALTA | **Dependencias:** `LT-007`, `LT-008`, `LT-044` | **Owner:** `verifier`
+  - **Módulos:** `apps/server/test/`, navegador multi-sesión
+  - **Complejidad:** Media | **Riesgo técnico:** Bajo
+  - **Criterio de aceptación:** Partida completa 1v1 y 2v2 con clientes independientes hasta 15 pts sin desincronización de bazas, señas ni marcador.
+
+### V2.2 — Baraja Meme Argentina *(Prioridad: ALTA)*
+- **`LT-046` — Auditoría Legal, Sistema Visual y Manifiesto de las 40 Cartas Meme**
+  - **Prioridad:** ALTA | **Dependencias:** Ninguna | **Owner:** `coordinator` + `frontend-ui`
+  - **Módulos:** `docs/BARAJA_MEME_MANIFEST.md` (nuevo), `apps/web/src/components/3d/CardTexture.ts`
+  - **Complejidad:** Media | **Riesgo técnico:** Medio (derechos de imagen / licencias de memes y personas reales)
+  - **Criterio de aceptación:** Informe legal de uso comercial + marco visual compartido + dorso original + catálogo cerrado de 40 cartas (1–7, 10–12 × 4 palos) sin ventajas de gameplay.
+- **`LT-047` — Diseño, Integración y QA de 2 Cartas Piloto**
+  - **Prioridad:** ALTA | **Dependencias:** `LT-046` | **Owner:** `integration3d`
+  - **Módulos:** `apps/web/src/components/3d/CardTexture.ts`, `apps/web/public/cards/`
+  - **Complejidad:** Media | **Riesgo técnico:** Bajo
+  - **Criterio de aceptación:** 2 cartas piloto renderizadas en `Card3D.tsx`, aprobadas visualmente en POV 1/2/3 con número y palo legibles antes de escalar a 40.
+- **`LT-048` — Producción e Integración de las 40 Ilustraciones en Three.js**
+  - **Prioridad:** ALTA | **Dependencias:** `LT-047` (aprobación piloto) | **Owner:** `integration3d`
+  - **Módulos:** `apps/web/src/components/3d/CardTexture.ts`, `apps/web/public/cards/`
+  - **Complejidad:** Alta | **Riesgo técnico:** Medio (consumo de VRAM por 40 texturas; usar atlas)
+  - **Criterio de aceptación:** 40 cartas reglamentarias integradas en atlas WebGL sin caída debajo de 60 FPS ni cambios en `packages/game-core`.
+
+### V2.3 — Social & Comedy Update *(Prioridad: ALTA / MEDIA)*
+- **`LT-049` — Contrato `PresentationEvent` de Emotes Públicos + Accesibilidad**
+  - **Prioridad:** ALTA | **Dependencias:** `LT-007` | **Owner:** `gameplay` + `frontend-ui`
+  - **Módulos:** `packages/shared/src/socket-events.ts`, `apps/server/src/network/socket-gateway.ts`, `apps/web/src/presentation/presentation-bus.ts`, `apps/web/src/components/ui/SettingsModal.tsx`
+  - **Complejidad:** Media | **Riesgo técnico:** Bajo (mantener separación estricta de `GameEngine` y `SignalType`)
+  - **Criterio de aceptación:** Emotes públicos viajan por evento separado sin tocar `PlayerGameView` ni revelar cartas; toggle en `SettingsModal` permite reducir efectos/sonidos/cámaras.
+- **`LT-050` — Rueda de Gestos Públicos y Animaciones en Don Renzo V3**
+  - **Prioridad:** MEDIA | **Dependencias:** `LT-049` | **Owner:** `dev3d` + `integration3d`
+  - **Módulos:** `assets-src/blender/build_don_renzo_v3_body_and_rig.py`, `apps/web/src/components/3d/characters/`, `apps/web/src/components/ui/`
+  - **Complejidad:** Alta | **Riesgo técnico:** Medio (mezcla de clips en `AnimationMixer`)
+  - **Criterio de aceptación:** Risa, golpear mesa, aplauso irónico, levantar vaso, acomodar sombrero y señalar rival ejecutables con cooldown sin deformar el rig.
+- **`LT-051` — Frases Argentinas Originales y Reacciones Breves de Truco**
+  - **Prioridad:** MEDIA | **Dependencias:** `LT-049` | **Owner:** `integration3d` + `frontend-ui`
+  - **Módulos:** `apps/web/src/presentation/AudioManager.ts`, `apps/web/public/audio/`
+  - **Complejidad:** Media | **Riesgo técnico:** Bajo
+  - **Criterio de aceptación:** Reacciones breves al cantar Truco/Envido y ganar/perder mano con audios propios sin saturar ni bloquear turnos.
+
+### V2.4 — Gameplay Feel y Animaciones *(Prioridad: MEDIA)*
+- **`LT-052` — Refinamiento de Agarre de Cartas, Dedos, Idle y Transiciones de Baza**
+  - **Prioridad:** MEDIA | **Dependencias:** `LT-038`, `LT-040` | **Owner:** `dev3d` + `integration3d`
+  - **Módulos:** `assets-src/blender/el_zorro_v3_final.blend`, `CharacterAnimationController.ts`, `PlayedCards.tsx`
+  - **Complejidad:** Media | **Riesgo técnico:** Bajo
+- **`LT-053` — Foley Físico de Naipes/Mesa/Sillas y Pulido Fino de Cámaras/HUD**
+  - **Prioridad:** MEDIA | **Dependencias:** `LT-052` | **Owner:** `integration3d` + `frontend-ui`
+  - **Módulos:** `AudioManager.ts`, `CameraController.tsx`, `ScoreBoard.tsx`
+  - **Complejidad:** Baja | **Riesgo técnico:** Bajo
+
+### V2.5 — Optimización y QA *(Prioridad: MEDIA)*
+- **`LT-054` — Auditoría WebGL (Draw Calls, VRAM, Meshopt) y Purga Física Pop-Culture**
+  - **Prioridad:** MEDIA | **Dependencias:** `LT-048` | **Owner:** `integration3d` + `dev3d`
+  - **Módulos:** `apps/web/public/models/`, `docs/ASSET_MANIFEST.md`
+  - **Complejidad:** Media | **Riesgo técnico:** Medio (compresión glTF sin romper morph targets)
+- **`LT-055` — Accesibilidad `@ui-sdk/core`, Benchmark Multi-Equipo y Regresión E2E**
+  - **Prioridad:** MEDIA | **Dependencias:** `LT-054` | **Owner:** `verifier` + `frontend-ui`
+  - **Módulos:** `apps/web/src/components/ui/`, suite E2E
+  - **Complejidad:** Media | **Riesgo técnico:** Bajo
+
+---
+
+## Próximo Sprint Planificado — **Sprint 01 (Planificado, NO iniciado)**
+
+| Orden | ID | Versión | Objetivo resumido | Dependencias |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `LT-007` | V2.1 | Tests de privacidad de señas privadas en 2v2 | Ninguna |
+| 2 | `LT-008` | V2.1 | Tests de reconexión (`sessionToken`) e idempotencia (`actionId`) | Ninguna |
+| 3 | `LT-046` | V2.2 | Auditoría legal de derechos + sistema visual + manifiesto de 40 cartas meme | Ninguna |
+| 4 | `LT-047` | V2.2 | 2 cartas piloto integradas y validadas en POV 1/2/3 | `LT-046` |
+| 5 | `LT-049` | V2.3 | Contrato `PresentationEvent` para emotes públicos + toggle accesibilidad | `LT-007` |

@@ -18,6 +18,8 @@ The player enters a dimly lit, atmospheric Argentine *pulpería* / bar, picks on
 
 ---
 
+> **Nota de estado (2026-11-16):** Para el estado operativo actual al cierre de V1+V2 (`18c8148`, tags `v1-vertical-slice` y `v2-polish`), consultá [CURRENT_STATE.md](./CURRENT_STATE.md), el plan de versiones en [ROADMAP.md](./ROADMAP.md) y la guía de arranque en [NEXT_SESSION.md](./NEXT_SESSION.md).
+
 ## 2. Current Project State (Audited Truth vs Historical Docs)
 
 Historical docs (`README.md` and `CHECKPOINT.md`, dated 2026-09-05) claimed all 20 stages were complete with 0 TypeScript errors. Read-only code audits and live browser verification (`2026-11-15`) established the real baseline:
