@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useCallback, useRef, useState } from "react";
-import { Check, Eye, Flag, X } from "lucide-react";
+import { Check, Eye, Flag, Smile, X } from "lucide-react";
 import {
   formatEnvidoCall,
   formatTrucoCall,
@@ -26,6 +26,8 @@ export const ActionPanel: React.FC = () => {
   const pendingActionId = useGameStore((s) => s.pendingActionId);
   const setSignalMenuOpen = useGameStore((s) => s.setSignalMenuOpen);
   const isSignalMenuOpen = useGameStore((s) => s.isSignalMenuOpen);
+  const setEmoteWheelOpen = useGameStore((s) => s.setEmoteWheelOpen);
+  const isEmoteWheelOpen = useGameStore((s) => s.isEmoteWheelOpen);
   const isChatOpen = useGameStore((s) => s.isChatOpen);
   const isSettingsOpen = useGameStore((s) => s.isSettingsOpen);
   const isCharacterModalOpen = useGameStore((s) => s.isCharacterModalOpen);
@@ -75,7 +77,7 @@ export const ActionPanel: React.FC = () => {
         return;
       }
 
-      if (isSignalMenuOpen || isChatOpen || isSettingsOpen || isCharacterModalOpen) {
+      if (isSignalMenuOpen || isEmoteWheelOpen || isChatOpen || isSettingsOpen || isCharacterModalOpen) {
         return;
       }
 
@@ -127,6 +129,7 @@ export const ActionPanel: React.FC = () => {
     isPending,
     isResponding,
     isSignalMenuOpen,
+    isEmoteWheelOpen,
     isChatOpen,
     isSettingsOpen,
     isCharacterModalOpen,
@@ -144,7 +147,8 @@ export const ActionPanel: React.FC = () => {
     actions.canCallRealEnvido ||
     actions.canCallFaltaEnvido ||
     actions.canFold ||
-    is2v2;
+    is2v2 ||
+    gameState.phase === "PLAYING_HAND";
 
   if (!isResponding && !hasMainBarActions) return null;
 
@@ -182,7 +186,7 @@ export const ActionPanel: React.FC = () => {
     <div
       role="region"
       aria-label="Acciones de Juego"
-      className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 select-none pointer-events-auto max-w-[92vw]"
+      className="fixed bottom-2.5 inset-x-2 mx-auto w-fit z-30 flex flex-col items-center gap-1.5 select-none pointer-events-auto max-w-[96vw] sm:bottom-3 sm:max-w-[92vw]"
     >
       {/* Subtle Pending/Response Status Pill */}
       {(isPending || awaitingOpponentResponse) && (
@@ -247,7 +251,7 @@ export const ActionPanel: React.FC = () => {
 
       {/* Main Action Bar */}
       {hasMainBarActions && (
-        <div className="pulperia-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2">
+        <div className="pulperia-panel rounded-2xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
           {actions.canCallTruco && (
             <button
               type="button"
@@ -359,6 +363,21 @@ export const ActionPanel: React.FC = () => {
               </kbd>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              audioManager.playUiClick();
+              setEmoteWheelOpen(!isEmoteWheelOpen);
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#271710] hover:bg-[#362016] active:scale-95 text-[#e3be74] font-bold text-xs border border-[#c59b4f]/55 transition"
+          >
+            <Smile className="w-3.5 h-3.5 text-[#c59b4f]" />
+            <span>GESTOS</span>
+            <kbd className="text-[9px] px-1 py-0.5 rounded bg-black/40 font-mono text-[#c59b4f]">
+              [G]
+            </kbd>
+          </button>
         </div>
       )}
     </div>

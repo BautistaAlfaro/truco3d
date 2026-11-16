@@ -1,4 +1,4 @@
-import { Card, SignalType } from "@liars-truco/shared";
+import { Card, PublicEmoteEvent, SignalType } from "@liars-truco/shared";
 
 export type TrucoCallLevel = "truco" | "retruco" | "vale_cuatro";
 export type EnvidoCallType = "envido" | "real_envido" | "falta_envido";
@@ -62,6 +62,7 @@ export interface PresentationEventMap {
     stage: string;
     result?: string;
   };
+  PUBLIC_EMOTE: PublicEmoteEvent;
 }
 
 type Handler<T> = (data: T) => void;

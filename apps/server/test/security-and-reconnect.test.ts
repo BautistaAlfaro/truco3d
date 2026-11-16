@@ -53,11 +53,11 @@ describe("Security, 2v2 Signal Privacy & Reconnection (LT-007 & LT-008)", () => 
     expect(createRes.success).toBe(true);
     const roomCode = createRes.code;
 
-    const joins = await Promise.all([
-      new Promise<any>((res) => c1.emit("join_room", { roomId: roomCode, displayName: "Zorro1" }, res)),
-      new Promise<any>((res) => c2.emit("join_room", { roomId: roomCode, displayName: "Zorro2" }, res)),
-      new Promise<any>((res) => c3.emit("join_room", { roomId: roomCode, displayName: "Zorro3" }, res))
-    ]);
+    const joins = [
+      await new Promise<any>((res) => c1.emit("join_room", { roomId: roomCode, displayName: "Zorro1" }, res)),
+      await new Promise<any>((res) => c2.emit("join_room", { roomId: roomCode, displayName: "Zorro2" }, res)),
+      await new Promise<any>((res) => c3.emit("join_room", { roomId: roomCode, displayName: "Zorro3" }, res))
+    ];
     expect(joins.every((j) => j.success)).toBe(true);
 
     // Seat 0 & Seat 2 are team_a; Seat 1 & Seat 3 are team_b

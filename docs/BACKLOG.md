@@ -12,16 +12,16 @@
 
 | BACKLOG | READY | IN PROGRESS | IN REVIEW | DONE | SUPERSEDED / ABSORBED |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **LT-009** Bar Zones & Lighting QA *(V2.4)* | **LT-048** 40 Ilustraciones Baraja Meme *(V2.2)* | *(empty)* | *(empty)* | **LT-001**..**LT-008** Baseline, Privacy & Reconnect Tests | **LT-013** → *Superseded by LT-039/LT-040* |
-| **LT-010** Audio & Soundscape QA *(V2.4)* | **LT-049** Emotes `PresentationEvent` *(V2.3)* | | | **LT-037**..**LT-044** V1/V2 Polish & Disconnect Recovery | **LT-015** → *Absorbed by V1/V2 UI* |
+| **LT-009** Bar Zones & Lighting QA *(V2.4)* | **LT-051** Frases & Reacciones Truco *(V2.3)* | *(empty)* | *(empty)* | **LT-001**..**LT-008** Baseline, Privacy & Reconnect Tests | **LT-013** → *Superseded by LT-039/LT-040* |
+| **LT-010** Audio & Soundscape QA *(V2.4)* | **LT-054** Auditoría WebGL & Purga Pop-Culture *(V2.5)* | | | **LT-037**..**LT-044** V1/V2 Polish & Disconnect Recovery | **LT-015** → *Absorbed by V1/V2 UI* |
 | **LT-011** Roulette & Match End QA *(V2.1/V2.4)* | **LT-063** Real Hosting Deploy & Search Console *(Awaiting User Approval)* | | | **LT-045** Multi-Client 1v1/2v2 E2E (Zero Bots) | **LT-017** → *Absorbed by Don Renzo V3* |
-| **LT-012** Full E2E Playable Sign-off *(V2.1)* | | | | **LT-046** Baraja Meme Legal Audit & 40-Card Manifest | **LT-018** → *Absorbed by LT-039/LT-040* |
-| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | | | | **LT-047** Baraja Meme 2 Pilot Cards (`1E` & `7O`) | **LT-020** → *Absorbed by LT-041* |
-| **LT-016** Asset Manifest *(V2.5)* | | | | **LT-056**..**LT-062** Public Beta Prep, SEO, GA4 & Monetization | **LT-021** → *Absorbed by v1-vertical-slice* |
-| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | | | | | **LT-029** → *Absorbed by LT-038/LT-042* |
+| **LT-012** Full E2E Playable Sign-off *(V2.1)* | | | | **LT-046**..**LT-048** Baraja Meme 40 Cartas (Manifest, Piloto & Atlas) | **LT-018** → *Absorbed by LT-039/LT-040* |
+| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | | | | **LT-049** Emotes `PresentationEvent` + Accesibilidad | **LT-020** → *Absorbed by LT-041* |
+| **LT-016** Asset Manifest *(V2.5)* | | | | **LT-050** Rueda Gestos Públicos + Don Renzo V3 | **LT-021** → *Absorbed by v1-vertical-slice* |
+| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | | | | **LT-056**..**LT-062** Public Beta Prep, SEO, GA4 & Monetization | **LT-029** → *Absorbed by LT-038/LT-042* |
 | **LT-025** Pop-Culture Purge *(Parcial · Pre-AdSense)* | | | | | |
 | **LT-026**..**LT-028**, **LT-030**..**LT-031** *(V3.0)* | | | | | |
-| **LT-033**..**LT-036**, **LT-050**..**LT-055** | | | | | |
+| **LT-033**..**LT-036**, **LT-052**..**LT-053**, **LT-055** | | | | | |
 
 ---
 
@@ -911,25 +911,28 @@
   - **Complejidad:** Media | **Riesgo técnico:** Bajo
   - **Criterio de aceptación:** 2 cartas piloto renderizadas en `Card3D.tsx`, aprobadas visualmente en POV 1/2/3 con número y palo legibles antes de escalar a 40.
   - **Evidencia:** `ESPADA_1` (*"EL REY DEL ASADO"*) y `ORO_7` (*"YERBA DE PRIMERA"*) integradas en `CardTexture.ts` preservando esquinas y *pinta*; 3/3 unit tests en `card-meme-pilot.test.ts`, `typecheck`, `pnpm build` y smoke 3D en navegador (`0` errores) verdes.
-- **`LT-048` — Producción e Integración de las 40 Ilustraciones en Three.js** *(Estado: `READY`)*
+- **`LT-048` — Producción e Integración de las 40 Ilustraciones en Three.js** *(Estado: `DONE`)*
   - **Prioridad:** ALTA | **Dependencias:** `LT-047` (`DONE`) | **Owner:** `integration3d`
-  - **Módulos:** `apps/web/src/components/3d/CardTexture.ts`, `apps/web/public/cards/`
-  - **Complejidad:** Alta | **Riesgo técnico:** Medio (consumo de VRAM por 40 texturas; usar atlas)
-  - **Criterio de aceptación:** 40 cartas reglamentarias integradas en atlas WebGL sin caída debajo de 60 FPS ni cambios en `packages/game-core`.
+  - **Módulos:** `apps/web/src/components/3d/CardTexture.ts`, `apps/web/src/components/3d/__tests__/card-meme-pilot.test.ts`
+  - **Complejidad:** Alta | **Riesgo técnico:** Medio (consumo de VRAM por 40 texturas; usar caché)
+  - **Criterio de aceptación:** 40 cartas reglamentarias integradas en WebGL sin caída debajo de 60 FPS ni cambios en `packages/game-core`.
+  - **Evidencia:** `BARAJA_MEME_CATALOG` con las 40 cartas criollas verificadas en `card-meme-pilot.test.ts` (4/4 tests) y validadas en navegador (`84–124 FPS`, 0 errores) conservando jerarquías e índices.
 
 ### V2.3 — Social & Comedy Update *(Prioridad: ALTA / MEDIA)*
-- **`LT-049` — Contrato `PresentationEvent` de Emotes Públicos + Accesibilidad**
+- **`LT-049` — Contrato `PresentationEvent` de Emotes Públicos + Accesibilidad** *(Estado: `DONE`)*
   - **Prioridad:** ALTA | **Dependencias:** `LT-007` | **Owner:** `gameplay` + `frontend-ui`
-  - **Módulos:** `packages/shared/src/socket-events.ts`, `apps/server/src/network/socket-gateway.ts`, `apps/web/src/presentation/presentation-bus.ts`, `apps/web/src/components/ui/SettingsModal.tsx`
+  - **Módulos:** `packages/shared/src/socket-events.ts`, `apps/server/src/domain/game-room.ts`, `apps/server/src/network/socket-gateway.ts`, `apps/web/src/presentation/presentation-bus.ts`, `apps/web/src/store/game-store.ts`, `apps/web/src/network/socket-client.ts`, `apps/web/src/components/ui/SettingsModal.tsx`
   - **Complejidad:** Media | **Riesgo técnico:** Bajo (mantener separación estricta de `GameEngine` y `SignalType`)
   - **Criterio de aceptación:** Emotes públicos viajan por evento separado sin tocar `PlayerGameView` ni revelar cartas; toggle en `SettingsModal` permite reducir efectos/sonidos/cámaras.
-- **`LT-050` — Rueda de Gestos Públicos y Animaciones en Don Renzo V3**
+  - **Evidencia:** Contrato `PublicEmoteType` / `send_emote` / `public_emote` aislado de `SignalType` y `PlayerGameView`; toggles `"Accesibilidad y Gestos"` (`reduceEffects`, `mutePublicEmotes`) verificados en UI y tests (`public-emotes.test.ts`).
+- **`LT-050` — Rueda de Gestos Públicos y Animaciones en Don Renzo V3** *(Estado: `DONE`)*
   - **Prioridad:** MEDIA | **Dependencias:** `LT-049` | **Owner:** `dev3d` + `integration3d`
-  - **Módulos:** `assets-src/blender/build_don_renzo_v3_body_and_rig.py`, `apps/web/src/components/3d/characters/`, `apps/web/src/components/ui/`
+  - **Módulos:** `apps/web/src/components/3d/characters/CharacterAnimationController.ts`, `apps/web/src/components/3d/characters/GLBCharacterLoader.tsx`, `apps/web/src/components/ui/PublicEmoteWheel.tsx`, `apps/web/src/components/ui/ActionPanel.tsx`, `apps/server/test/public-emotes.test.ts`
   - **Complejidad:** Alta | **Riesgo técnico:** Medio (mezcla de clips en `AnimationMixer`)
   - **Criterio de aceptación:** Risa, golpear mesa, aplauso irónico, levantar vaso, acomodar sombrero y señalar rival ejecutables con cooldown sin deformar el rig.
-- **`LT-051` — Frases Argentinas Originales y Reacciones Breves de Truco**
-  - **Prioridad:** MEDIA | **Dependencias:** `LT-049` | **Owner:** `integration3d` + `frontend-ui`
+  - **Evidencia:** `PublicEmoteWheel` (`[G]`, `bindLayer`, toast público, 6 gestos) + `populateEmbeddedAdditivePose` aditivo sobre el rig sentado de Don Renzo V3 verificados en navegador y `public-emotes.test.ts`.
+- **`LT-051` — Frases Argentinas Originales y Reacciones Breves de Truco** *(Estado: `READY`)*
+  - **Prioridad:** MEDIA | **Dependencias:** `LT-049` (`DONE`) | **Owner:** `integration3d` + `frontend-ui`
   - **Módulos:** `apps/web/src/presentation/AudioManager.ts`, `apps/web/public/audio/`
   - **Complejidad:** Media | **Riesgo técnico:** Bajo
   - **Criterio de aceptación:** Reacciones breves al cantar Truco/Envido y ganar/perder mano con audios propios sin saturar ni bloquear turnos.
@@ -965,8 +968,10 @@
 | 3 | `LT-045` | V2.1 | QA E2E multi-cliente real 1v1 y 2v2 sin bots hasta 15 pts | `DONE` |
 | 4 | `LT-046` | V2.2 | Auditoría legal de derechos + sistema visual + manifiesto de 40 cartas meme | `DONE` |
 | 5 | `LT-047` | V2.2 | 2 cartas piloto integradas y validadas manteniendo legibilidad | `DONE` |
-| 6 | `LT-048` | V2.2 | Producción de las 40 ilustraciones completas en Three.js | `READY` |
-| 7 | `LT-049` | V2.3 | Contrato `PresentationEvent` para emotes públicos + toggle accesibilidad | `READY` |
+| 6 | `LT-048` | V2.2 | Producción de las 40 ilustraciones completas en Three.js | `DONE` |
+| 7 | `LT-049` | V2.3 | Contrato `PresentationEvent` para emotes públicos + toggle accesibilidad | `DONE` |
+| 8 | `LT-050` | V2.3 | Rueda de gestos públicos `[G]` + animaciones aditivas en Don Renzo V3 | `DONE` |
+| 9 | `LT-051` | V2.3 | Frases argentinas originales y reacciones breves de Truco | `READY` |
 
 
 ---

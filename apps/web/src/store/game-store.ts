@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { PlayerGameView, TeammateSignalEvent } from "@liars-truco/shared";
+import { PlayerGameView, PublicEmoteEvent, TeammateSignalEvent } from "@liars-truco/shared";
 
 export interface LobbyPlayer {
   id: string;
@@ -47,6 +47,9 @@ interface GameStoreState {
   isSignalMenuOpen: boolean;
   signalCooldownUntil: number;
   activeTeammateSignal: TeammateSignalEvent | null;
+  isEmoteWheelOpen: boolean;
+  emoteCooldownUntil: number;
+  activePublicEmote: PublicEmoteEvent | null;
   pendingActionId: string | null;
   lastError: string | null;
 
@@ -66,12 +69,16 @@ interface GameStoreState {
   };
   isCharacterModalOpen: boolean;
 
-  // Settings Modal & Graphics
+  // Settings Modal, Graphics & Accessibility
   isSettingsOpen: boolean;
   graphicsSettings: {
     bloom: boolean;
     vignette: boolean;
     highQuality: boolean;
+  };
+  accessibilitySettings: {
+    reduceEffects: boolean;
+    mutePublicEmotes: boolean;
   };
 
   // Navigation Screen (Landing -> Menu -> Game Table)
@@ -103,6 +110,9 @@ interface GameStoreState {
   setSignalMenuOpen: (open: boolean) => void;
   setSignalCooldownUntil: (until: number) => void;
   setTeammateSignal: (signal: TeammateSignalEvent | null) => void;
+  setEmoteWheelOpen: (open: boolean) => void;
+  setEmoteCooldownUntil: (until: number) => void;
+  setActivePublicEmote: (emote: PublicEmoteEvent | null) => void;
   setCurrentLook: (look: { row: number; col: number }) => void;
   setPlayerLook: (playerId: string, look: { row: number; col: number }) => void;
   setPendingActionId: (actionId: string | null) => void;
@@ -113,6 +123,7 @@ interface GameStoreState {
   setCharacterModalOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setGraphicsSettings: (settings: Partial<{ bloom: boolean; vignette: boolean; highQuality: boolean }>) => void;
+  setAccessibilitySettings: (settings: Partial<{ reduceEffects: boolean; mutePublicEmotes: boolean }>) => void;
   resetGame: () => void;
 }
 
@@ -133,6 +144,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
   isSignalMenuOpen: false,
   signalCooldownUntil: 0,
   activeTeammateSignal: null,
+  isEmoteWheelOpen: false,
+  emoteCooldownUntil: 0,
+  activePublicEmote: null,
   pendingActionId: null,
   lastError: null,
 
@@ -154,6 +168,10 @@ export const useGameStore = create<GameStoreState>((set) => ({
     bloom: true,
     vignette: true,
     highQuality: true
+  },
+  accessibilitySettings: {
+    reduceEffects: false,
+    mutePublicEmotes: false
   },
 
   currentScreen: "LANDING",
@@ -180,6 +198,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setSignalMenuOpen: (isSignalMenuOpen) => set({ isSignalMenuOpen }),
   setSignalCooldownUntil: (signalCooldownUntil) => set({ signalCooldownUntil }),
   setTeammateSignal: (activeTeammateSignal) => set({ activeTeammateSignal }),
+  setEmoteWheelOpen: (isEmoteWheelOpen) => set({ isEmoteWheelOpen }),
+  setEmoteCooldownUntil: (emoteCooldownUntil) => set({ emoteCooldownUntil }),
+  setActivePublicEmote: (activePublicEmote) => set({ activePublicEmote }),
   setCurrentLook: (currentLook) => set({ currentLook }),
   setPlayerLook: (playerId, look) =>
     set((prev) => ({
@@ -202,6 +223,10 @@ export const useGameStore = create<GameStoreState>((set) => ({
     set((prev) => ({
       graphicsSettings: { ...prev.graphicsSettings, ...settings }
     })),
+  setAccessibilitySettings: (settings) =>
+    set((prev) => ({
+      accessibilitySettings: { ...prev.accessibilitySettings, ...settings }
+    })),
   resetGame: () =>
     set({
       roomId: null,
@@ -211,6 +236,8 @@ export const useGameStore = create<GameStoreState>((set) => ({
       selectedCardId: null,
       isSignalMenuOpen: false,
       activeTeammateSignal: null,
+      isEmoteWheelOpen: false,
+      activePublicEmote: null,
       pendingActionId: null,
       lastError: null,
       chatMessages: [],

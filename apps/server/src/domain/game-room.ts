@@ -11,7 +11,12 @@ import {
   TeamId,
   TrucoEngine
 } from "@liars-truco/shared";
-import { SignalType, TeammateSignalEvent } from "@liars-truco/shared";
+import {
+  PublicEmoteEvent,
+  PublicEmoteType,
+  SignalType,
+  TeammateSignalEvent
+} from "@liars-truco/shared";
 import { BotPlayer } from "./bot-player.js";
 
 export interface ConnectedPlayer {
@@ -44,8 +49,10 @@ export class GameRoom {
   private commandQueue: Promise<unknown> = Promise.resolve();
   private readonly processedActionIds: Set<string> = new Set();
   private readonly signalTimestamps: Map<PlayerId, number> = new Map();
+  private readonly emoteTimestamps: Map<PlayerId, number> = new Map();
   private roundAdvanceTimer: NodeJS.Timeout | null = null;
   private static readonly SIGNAL_COOLDOWN_MS = 3000;
+  private static readonly EMOTE_COOLDOWN_MS = 2500;
 
   constructor(roomId: string, code: string, config: MatchConfig) {
     this.roomId = roomId;
@@ -226,6 +233,36 @@ export class GameRoom {
         signal,
         timestamp: now
       }
+    };
+  }
+
+  public handlePublicEmote(
+    senderPlayerId: PlayerId,
+    emote: PublicEmoteType
+  ): PublicEmoteEvent {
+    if (this.status !== "PLAYING" || !this.engine) {
+      throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Match is not in active play");
+    }
+
+    const sender = this.players.find(p => p.id === senderPlayerId);
+    if (!sender) {
+      throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Sender not found");
+    }
+
+    const now = Date.now();
+    const lastEmote = this.emoteTimestamps.get(senderPlayerId) || 0;
+    if (now - lastEmote < GameRoom.EMOTE_COOLDOWN_MS) {
+      throw new GameError(GameErrorCode.INVALID_CALL, "Emote cooldown is active.");
+    }
+    this.emoteTimestamps.set(senderPlayerId, now);
+
+    return {
+      id: `emote_${now}_${sender.seat}`,
+      senderPlayerId: sender.id,
+      senderDisplayName: sender.displayName,
+      seat: sender.seat,
+      emote,
+      timestamp: now
     };
   }
 

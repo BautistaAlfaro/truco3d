@@ -89,4 +89,27 @@ export interface ChatMessageEvent {
   readonly isSystem: boolean;
 }
 
+export enum PublicEmoteType {
+  LAUGH = "LAUGH",
+  TABLE_SLAM = "TABLE_SLAM",
+  IRONIC_APPLAUSE = "IRONIC_APPLAUSE",
+  RAISE_GLASS = "RAISE_GLASS",
+  TIP_HAT = "TIP_HAT",
+  POINT_RIVAL = "POINT_RIVAL"
+}
+
+export const SendEmotePayloadSchema = z.object({
+  emote: z.nativeEnum(PublicEmoteType)
+});
+export type SendEmotePayload = z.infer<typeof SendEmotePayloadSchema>;
+
+export interface PublicEmoteEvent {
+  readonly id: string;
+  readonly senderPlayerId: string;
+  readonly senderDisplayName: string;
+  readonly seat: number;
+  readonly emote: PublicEmoteType;
+  readonly timestamp: number;
+}
+
 

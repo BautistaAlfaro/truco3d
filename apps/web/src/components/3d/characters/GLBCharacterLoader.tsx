@@ -4,12 +4,13 @@ import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "re
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useAnimations } from "@react-three/drei";
 import * as THREE from "three";
-import { SignalType, Suit } from "@liars-truco/shared";
+import { PublicEmoteType, SignalType, Suit } from "@liars-truco/shared";
 import { Card3D } from "../Card3D";
 import { CharacterType, HumanoidCharacter } from "./HumanoidCharacter";
 import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 import {
+  AdditiveEmotePose,
   CharacterAnimationController,
   CharacterMotionState,
   SkeletonRigRefs
@@ -96,6 +97,14 @@ const GLBMeshRenderer: React.FC<{
   });
   const headYawOffsetRef = useRef(0);
   const headPitchOffsetRef = useRef(0);
+  const additiveEmotePoseRef = useRef<AdditiveEmotePose>({
+    headPitch: 0,
+    headYaw: 0,
+    chestPitch: 0,
+    rightArmX: 0,
+    rightArmZ: 0,
+    rightForearmX: 0
+  });
 
   const animController = useMemo(() => new CharacterAnimationController(), []);
 
@@ -429,6 +438,31 @@ const GLBMeshRenderer: React.FC<{
       handleOutcome(data.winnerTeamId);
     });
 
+    const emoteMotionMap: Record<PublicEmoteType, CharacterMotionState> = {
+      [PublicEmoteType.LAUGH]: CharacterMotionState.EMOTE_LAUGH,
+      [PublicEmoteType.TABLE_SLAM]: CharacterMotionState.EMOTE_TABLE_SLAM,
+      [PublicEmoteType.IRONIC_APPLAUSE]: CharacterMotionState.EMOTE_IRONIC_APPLAUSE,
+      [PublicEmoteType.RAISE_GLASS]: CharacterMotionState.EMOTE_RAISE_GLASS,
+      [PublicEmoteType.TIP_HAT]: CharacterMotionState.EMOTE_TIP_HAT,
+      [PublicEmoteType.POINT_RIVAL]: CharacterMotionState.EMOTE_POINT_RIVAL
+    };
+
+    const unsubEmote = presentationBus.on("PUBLIC_EMOTE", (data) => {
+      if (useGameStore.getState().accessibilitySettings.reduceEffects) return;
+
+      if (data.senderPlayerId === playerId) {
+        const motionState = emoteMotionMap[data.emote] ?? CharacterMotionState.EMOTE_LAUGH;
+        animController.triggerState(motionState, 1600);
+        reactionMorphUntilRef.current = {
+          smirk: data.emote === PublicEmoteType.LAUGH || data.emote === PublicEmoteType.IRONIC_APPLAUSE ? 0.95 : 0.65,
+          browRaise: data.emote === PublicEmoteType.POINT_RIVAL || data.emote === PublicEmoteType.TIP_HAT ? 0.75 : 0.3,
+          expiresAt: performance.now() + 1600
+        };
+      } else {
+        animController.lookAtOpponent(0, 1200);
+      }
+    });
+
     return () => {
       unsubCard();
       unsubTruco();
@@ -436,6 +470,7 @@ const GLBMeshRenderer: React.FC<{
       unsubTurn();
       unsubRound();
       unsubMatch();
+      unsubEmote();
     };
   }, [playerId, teamId, animController, triggerEmbeddedClip]);
 
@@ -464,9 +499,24 @@ const GLBMeshRenderer: React.FC<{
         headYawOffsetRef.current = THREE.MathUtils.lerp(headYawOffsetRef.current, targetYaw, lookAlpha);
         headPitchOffsetRef.current = THREE.MathUtils.lerp(headPitchOffsetRef.current, targetPitch, lookAlpha);
 
+        const additivePose = additiveEmotePoseRef.current;
+        const hasAdditiveEmote = animController.populateEmbeddedAdditivePose(pt, additivePose);
+
         if (rigRefs.current.head) {
-          rigRefs.current.head.rotation.y += headYawOffsetRef.current;
-          rigRefs.current.head.rotation.x += headPitchOffsetRef.current;
+          rigRefs.current.head.rotation.y += headYawOffsetRef.current + (hasAdditiveEmote ? additivePose.headYaw : 0);
+          rigRefs.current.head.rotation.x += headPitchOffsetRef.current + (hasAdditiveEmote ? additivePose.headPitch : 0);
+        }
+        if (hasAdditiveEmote) {
+          if (rigRefs.current.chest) {
+            rigRefs.current.chest.rotation.x += additivePose.chestPitch;
+          }
+          if (rigRefs.current.rightUpperArm) {
+            rigRefs.current.rightUpperArm.rotation.x += additivePose.rightArmX;
+            rigRefs.current.rightUpperArm.rotation.z += additivePose.rightArmZ;
+          }
+          if (rigRefs.current.rightForearm) {
+            rigRefs.current.rightForearm.rotation.x += additivePose.rightForearmX;
+          }
         }
         // Subtle desynced ear & tail twitch over Sitting idle
         if (extraRigRefs.current.earL) {

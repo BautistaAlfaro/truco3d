@@ -11,6 +11,7 @@ import { RoundOutcomeBanner } from "../components/ui/RoundOutcomeBanner";
 import { RussianRouletteOverlay } from "../components/ui/RussianRouletteOverlay";
 import { ScoreBoard } from "../components/ui/ScoreBoard";
 import { SignalRadialMenu } from "../components/ui/SignalRadialMenu";
+import { PublicEmoteWheel } from "../components/ui/PublicEmoteWheel";
 import { TeammateSignalNotification } from "../components/ui/TeammateSignalNotification";
 import { SettingsModal } from "../components/ui/SettingsModal";
 import { PovSwitcher } from "../components/ui/PovSwitcher";
@@ -65,6 +66,7 @@ export default function HomePage() {
           <ActionPanel />
           <ChatSidebar />
           <SignalRadialMenu />
+          <PublicEmoteWheel />
           <TeammateSignalNotification />
           <RussianRouletteOverlay />
         </>

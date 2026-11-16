@@ -10,6 +10,7 @@ import {
   PlayCardPayloadSchema,
   PlayerLookPayloadSchema,
   SendChatPayloadSchema,
+  SendEmotePayloadSchema,
   SendSignalPayloadSchema,
   SignalType
 } from "@liars-truco/shared";
@@ -433,6 +434,49 @@ export class SocketGateway {
         this.io.to(session.roomId).emit("chat_message", messageEvent);
       } catch {
         // Ignore invalid chat packet
+      }
+    });
+
+    // 6.3 Public Table Emotes (Presentation-only, zero GameEngine / hand mutation)
+    socket.on("send_emote", (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const session = this.socketSessions.get(socket.id);
+        if (!session) {
+          if (ack) {
+            ack({
+              success: false,
+              code: GameErrorCode.PLAYER_NOT_FOUND,
+              message: "No active session for socket"
+            });
+          }
+          return;
+        }
+
+        const room = this.roomManager.findRoom(session.roomId);
+        if (!room) {
+          if (ack) {
+            ack({
+              success: false,
+              code: GameErrorCode.ROOM_NOT_FOUND,
+              message: "Room not found"
+            });
+          }
+          return;
+        }
+
+        const parsed = SendEmotePayloadSchema.parse(payload);
+        const event = room.handlePublicEmote(session.playerId, parsed.emote);
+
+        this.io.to(room.roomId).emit("public_emote", event);
+        if (ack) ack({ success: true, event });
+      } catch (err: any) {
+        if (ack) {
+          ack({
+            success: false,
+            code: err instanceof GameError ? err.code : GameErrorCode.INVALID_CALL,
+            message: err.message
+          });
+        }
       }
     });
 

@@ -37,7 +37,15 @@ export enum CharacterMotionState {
 
   // 7. Resultados y Reacciones
   WIN_CELEBRATE = "WIN_CELEBRATE",
-  LOSE_DISAPPOINT = "LOSE_DISAPPOINT"
+  LOSE_DISAPPOINT = "LOSE_DISAPPOINT",
+
+  // 8. Gestos Públicos (LT-050)
+  EMOTE_LAUGH = "EMOTE_LAUGH",
+  EMOTE_TABLE_SLAM = "EMOTE_TABLE_SLAM",
+  EMOTE_IRONIC_APPLAUSE = "EMOTE_IRONIC_APPLAUSE",
+  EMOTE_RAISE_GLASS = "EMOTE_RAISE_GLASS",
+  EMOTE_TIP_HAT = "EMOTE_TIP_HAT",
+  EMOTE_POINT_RIVAL = "EMOTE_POINT_RIVAL"
 }
 
 export interface SkeletonRigRefs {
@@ -53,6 +61,15 @@ export interface SkeletonRigRefs {
   rightLowerLeg: THREE.Object3D | null;
 }
 
+export interface AdditiveEmotePose {
+  headPitch: number;
+  headYaw: number;
+  chestPitch: number;
+  rightArmX: number;
+  rightArmZ: number;
+  rightForearmX: number;
+}
+
 export class CharacterAnimationController {
   private currentState: CharacterMotionState = CharacterMotionState.SIT_IDLE_HOLDING_CARDS;
   private stateStartTime: number = performance.now();
@@ -66,6 +83,79 @@ export class CharacterAnimationController {
     this.currentState = state;
     this.stateStartTime = performance.now();
     this.transientDuration = durationMs;
+  }
+
+  public hasActiveTransient(): boolean {
+    return this.transientDuration > 0 && performance.now() - this.stateStartTime < this.transientDuration;
+  }
+
+  /**
+   * Computes smooth additive bone offsets over an embedded Sitting AnimationClip
+   * without overwriting Rigify base Euler orientations or the left-hand card grip.
+   */
+  public populateEmbeddedAdditivePose(pt: number, out: AdditiveEmotePose): boolean {
+    out.headPitch = 0;
+    out.headYaw = 0;
+    out.chestPitch = 0;
+    out.rightArmX = 0;
+    out.rightArmZ = 0;
+    out.rightForearmX = 0;
+
+    if (this.transientDuration <= 0) return false;
+    const elapsed = performance.now() - this.stateStartTime;
+    if (elapsed < 0 || elapsed >= this.transientDuration) return false;
+
+    const progress = elapsed / this.transientDuration;
+    const env = Math.sin(progress * Math.PI);
+
+    switch (this.currentState) {
+      case CharacterMotionState.EMOTE_LAUGH:
+        out.headPitch = (-0.14 - Math.abs(Math.sin(pt * 14)) * 0.12) * env;
+        out.chestPitch = (0.14 + Math.sin(pt * 14) * 0.05) * env;
+        out.rightArmX = 0.22 * env;
+        out.rightForearmX = -0.32 * env;
+        return true;
+
+      case CharacterMotionState.EMOTE_TABLE_SLAM: {
+        const tSlam = progress < 0.35 ? progress / 0.35 : Math.max(0, 1 - (progress - 0.35) / 0.65);
+        out.chestPitch = -0.25 * tSlam;
+        out.rightArmX = -0.42 * tSlam;
+        out.rightForearmX = 0.26 * tSlam;
+        return true;
+      }
+
+      case CharacterMotionState.EMOTE_IRONIC_APPLAUSE:
+        out.headYaw = 0.12 * env;
+        out.rightArmX = -0.35 * env;
+        out.rightArmZ = Math.sin(pt * 16) * 0.16 * env;
+        out.rightForearmX = -0.34 * env;
+        return true;
+
+      case CharacterMotionState.EMOTE_RAISE_GLASS:
+        out.headPitch = -0.12 * env;
+        out.rightArmX = -0.45 * env;
+        out.rightArmZ = -0.14 * env;
+        out.rightForearmX = -0.4 * env;
+        return true;
+
+      case CharacterMotionState.EMOTE_TIP_HAT:
+        out.headPitch = 0.12 * env;
+        out.headYaw = 0.1 * env;
+        out.rightArmX = -0.42 * env;
+        out.rightForearmX = -0.48 * env;
+        return true;
+
+      case CharacterMotionState.EMOTE_POINT_RIVAL:
+        out.chestPitch = -0.18 * env;
+        out.headPitch = -0.06 * env;
+        out.rightArmX = -0.5 * env;
+        out.rightArmZ = 0.12 * env;
+        out.rightForearmX = 0.3 * env;
+        return true;
+
+      default:
+        return false;
+    }
   }
 
   public lookAtTarget(yaw: number, pitch: number, durationMs: number = 1200): void {
@@ -162,6 +252,13 @@ export class CharacterAnimationController {
       } else if (activeMotion === CharacterMotionState.LOSE_DISAPPOINT) {
         yaw = Math.sin(pt * 4.5) * 0.16; // Disappointed slow shake
         pitch += 0.22; // Hanging head
+      } else if (activeMotion === CharacterMotionState.EMOTE_LAUGH) {
+        pitch -= 0.18 + Math.abs(Math.sin(pt * 14)) * 0.14;
+      } else if (activeMotion === CharacterMotionState.EMOTE_TIP_HAT) {
+        pitch += 0.14;
+        yaw += 0.1;
+      } else if (activeMotion === CharacterMotionState.EMOTE_POINT_RIVAL) {
+        pitch -= 0.04;
       }
 
       rig.head.rotation.y = THREE.MathUtils.lerp(rig.head.rotation.y, yaw, 0.14);
@@ -181,6 +278,12 @@ export class CharacterAnimationController {
         chestLean = 0.1; // Puffed chest
       } else if (activeMotion === CharacterMotionState.LOSE_DISAPPOINT) {
         chestLean = -0.2; // Slumped defeat
+      } else if (activeMotion === CharacterMotionState.EMOTE_LAUGH) {
+        chestLean = 0.16 + Math.sin(pt * 14) * 0.06;
+      } else if (activeMotion === CharacterMotionState.EMOTE_TABLE_SLAM) {
+        chestLean = -0.38;
+      } else if (activeMotion === CharacterMotionState.EMOTE_POINT_RIVAL) {
+        chestLean = -0.22;
       }
 
       rig.chest.rotation.x = THREE.MathUtils.lerp(
@@ -278,6 +381,56 @@ export class CharacterAnimationController {
           rightArmZ = -0.8;
           leftForearmY = 0.4;
           rightForearmY = -0.4;
+          break;
+        }
+
+        case CharacterMotionState.EMOTE_LAUGH: {
+          rightArmX = -0.45 + Math.sin(pt * 12) * 0.15;
+          rightArmZ = -0.8;
+          rightForearmY = -1.3;
+          break;
+        }
+
+        case CharacterMotionState.EMOTE_TABLE_SLAM: {
+          const progress = Math.min(1, elapsedSinceTrigger / Math.max(1, this.transientDuration));
+          const tSlam = progress < 0.35 ? progress / 0.35 : Math.max(0, 1 - (progress - 0.35) / 0.65);
+          rightArmZ = THREE.MathUtils.lerp(-1.15, 0.15, tSlam);
+          rightArmX = THREE.MathUtils.lerp(0.0, -1.05, tSlam);
+          rightForearmY = THREE.MathUtils.lerp(-0.95, 0.3, tSlam);
+          break;
+        }
+
+        case CharacterMotionState.EMOTE_IRONIC_APPLAUSE: {
+          const clap = Math.sin(pt * 16) * 0.25;
+          leftArmX = -0.65;
+          rightArmX = -0.65;
+          leftArmZ = 0.4 + clap;
+          rightArmZ = -0.4 - clap;
+          leftForearmY = 1.1;
+          rightForearmY = -1.1;
+          break;
+        }
+
+        case CharacterMotionState.EMOTE_RAISE_GLASS: {
+          rightArmX = -0.95;
+          rightArmZ = -0.45;
+          rightArmY = -0.25;
+          rightForearmY = -1.35;
+          break;
+        }
+
+        case CharacterMotionState.EMOTE_TIP_HAT: {
+          rightArmX = -1.1;
+          rightArmZ = -0.75;
+          rightForearmY = -1.75;
+          break;
+        }
+
+        case CharacterMotionState.EMOTE_POINT_RIVAL: {
+          rightArmX = -1.25;
+          rightArmZ = -0.2;
+          rightArmY = 0.05;
+          rightForearmY = -0.1;
           break;
         }
 

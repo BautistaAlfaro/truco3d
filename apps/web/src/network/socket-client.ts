@@ -6,12 +6,15 @@ import {
   GameDomainEvent,
   GameErrorCode,
   PlayerGameView,
+  PublicEmoteEvent,
+  PublicEmoteType,
   SignalType,
   TeammateSignalEvent,
   TrucoCall
 } from "@liars-truco/shared";
 import { LobbyInfo, useGameStore } from "../store/game-store";
 import { trackEvent } from "../lib/analytics";
+import { presentationBus } from "../presentation/presentation-bus";
 
 const SESSION_STORAGE_KEY = "liars_truco_session";
 
@@ -120,6 +123,7 @@ class SocketClient {
   private socket: Socket | null = null;
   private readonly serverUrl: string;
   private readonly signalTimers: Set<ReturnType<typeof setTimeout>> = new Set();
+  private readonly emoteTimers: Set<ReturnType<typeof setTimeout>> = new Set();
   private readonly pendingClearTimers: Set<ReturnType<typeof setTimeout>> = new Set();
 
   constructor() {
@@ -130,6 +134,8 @@ class SocketClient {
   private clearActiveTimers(): void {
     this.signalTimers.forEach((timerId) => clearTimeout(timerId));
     this.signalTimers.clear();
+    this.emoteTimers.forEach((timerId) => clearTimeout(timerId));
+    this.emoteTimers.clear();
     this.pendingClearTimers.forEach((timerId) => clearTimeout(timerId));
     this.pendingClearTimers.clear();
   }
@@ -289,6 +295,23 @@ class SocketClient {
         }
       }, 1200);
       this.signalTimers.add(timerId);
+    });
+
+    this.socket.on("public_emote", (event: PublicEmoteEvent) => {
+      const store = useGameStore.getState();
+      if (store.accessibilitySettings.mutePublicEmotes) return;
+
+      store.setActivePublicEmote(event);
+      presentationBus.emit("PUBLIC_EMOTE", event);
+
+      const timerId = setTimeout(() => {
+        this.emoteTimers.delete(timerId);
+        const current = useGameStore.getState().activePublicEmote;
+        if (current && current.id === event.id) {
+          useGameStore.getState().setActivePublicEmote(null);
+        }
+      }, 2400);
+      this.emoteTimers.add(timerId);
     });
 
     this.socket.on("player_look_changed", (data: { playerId: string; row: number; col: number }) => {
@@ -532,6 +555,17 @@ class SocketClient {
     const s = this.connect();
     s.emit("send_signal", { signal }, (res: SignalResponse) => {
       if (!res.success) {
+        useGameStore.getState().setLastError(res.message);
+      }
+    });
+  }
+
+  public sendEmote(emote: PublicEmoteType): void {
+    const s = this.connect();
+    s.emit("send_emote", { emote }, (res: SignalResponse) => {
+      if (res?.success) {
+        useGameStore.getState().setEmoteCooldownUntil(Date.now() + 2500);
+      } else if (res?.message) {
         useGameStore.getState().setLastError(res.message);
       }
     });

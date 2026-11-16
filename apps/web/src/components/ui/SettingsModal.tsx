@@ -11,6 +11,8 @@ export const SettingsModal: React.FC = () => {
   const setSettingsOpen = useGameStore((s) => s.setSettingsOpen);
   const graphicsSettings = useGameStore((s) => s.graphicsSettings);
   const setGraphicsSettings = useGameStore((s) => s.setGraphicsSettings);
+  const accessibilitySettings = useGameStore((s) => s.accessibilitySettings);
+  const setAccessibilitySettings = useGameStore((s) => s.setAccessibilitySettings);
 
   const [volumes, setVolumes] = useState<Record<AudioBusType, number>>({
     MASTER: 0.85,
@@ -57,6 +59,7 @@ export const SettingsModal: React.FC = () => {
     setMemeVolume(0.38);
     audioManager.setMemeVolume(0.38);
     setGraphicsSettings({ bloom: true, vignette: true, highQuality: true });
+    setAccessibilitySettings({ reduceEffects: false, mutePublicEmotes: false });
   };
 
   return (
@@ -255,6 +258,46 @@ export const SettingsModal: React.FC = () => {
                   checked={opt.checked}
                   onChange={(e) =>
                     setGraphicsSettings({ [opt.key]: e.target.checked })
+                  }
+                  className="accent-[#0f3b28] w-4 h-4 rounded cursor-pointer"
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
+        {/* Accessibility & Public Emotes Section */}
+        <div className="mt-4 pt-3 border-t border-[#c59b4f]/25 space-y-2.5">
+          <h3 className="text-[11px] uppercase font-mono tracking-[0.2em] text-[#c59b4f] font-bold">
+            Accesibilidad y Gestos
+          </h3>
+
+          <div className="space-y-2">
+            {(
+              [
+                {
+                  key: "reduceEffects",
+                  label: "Reducir Efectos de Cámara y Animación",
+                  checked: accessibilitySettings.reduceEffects
+                },
+                {
+                  key: "mutePublicEmotes",
+                  label: "Silenciar Gestos Públicos de Mesa",
+                  checked: accessibilitySettings.mutePublicEmotes
+                }
+              ] as const
+            ).map((opt) => (
+              <label
+                key={opt.key}
+                {...checkedAttrs(opt.checked)}
+                className="flex items-center justify-between p-2.5 rounded-xl pulperia-card-inset cursor-pointer hover:border-[#c59b4f]/55 transition"
+              >
+                <span className="text-xs text-[#f3e6cc]">{opt.label}</span>
+                <input
+                  type="checkbox"
+                  checked={opt.checked}
+                  onChange={(e) =>
+                    setAccessibilitySettings({ [opt.key]: e.target.checked })
                   }
                   className="accent-[#0f3b28] w-4 h-4 rounded cursor-pointer"
                 />

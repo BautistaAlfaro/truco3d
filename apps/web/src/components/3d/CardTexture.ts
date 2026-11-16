@@ -17,7 +17,15 @@ const SUIT_META: Record<
   [Suit.COPA]: { label: "COPAS", primary: "#991b1b", accent: "#d4a64a", dark: "#5c1111" }
 };
 
-export type PilotMemeMotif = "parrilla" | "mate";
+export type MemeMotif =
+  | "parrilla"
+  | "mate"
+  | "fernet"
+  | "empanadas"
+  | "pulperia"
+  | "humo";
+
+export type PilotMemeMotif = MemeMotif;
 
 export interface MemeCardSpec {
   readonly key: string;
@@ -25,30 +33,86 @@ export interface MemeCardSpec {
   readonly value: Card["value"];
   readonly title: string;
   readonly caption: string;
-  readonly motif: PilotMemeMotif;
+  readonly motif: MemeMotif;
   readonly legalVerified: true;
 }
 
+function memeEntry(
+  suit: Suit,
+  value: Card["value"],
+  title: string,
+  caption: string,
+  motif: MemeMotif
+): [string, MemeCardSpec] {
+  const key = `${suit}_${value}`;
+  return [key, { key, suit, value, title, caption, motif, legalVerified: true }];
+}
+
+export const BARAJA_MEME_CATALOG: Record<string, MemeCardSpec> = Object.fromEntries([
+  // Espadas (2 Pinta breaks)
+  memeEntry(Suit.ESPADA, 1, "EL REY DEL ASADO", "No perdona ni el vacío", "parrilla"),
+  memeEntry(Suit.ESPADA, 7, "AS DE MANGA LARGA", "Viene directo del poncho", "humo"),
+  memeEntry(Suit.ESPADA, 3, "TRES EMPANADAS", "Miseria con orgullo", "empanadas"),
+  memeEntry(Suit.ESPADA, 2, "DOBLE FILO", "Corta por los dos lados", "parrilla"),
+  memeEntry(Suit.ESPADA, 12, "REY DEL MOSTRADOR", "Fía hoy, cobra mañana", "pulperia"),
+  memeEntry(Suit.ESPADA, 11, "CABALLO AL TROTE", "Llega tarde pero llega", "pulperia"),
+  memeEntry(Suit.ESPADA, 10, "SOTA DE GUARDIA", "Ojo que te están midiendo", "humo"),
+  memeEntry(Suit.ESPADA, 6, "SEIS DE LA MADRUGADA", "Última ronda del bar", "fernet"),
+  memeEntry(Suit.ESPADA, 5, "CINCO MINUTOS MÁS", "Ya te juego, bancá", "humo"),
+  memeEntry(Suit.ESPADA, 4, "CUATRO DE COPAS TRISTE", "Sirve solo pa' mentir", "humo"),
+
+  // Bastos (3 Pinta breaks)
+  memeEntry(Suit.BASTO, 1, "GARROTE CRIOLLO", "Canta primero, pregunta después", "parrilla"),
+  memeEntry(Suit.BASTO, 3, "TRES MATES AL HILO", "Calienta hasta la pava", "mate"),
+  memeEntry(Suit.BASTO, 2, "DOS MANOS EN LA MASA", "Algo se trae entre cejas", "empanadas"),
+  memeEntry(Suit.BASTO, 12, "CAPATAZ DE ESTANCIA", "Acá se juega sin miedo", "pulperia"),
+  memeEntry(Suit.BASTO, 11, "DOMADOR NOCTURNO", "Aguanta cualquier retruco", "pulperia"),
+  memeEntry(Suit.BASTO, 10, "PEÓN DE CONFIANZA", "Hace la seña callado", "humo"),
+  memeEntry(Suit.BASTO, 7, "SIETE BRAVO FALSO", "Parece mucho y pesa poco", "humo"),
+  memeEntry(Suit.BASTO, 6, "PALO DE GALLINERO", "Sirve si venís sin nada", "pulperia"),
+  memeEntry(Suit.BASTO, 5, "RAMITA SECA", "Mejor guardala para el fuego", "parrilla"),
+  memeEntry(Suit.BASTO, 4, "ESCARBADIENTE", "Ni para el envido alcanza", "empanadas"),
+
+  // Oros (0 Pinta breaks)
+  memeEntry(Suit.ORO, 7, "YERBA DE PRIMERA", "Nunca se lava", "mate"),
+  memeEntry(Suit.ORO, 3, "TRES POROTITOS", "Todo suma en la tabla", "pulperia"),
+  memeEntry(Suit.ORO, 2, "CARA O CECA", "El que arriesga no gana", "humo"),
+  memeEntry(Suit.ORO, 1, "MONEDA DE BRONCE", "Brilla lindo, pierde en primera", "pulperia"),
+  memeEntry(Suit.ORO, 12, "DUEÑO DE LA PULPERÍA", "La casa siempre cobra", "pulperia"),
+  memeEntry(Suit.ORO, 11, "VIAJANTE CON PLATA", "Paga la vuelta entera", "fernet"),
+  memeEntry(Suit.ORO, 10, "MOZO VIVO", "Trae el pingüino lleno", "fernet"),
+  memeEntry(Suit.ORO, 6, "CAMBIO CHICO", "Vuelto en caramelos", "pulperia"),
+  memeEntry(Suit.ORO, 5, "CINCO PESOS VIEJOS", "Valía más el papel", "humo"),
+  memeEntry(Suit.ORO, 4, "FICHA DE PLÁSTICO", "Puro humo dorado", "humo"),
+
+  // Copas (1 Pinta break)
+  memeEntry(Suit.COPA, 3, "FERNET BIEN FRÍO", "70/30 de manual", "fernet"),
+  memeEntry(Suit.COPA, 2, "BRINDIS DE DESEMPATE", "Parda la primera, se define", "fernet"),
+  memeEntry(Suit.COPA, 1, "EL ÚLTIMO FONDO", "Parece bravo y se pincha", "fernet"),
+  memeEntry(Suit.COPA, 12, "SOMMELIER DE DAMAJUANA", "Cosecha del mostrador", "pulperia"),
+  memeEntry(Suit.COPA, 11, "EL QUE NO TOMA Y CANTA", "Se hace el serio y tiene 20", "mate"),
+  memeEntry(Suit.COPA, 10, "PARROQUIANO FIEL", "De acá no me sacan", "pulperia"),
+  memeEntry(Suit.COPA, 7, "SIETE MENTIROSO", "Un buen treinta y tres fingido", "humo"),
+  memeEntry(Suit.COPA, 6, "SIFÓN VACÍO", "Hace ruido nomás", "fernet"),
+  memeEntry(Suit.COPA, 5, "COPITA DE LICOR", "Para bajar la derrota", "fernet"),
+  memeEntry(Suit.COPA, 4, "VASO DE AGUA TIBIA", "El famoso cuatro de copas", "humo")
+]);
+
 export const PILOT_MEME_CARDS: Record<string, MemeCardSpec> = {
-  ESPADA_1: {
-    key: "ESPADA_1",
-    suit: Suit.ESPADA,
-    value: 1,
-    title: "EL REY DEL ASADO",
-    caption: "No perdona ni el vacío",
-    motif: "parrilla",
-    legalVerified: true
-  },
-  ORO_7: {
-    key: "ORO_7",
-    suit: Suit.ORO,
-    value: 7,
-    title: "YERBA DE PRIMERA",
-    caption: "Nunca se lava",
-    motif: "mate",
-    legalVerified: true
-  }
+  ESPADA_1: BARAJA_MEME_CATALOG.ESPADA_1,
+  ORO_7: BARAJA_MEME_CATALOG.ORO_7
 };
+
+/** Return the full Baraja Meme specification for any valid 40-card Spanish deck entry. */
+export function getMemeCardSpec(card: Card): MemeCardSpec | null {
+  const key = `${card.suit}_${card.value}`;
+  return BARAJA_MEME_CATALOG[key] ?? null;
+}
+
+/** Whether the card belongs to the complete 40-card Baraja Meme deck. */
+export function isMemeCard(card: Card): boolean {
+  return getMemeCardSpec(card) !== null;
+}
 
 /** Return the Baraja Meme specification when a card is part of the approved pilot deck. */
 export function getPilotMemeCardSpec(card: Card): MemeCardSpec | null {
@@ -458,7 +522,134 @@ function drawMateArtwork(ctx: CanvasRenderingContext2D, cx: number, cy: number) 
   ctx.fill();
 }
 
-function drawPilotMemeCardArtwork(
+function drawFernetArtwork(ctx: CanvasRenderingContext2D, cx: number, cy: number, card: Card) {
+  // Amber bar halo
+  const halo = ctx.createRadialGradient(cx, cy, 10, cx, cy, 106);
+  halo.addColorStop(0, "rgba(245, 158, 11, 0.36)");
+  halo.addColorStop(1, "rgba(28, 25, 23, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 106, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tall cut tumbler with 70/30 herbal beverage & cream foam collar
+  ctx.fillStyle = "#1c1009";
+  ctx.strokeStyle = "#d4a853";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx - 42, cy - 56);
+  ctx.lineTo(cx + 42, cy - 56);
+  ctx.lineTo(cx + 30, cy + 72);
+  ctx.lineTo(cx - 30, cy + 72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Amber-gold foam crest & ice cubes
+  ctx.fillStyle = "#e7d3b0";
+  ctx.fillRect(cx - 38, cy - 50, 76, 22);
+  ctx.fillStyle = "rgba(226, 232, 240, 0.45)";
+  ctx.fillRect(cx - 22, cy - 22, 18, 18);
+  ctx.fillRect(cx + 6, cy - 10, 16, 16);
+
+  // Overlapping primary suit badge
+  drawSuitIcon(ctx, card.suit, cx, cy + 28, 92);
+}
+
+function drawEmpanadasArtwork(ctx: CanvasRenderingContext2D, cx: number, cy: number, card: Card) {
+  // Warm rustic wood platter
+  ctx.fillStyle = "#5c2e14";
+  ctx.strokeStyle = "#d4a853";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 26, 94, 48, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Golden baked empanada repulgue arcs
+  for (const [ex, ey, er] of [
+    [-40, 18, -0.22],
+    [40, 18, 0.22],
+    [0, 34, 0]
+  ]) {
+    ctx.save();
+    ctx.translate(cx + ex, cy + ey);
+    ctx.rotate(er);
+    ctx.fillStyle = "#d97706";
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 8, 30, Math.PI, 0, false);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Framing suit crest
+  drawSuitIcon(ctx, card.suit, cx, cy - 36, 96);
+}
+
+function drawPulperiaArtwork(ctx: CanvasRenderingContext2D, cx: number, cy: number, card: Card) {
+  // Etched oak tavern arch & warm brass lantern rays
+  ctx.strokeStyle = "#b8893c";
+  ctx.lineWidth = 4;
+  roundRectPath(ctx, cx - 94, cy - 86, 188, 168, 84);
+  ctx.stroke();
+
+  const lanternGlow = ctx.createRadialGradient(cx, cy - 18, 8, cx, cy - 18, 92);
+  lanternGlow.addColorStop(0, "rgba(251, 191, 36, 0.42)");
+  lanternGlow.addColorStop(1, "rgba(180, 83, 9, 0)");
+  ctx.fillStyle = lanternGlow;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 18, 92, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Ornate center suit emblem with court rank crown pip if figure
+  drawSuitIcon(ctx, card.suit, cx, cy + 2, 134);
+
+  // Green baize tabletop bar
+  ctx.fillStyle = "#14532d";
+  ctx.strokeStyle = "#d4a853";
+  ctx.lineWidth = 2.5;
+  ctx.fillRect(cx - 78, cy + 62, 156, 16);
+  ctx.strokeRect(cx - 78, cy + 62, 156, 16);
+}
+
+function drawHumoArtwork(ctx: CanvasRenderingContext2D, cx: number, cy: number, card: Card) {
+  // Stylized swirling smoke wisps (noir bluff aesthetic)
+  ctx.save();
+  ctx.strokeStyle = "rgba(226, 232, 240, 0.32)";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  for (const offset of [-48, 0, 48]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + offset, cy + 72);
+    ctx.bezierCurveTo(
+      cx + offset - 28,
+      cy + 20,
+      cx + offset + 32,
+      cy - 24,
+      cx + offset - 6,
+      cy - 78
+    );
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Chambergo hat brim silhouette & centered suit seal
+  ctx.fillStyle = "#1e293b";
+  ctx.strokeStyle = "#c59b4f";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - 52, 74, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  drawSuitIcon(ctx, card.suit, cx, cy + 12, 126);
+}
+
+function drawMemeCardArtwork(
   ctx: CanvasRenderingContext2D,
   card: Card,
   spec: MemeCardSpec
@@ -480,12 +671,15 @@ function drawPilotMemeCardArtwork(
     CARD_H / 2,
     210
   );
-  if (spec.motif === "parrilla") {
+  if (spec.motif === "parrilla" || spec.motif === "humo") {
     plateGrad.addColorStop(0, "#1e293b");
     plateGrad.addColorStop(1, "#0b1120");
-  } else {
+  } else if (spec.motif === "mate" || spec.motif === "empanadas") {
     plateGrad.addColorStop(0, "#451a03");
     plateGrad.addColorStop(1, "#1c1208");
+  } else {
+    plateGrad.addColorStop(0, "#2c1810");
+    plateGrad.addColorStop(1, "#140b06");
   }
   ctx.fillStyle = plateGrad;
   ctx.strokeStyle = meta.accent;
@@ -515,10 +709,25 @@ function drawPilotMemeCardArtwork(
   ctx.fillText(spec.title, CARD_W / 2, plateY + 41, plateW - 44);
 
   // Central custom artwork plate
-  if (spec.motif === "parrilla") {
-    drawParrillaArtwork(ctx, CARD_W / 2, CARD_H / 2 + 2);
-  } else {
-    drawMateArtwork(ctx, CARD_W / 2, CARD_H / 2 + 12);
+  switch (spec.motif) {
+    case "parrilla":
+      drawParrillaArtwork(ctx, CARD_W / 2, CARD_H / 2 + 2);
+      break;
+    case "mate":
+      drawMateArtwork(ctx, CARD_W / 2, CARD_H / 2 + 12);
+      break;
+    case "fernet":
+      drawFernetArtwork(ctx, CARD_W / 2, CARD_H / 2 + 6, card);
+      break;
+    case "empanadas":
+      drawEmpanadasArtwork(ctx, CARD_W / 2, CARD_H / 2 + 8, card);
+      break;
+    case "pulperia":
+      drawPulperiaArtwork(ctx, CARD_W / 2, CARD_H / 2 + 4, card);
+      break;
+    case "humo":
+      drawHumoArtwork(ctx, CARD_W / 2, CARD_H / 2 + 6, card);
+      break;
   }
 
   // Lower Criollo Caption Scroll
@@ -604,10 +813,10 @@ function drawCardFrontCanvas(card: Card): HTMLCanvasElement {
   drawCornerIndex(false);
   drawCornerIndex(true);
 
-  // Center Artwork: Pilot Meme Illustration, Ace crest, Pips (2-7), or Spanish Court Medallion (10, 11, 12)
-  const pilotSpec = getPilotMemeCardSpec(card);
-  if (pilotSpec) {
-    drawPilotMemeCardArtwork(ctx, card, pilotSpec);
+  // Center Artwork: Complete 40-card Baraja Meme Illustration (fallback to Spanish crest if custom card)
+  const memeSpec = getMemeCardSpec(card);
+  if (memeSpec) {
+    drawMemeCardArtwork(ctx, card, memeSpec);
   } else if (card.value === 1) {
     // Ornate Ace wreath + oversized suit emblem
     ctx.save();
