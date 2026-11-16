@@ -18,13 +18,15 @@ export { parseAllowedOrigins } from "./origin-policy.js";
 
 export function createServer(): ServerInstance {
   const app = express();
+  // Do not disclose the framework and bound unauthenticated JSON uploads.
+  app.disable("x-powered-by");
   const clientOrigins = parseAllowedOrigins(process.env.CLIENT_ORIGIN, process.env.NODE_ENV === "production");
 
   app.use(cors({
     origin: clientOrigins,
     credentials: true
   }));
-  app.use(express.json());
+  app.use(express.json({ limit: "16kb", strict: true }));
 
   const roomManager = new RoomManager();
 
