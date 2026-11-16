@@ -37,6 +37,8 @@ export function createServer(): ServerInstance {
   const roomManager = new RoomManager();
 
   app.get("/health", (_req, res) => {
+    // Never cache a status response that can become stale between requests.
+    res.setHeader("Cache-Control", "no-store");
     res.json({
       status: "ok",
       version: "0.2.0-beta",
