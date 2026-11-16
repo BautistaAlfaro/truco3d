@@ -1,5 +1,6 @@
 import { io, Socket } from "socket.io-client";
 import { createActionId } from "./action-id";
+import { buildResumeSession } from "./resume-session";
 import {
   ChatMessageEvent,
   EnvidoCall,
@@ -248,13 +249,50 @@ class SocketClient {
     this.socket.on("connect", () => {
       const store = useGameStore.getState();
       store.setConnected(true);
-      const saved = loadPersistedSession();
-      if (saved && !saved.isBotRoom && saved.roomCode && saved.sessionToken) {
-        const alreadyInRoom = store.roomCode === saved.roomCode && store.sessionToken === saved.sessionToken;
-        if (!alreadyInRoom || store.gameState) {
-          void this.joinRoom(saved.roomCode, saved.displayName, saved.sessionToken).catch(() => {
-            clearPersistedSession();
+      const resume = buildResumeSession(store);
+      if (resume) {
+        // Transport reconnects do not automatically restore a server-side
+        // SocketGateway session. Ask the server to validate the original token.
+        this.socket?.timeout(8000).emit("join_room", {
+          roomId: resume.roomId,
+          displayName: resume.displayName,
+          sessionToken: resume.sessionToken
+        }, (error: Error | null, result: RoomSessionResponse | undefined) => {
+          const current = useGameStore.getState();
+          // Ignore an outdated ACK if the user has switched or left the table.
+          if (current.roomId !== resume.roomId || current.sessionToken !== resume.sessionToken) return;
+
+          if (error) {
+            current.setLastError("No se pudo reconectar a la mesa. Revisá tu conexión.");
+            return;
+          }
+          if (!result?.success || result.playerId !== resume.expectedPlayerId) {
+            const message = !result?.success ? (result?.message || "La sala ya no está disponible.")
+              : "La sesión anterior ya no es válida.";
+            current.resetGame();
+            useGameStore.setState({ sessionToken: null, playerId: null, teamId: null, seat: null, displayName: "" });
+            useGameStore.getState().setLastError(message);
+            return;
+          }
+          current.setSession({
+            roomId: result.roomId,
+            roomCode: result.code,
+            sessionToken: result.sessionToken,
+            playerId: result.playerId,
+            teamId: result.teamId,
+            seat: result.seat,
+            displayName: resume.displayName
           });
+        });
+      } else {
+        const saved = loadPersistedSession();
+        if (saved && !saved.isBotRoom && saved.roomCode && saved.sessionToken) {
+          const alreadyInRoom = store.roomCode === saved.roomCode && store.sessionToken === saved.sessionToken;
+          if (!alreadyInRoom || store.gameState) {
+            void this.joinRoom(saved.roomCode, saved.displayName, saved.sessionToken).catch(() => {
+              clearPersistedSession();
+            });
+          }
         }
       }
     });
