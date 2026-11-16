@@ -9,7 +9,7 @@ const links = [
   { href: "/senas-del-truco", name: "Señas" }
 ];
 export function SeoShell({ children }: { children: React.ReactNode }) {
-  return <main className="seo-page">
+  return <main id="contenido-principal" className="seo-page">
     <header className="seo-header">
       <Link href="/">LIAR'S TRUCO</Link>
       <nav aria-label="Guías del Truco">{links.map(link => <Link href={link.href} key={link.href}>{link.name}</Link>)}</nav>

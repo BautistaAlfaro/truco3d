@@ -21,10 +21,10 @@ export const metadata: Metadata = {
 
 export default function LandingPage() {
   return (
-    <main className="fl-page" id="inicio">
+    <main className="fl-page" id="contenido-principal">
       <div className="fl-film-grain" aria-hidden="true" />
       <header className="fl-header">
-        <a className="fl-brand" href="#inicio" aria-label="Liar's Truco — Inicio">LIAR'S TRUCO</a>
+        <a className="fl-brand" href="#contenido-principal" aria-label="Liar's Truco — Inicio">LIAR'S TRUCO</a>
         <span className="fl-brand-tagline">EL ARTE DE MENTIR.</span>
         <a className="fl-header-date" href="#lanzamiento">ABRIMOS EL 01.12.2026</a>
       </header>
