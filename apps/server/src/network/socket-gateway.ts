@@ -117,10 +117,10 @@ export class SocketGateway {
 
         // Report success only after match setup is complete.
         const { events } = room.startGame();
-        if (ack) ack(response);
         this.io.to(room.roomId).emit("game_started", { events });
         this.broadcastGameState(room);
         createdRoomId = null;
+        if (ack) ack(response);
       } catch (err: any) {
         if (createdRoomId) {
           this.roomManager.destroyRoom(createdRoomId);
