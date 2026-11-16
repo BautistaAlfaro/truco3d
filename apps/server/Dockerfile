@@ -1,5 +1,5 @@
 FROM node:20-alpine AS base
-RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
+RUN corepack enable && corepack prepare pnpm@10.18.0 --activate
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
@@ -12,7 +12,6 @@ RUN pnpm install --frozen-lockfile --filter @liars-truco/game-core --filter @lia
 COPY packages/ packages/
 COPY apps/server/ apps/server/
 
-RUN pnpm --filter @liars-truco/game-core build || true
 RUN pnpm --filter @liars-truco/server build
 
 ENV NODE_ENV=production
@@ -22,4 +21,4 @@ EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://localhost:3001/health || exit 1
 
-CMD ["node", "apps/server/dist/index.js"]
+CMD ["pnpm", "--filter", "@liars-truco/server", "start"]

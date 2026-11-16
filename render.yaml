@@ -12,4 +12,5 @@ services:
       - key: PORT
         value: 3001
       - key: CLIENT_ORIGIN
-        value: https://liarstruco.com,https://www.liarstruco.com
+        # Replace with your temporary Vercel URL (and custom domain later), comma-separated
+        value: https://liars-truco.vercel.app,http://localhost:3000
