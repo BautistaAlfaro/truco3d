@@ -196,7 +196,19 @@ export class SocketGateway {
 
         // Check if reconnecting with existing session token
         if (sessionToken && room.players.some(p => p.sessionToken === sessionToken)) {
+          const prior = room.players.find(p => p.sessionToken === sessionToken)!;
+          const previousSocketId = prior.socketId;
           player = room.reconnectPlayer(sessionToken, socket.id);
+          if (previousSocketId !== socket.id) {
+            // A reconnect transfers ownership. The old transport must not
+            // keep receiving private room broadcasts or issuing commands.
+            this.socketSessions.delete(previousSocketId);
+            const obsoleteSocket = this.io.sockets.sockets.get(previousSocketId);
+            if (obsoleteSocket) {
+              obsoleteSocket.leave(room.roomId);
+              obsoleteSocket.disconnect(true);
+            }
+          }
         } else {
           sessionToken = crypto.randomUUID();
           const playerId = `p_${crypto.randomUUID().substring(0, 8)}`;
@@ -593,8 +605,23 @@ export class SocketGateway {
       return;
     }
 
+    const participant = room.players.find(p => p.id === session.playerId);
+    if (!participant || !participant.connected || participant.socketId !== socket.id) {
+      this.socketSessions.delete(socket.id);
+      if (ack) ack({ success: false, code: GameErrorCode.PLAYER_NOT_FOUND,
+        message: "Session was replaced by a newer connection" });
+      return;
+    }
+
     try {
-      const actionId = await room.enqueueCommand(() => action(room, session));
+      const actionId = await room.enqueueCommand(() => {
+        // Recheck inside the serialized command queue: ownership may change
+        // while another command is waiting to execute.
+        if (participant.socketId !== socket.id || !participant.connected) {
+          throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Session is no longer active");
+        }
+        return action(room, session);
+      });
       this.roomManager.resetRoomInactivityTimer(room.roomId);
 
       if (ack) ack({ success: true, actionId });
