@@ -4,9 +4,11 @@ import React from "react";
 import { AlertTriangle, CheckCircle2, Trophy, XCircle } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
 import {
+  clearPersistedSession,
   formatTrucoCall,
   socketClient
 } from "../../network/socket-client";
+import { trackEvent } from "../../lib/analytics";
 
 const SUIT_LABELS: Record<string, string> = {
   ESPADA: "Espada",
@@ -63,6 +65,13 @@ export const RoundOutcomeBanner: React.FC = () => {
     localTeamId === "team_a" ? teamB?.score ?? 0 : teamA?.score ?? 0;
 
   const handleReturnToLobby = () => {
+    if (!isMatchEnd) {
+      trackEvent("match_abandoned", {
+        mode: gameState.config.mode,
+        stage: "round_end"
+      });
+    }
+    clearPersistedSession();
     socketClient.disconnect();
     resetGame();
     socketClient.connect();

@@ -31,5 +31,11 @@ Thumbs.db
 # Scratch & temporary
 scratch/
 
-# 3D GLB assets excluded for now
+# 3D GLB assets: ignore legacy/heavy files, track essential production & fallback models
 *.glb
+!apps/web/public/models/el_zorro_v3.glb
+!apps/web/public/models/el_zorro_v2.glb
+!apps/web/public/models/el_zorro_prototype.glb
+!apps/web/public/models/pulperia_noir.glb
+!apps/web/public/models/pulperia_table.glb
+!apps/web/public/models/spanish_playing_cards_low-poly.glb

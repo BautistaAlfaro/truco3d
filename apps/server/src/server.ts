@@ -13,12 +13,23 @@ export interface ServerInstance {
   socketGateway: SocketGateway;
 }
 
+export function parseAllowedOrigins(rawOrigin?: string): string[] {
+  if (!rawOrigin || !rawOrigin.trim()) {
+    return ["http://localhost:3000"];
+  }
+  return rawOrigin
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
 export function createServer(): ServerInstance {
   const app = express();
-  const clientOrigin = process.env.CLIENT_ORIGIN || "http://localhost:3000";
+  const allowedOrigins = parseAllowedOrigins(process.env.CLIENT_ORIGIN);
+  const corsOrigin = allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins;
 
   app.use(cors({
-    origin: clientOrigin,
+    origin: corsOrigin,
     credentials: true
   }));
   app.use(express.json());
@@ -28,7 +39,9 @@ export function createServer(): ServerInstance {
   app.get("/health", (_req, res) => {
     res.json({
       status: "ok",
+      version: "0.2.0-beta",
       activeRooms: roomManager.getActiveRoomCount(),
+      uptimeSeconds: Math.floor(process.uptime()),
       timestamp: Date.now()
     });
   });
@@ -37,7 +50,7 @@ export function createServer(): ServerInstance {
 
   const io = new SocketIOServer(httpServer, {
     cors: {
-      origin: clientOrigin,
+      origin: corsOrigin,
       methods: ["GET", "POST"],
       credentials: true
     },

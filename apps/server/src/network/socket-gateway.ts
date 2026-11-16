@@ -450,6 +450,10 @@ export class SocketGateway {
         const hasConnected = room.players.some(p => p.connected);
         if (!hasConnected) {
           this.roomManager.resetRoomInactivityTimer(room.roomId);
+        } else if (room.status === "LOBBY") {
+          this.broadcastLobbyUpdate(room);
+        } else {
+          this.broadcastGameState(room);
         }
       }
 

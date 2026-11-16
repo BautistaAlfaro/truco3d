@@ -11,6 +11,45 @@ import {
   TrucoCall
 } from "@liars-truco/shared";
 import { LobbyInfo, useGameStore } from "../store/game-store";
+import { trackEvent } from "../lib/analytics";
+
+const SESSION_STORAGE_KEY = "liars_truco_session";
+
+interface PersistedSession {
+  roomCode: string;
+  sessionToken: string;
+  displayName: string;
+  isBotRoom: boolean;
+}
+
+function savePersistedSession(data: PersistedSession): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+function loadPersistedSession(): PersistedSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as PersistedSession;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPersistedSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
 
 export type RoomSessionResponse =
   | {
@@ -200,7 +239,21 @@ class SocketClient {
     });
 
     this.socket.on("connect", () => {
-      useGameStore.getState().setConnected(true);
+      const store = useGameStore.getState();
+      store.setConnected(true);
+      const saved = loadPersistedSession();
+      if (saved && !saved.isBotRoom && saved.roomCode && saved.sessionToken) {
+        const alreadyInRoom = store.roomCode === saved.roomCode && store.sessionToken === saved.sessionToken;
+        if (!alreadyInRoom || store.gameState) {
+          void this.joinRoom(saved.roomCode, saved.displayName, saved.sessionToken).catch(() => {
+            clearPersistedSession();
+          });
+        }
+      }
+    });
+
+    this.socket.on("connect_error", (err) => {
+      trackEvent("connection_error", { reason: err?.message || "connect_error" });
     });
 
     this.socket.on("disconnect", () => {
@@ -215,7 +268,14 @@ class SocketClient {
     });
 
     this.socket.on("game_state_updated", (state: PlayerGameView) => {
+      const prevPhase = useGameStore.getState().gameState?.phase;
       useGameStore.getState().setGameState(state);
+      if (state.phase === "MATCH_END" && prevPhase !== "MATCH_END") {
+        trackEvent("match_completed", {
+          mode: state.config.mode,
+          target_score: state.config.targetScore
+        });
+      }
     });
 
     this.socket.on("teammate_signal", (event: TeammateSignalEvent) => {
@@ -244,6 +304,11 @@ class SocketClient {
     });
 
     this.socket.on("game_started", (payload: { events?: GameDomainEvent[] }) => {
+      const store = useGameStore.getState();
+      trackEvent("match_started", {
+        mode: store.lobbyInfo?.config.mode || "1V1",
+        target_score: store.lobbyInfo?.config.targetScore || 15
+      });
       payload?.events?.forEach((event) => {
         this.handleDomainEvent(event);
       });
@@ -274,6 +339,13 @@ class SocketClient {
         { displayName, targetScore, mode },
         (res: RoomSessionResponse) => {
           if (res.success) {
+            savePersistedSession({
+              roomCode: res.code,
+              sessionToken: res.sessionToken,
+              displayName,
+              isBotRoom: false
+            });
+            trackEvent("room_created", { mode, target_score: targetScore, with_bots: false });
             useGameStore.getState().setSession({
               sessionToken: res.sessionToken,
               playerId: res.playerId,
@@ -285,6 +357,7 @@ class SocketClient {
             });
             resolve(res);
           } else {
+            trackEvent("connection_error", { reason: res.code || "create_room_failed" });
             useGameStore.getState().setLastError(res.message);
             reject(new Error(res.message));
           }
@@ -299,12 +372,14 @@ class SocketClient {
     mode: "1V1" | "2V2" = "1V1"
   ): Promise<RoomSessionResponse> {
     const s = this.connect();
+    clearPersistedSession();
     return new Promise((resolve, reject) => {
       s.emit(
         "create_room_with_bot",
         { displayName, targetScore, mode },
         (res: RoomSessionResponse) => {
           if (res.success) {
+            trackEvent("room_created", { mode, target_score: targetScore, with_bots: true });
             useGameStore.getState().setSession({
               sessionToken: res.sessionToken,
               playerId: res.playerId,
@@ -316,6 +391,7 @@ class SocketClient {
             });
             resolve(res);
           } else {
+            trackEvent("connection_error", { reason: res.code || "create_bot_room_failed" });
             useGameStore.getState().setLastError(res.message);
             reject(new Error(res.message));
           }
@@ -324,9 +400,14 @@ class SocketClient {
     });
   }
 
-  public async joinRoom(codeOrId: string, displayName: string): Promise<RoomSessionResponse> {
+  public async joinRoom(
+    codeOrId: string,
+    displayName: string,
+    explicitSessionToken?: string
+  ): Promise<RoomSessionResponse> {
     const s = this.connect();
-    const existingSession = useGameStore.getState().sessionToken;
+    const existingSession =
+      explicitSessionToken || useGameStore.getState().sessionToken || undefined;
 
     return new Promise((resolve, reject) => {
       s.emit(
@@ -334,10 +415,17 @@ class SocketClient {
         {
           roomId: codeOrId,
           displayName,
-          sessionToken: existingSession || undefined
+          sessionToken: existingSession
         },
         (res: RoomSessionResponse) => {
           if (res.success) {
+            savePersistedSession({
+              roomCode: res.code,
+              sessionToken: res.sessionToken,
+              displayName,
+              isBotRoom: false
+            });
+            trackEvent("room_joined", { reconnected: Boolean(explicitSessionToken) });
             useGameStore.getState().setSession({
               sessionToken: res.sessionToken,
               playerId: res.playerId,
@@ -349,6 +437,7 @@ class SocketClient {
             });
             resolve(res);
           } else {
+            trackEvent("connection_error", { reason: res.code || "join_room_failed" });
             useGameStore.getState().setLastError(res.message);
             reject(new Error(res.message));
           }

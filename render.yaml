@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: liars-truco-server
+    runtime: docker
+    dockerfilePath: ./apps/server/Dockerfile
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3001
+      - key: CLIENT_ORIGIN
+        value: https://liarstruco.com,https://www.liarstruco.com

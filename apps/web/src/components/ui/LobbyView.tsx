@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { checkedAttrs, announce } from "@ui-sdk/core";
 import {
   Bot,
@@ -8,9 +9,11 @@ import {
   Copy,
   DoorOpen,
   KeyRound,
+  MessageCircle,
   Play,
   PlusCircle,
   Settings,
+  Share2,
   Swords,
   Users,
   Wifi,
@@ -18,7 +21,8 @@ import {
   ArrowLeft,
   X
 } from "lucide-react";
-import { socketClient } from "../../network/socket-client";
+import { clearPersistedSession, socketClient } from "../../network/socket-client";
+import { trackEvent } from "../../lib/analytics";
 import { useGameStore } from "../../store/game-store";
 
 type LandingPanel = "MAIN" | "CREATE" | "JOIN";
@@ -41,11 +45,29 @@ export const LobbyView: React.FC = () => {
   const [mode, setMode] = useState<"1V1" | "2V2">("1V1");
   const [loading, setLoading] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!roomCode) {
+      trackEvent("landing_view", { path: window.location.pathname });
+    }
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get("room");
+    if (roomParam && !roomCode) {
+      const cleaned = roomParam.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+      if (cleaned) {
+        setTargetCode(cleaned);
+        setLandingPanel("JOIN");
+      }
+    }
+  }, [roomCode]);
 
   const resolvedName = () => displayName.trim() || "Jugador";
 
   const handlePracticeBot = async (botMode: "1V1" | "2V2") => {
     if (loading) return;
+    trackEvent("click_play", { mode: botMode, type: "bot" });
     setLoading(true);
     setLastError(null);
     try {
@@ -99,7 +121,39 @@ export const LobbyView: React.FC = () => {
     }
   };
 
+  const buildInviteUrl = () => {
+    if (typeof window === "undefined" || !roomCode) return "";
+    return `${window.location.origin}/jugar?room=${encodeURIComponent(roomCode)}`;
+  };
+
+  const handleCopyInviteLink = async () => {
+    const url = buildInviteUrl();
+    if (!url) return;
+    try {
+      await navigator.clipboard?.writeText(url);
+      setCopiedLink(true);
+      trackEvent("room_shared", { method: "link", mode: lobbyInfo?.config.mode || "1V1" });
+      announce("Enlace de invitación copiado", { priority: "polite" });
+      setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      setCopiedLink(false);
+    }
+  };
+
+  const handleShareWhatsApp = () => {
+    const url = buildInviteUrl();
+    if (!url || !roomCode) return;
+    trackEvent("room_shared", { method: "whatsapp", mode: lobbyInfo?.config.mode || "1V1" });
+    const msg = `¡Venite a jugar al Truco 3D en la pulpería! Entrá a mi mesa (${roomCode}): ${url}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+  };
+
   const handleLeaveLobby = () => {
+    trackEvent("match_abandoned", {
+      mode: lobbyInfo?.config.mode || "1V1",
+      stage: "lobby"
+    });
+    clearPersistedSession();
     socketClient.disconnect();
     resetGame();
     socketClient.connect();
@@ -230,34 +284,55 @@ export const LobbyView: React.FC = () => {
               </h2>
             </div>
 
-            <button
-              type="button"
-              onClick={handleCopyRoomCode}
-              title="Copiar código de sala"
-              className="group flex items-center gap-3 px-4 py-2.5 rounded-xl pulperia-card-inset hover:border-[#c59b4f]/70 transition text-left"
-            >
-              <div>
-                <span className="block text-[9px] font-mono uppercase tracking-[0.22em] text-[#bfa984]">
-                  Código de Sala
-                </span>
-                <span className="text-xl font-mono font-black tracking-[0.22em] text-[#c59b4f] group-hover:text-[#e3be74]">
-                  {roomCode}
-                </span>
+            <div className="flex flex-col items-end gap-2">
+              <button
+                type="button"
+                onClick={handleCopyRoomCode}
+                title="Copiar código de sala"
+                className="group flex items-center gap-3 px-4 py-2 rounded-xl pulperia-card-inset hover:border-[#c59b4f]/70 transition text-left"
+              >
+                <div>
+                  <span className="block text-[9px] font-mono uppercase tracking-[0.22em] text-[#bfa984]">
+                    Código de Sala
+                  </span>
+                  <span className="text-xl font-mono font-black tracking-[0.22em] text-[#c59b4f] group-hover:text-[#e3be74]">
+                    {roomCode}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0f3b28] border border-[#c59b4f]/40 text-[10px] font-mono text-[#f3e6cc]">
+                  {copiedCode ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-300" />
+                      <span>Copiado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3 text-[#c59b4f]" />
+                      <span>Copiar</span>
+                    </>
+                  )}
+                </div>
+              </button>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleCopyInviteLink}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#120a06]/90 border border-[#c59b4f]/35 hover:border-[#c59b4f] text-[10px] font-mono text-[#f3e6cc] transition"
+                >
+                  <Share2 className="w-3 h-3 text-[#c59b4f]" />
+                  <span>{copiedLink ? "Link copiado" : "Copiar Link"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShareWhatsApp}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0f3b28] border border-emerald-400/40 hover:brightness-110 text-[10px] font-mono text-emerald-100 transition"
+                >
+                  <MessageCircle className="w-3 h-3" />
+                  <span>WhatsApp</span>
+                </button>
               </div>
-              <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0f3b28] border border-[#c59b4f]/40 text-[10px] font-mono text-[#f3e6cc]">
-                {copiedCode ? (
-                  <>
-                    <Check className="w-3 h-3 text-emerald-300" />
-                    <span>Copiado</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3 h-3 text-[#c59b4f]" />
-                    <span>Copiar</span>
-                  </>
-                )}
-              </div>
-            </button>
+            </div>
           </div>
 
           {lastError && (
@@ -758,9 +833,25 @@ export const LobbyView: React.FC = () => {
           )}
         </div>
 
-        {/* Footer Legal/Controls Hint */}
-        <div className="pb-1 text-[10px] font-mono text-[#bfa984]/75 tracking-wider">
-          TRUCO ARGENTINO CANÓNICO · ARRASTRÁ EL NAIPE AL PAÑO PARA JUGAR
+        {/* Footer Guides & Controls Hint */}
+        <div className="pb-1 space-y-2">
+          <nav aria-label="Guías del Truco Argentino" className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-serif text-[#c59b4f]">
+            <Link href="/reglas-truco-argentino" className="hover:text-[#f3e6cc] underline-offset-4 hover:underline">
+              Reglas del Truco
+            </Link>
+            <Link href="/jerarquia-cartas-truco" className="hover:text-[#f3e6cc] underline-offset-4 hover:underline">
+              Valor de Cartas
+            </Link>
+            <Link href="/senas-del-truco" className="hover:text-[#f3e6cc] underline-offset-4 hover:underline">
+              Señas Oficiales
+            </Link>
+            <Link href="/calculadora-envido" className="hover:text-[#f3e6cc] underline-offset-4 hover:underline">
+              Calculadora de Envido
+            </Link>
+          </nav>
+          <div className="text-[10px] font-mono text-[#bfa984]/75 tracking-wider">
+            TRUCO ARGENTINO CANÓNICO · ARRASTRÁ EL NAIPE AL PAÑO PARA JUGAR
+          </div>
         </div>
       </div>
     </div>

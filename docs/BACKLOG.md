@@ -12,17 +12,16 @@
 
 | BACKLOG | READY | IN PROGRESS | IN REVIEW | DONE | SUPERSEDED / ABSORBED |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **LT-009** Bar Zones & Lighting QA *(V2.4)* | **LT-007** 2v2 Signal Privacy Tests *(Sprint 01 · V2.1)* | *(empty)* | *(empty)* | **LT-001**..**LT-006** Baseline Tech | **LT-013** → *Superseded by LT-039/LT-040* |
-| **LT-010** Audio & Soundscape QA *(V2.4)* | **LT-008** Reconnect & Idempotency Tests *(Sprint 01 · V2.1)* | | | **LT-037** WebGL FPS Telemetry | **LT-015** → *Absorbed by V1/V2 UI* |
-| **LT-011** Roulette & Match End QA *(V2.1/V2.4)* | **LT-046** Baraja Meme Legal/Manifest *(Sprint 01 · V2.2)* | | | **LT-038** 4-Sector Cards & Bazas | **LT-017** → *Absorbed by Don Renzo V3* |
-| **LT-012** Full E2E Playable Sign-off *(V2.1)* | **LT-047** Baraja Meme 2 Piloto *(Sprint 01 · V2.2)* | | | **LT-039** Don Renzo V3 Rig & Grip | **LT-018** → *Absorbed by LT-039/LT-040* |
-| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | **LT-049** Emotes `PresentationEvent` *(Sprint 01 · V2.3)* | | | **LT-040** Don Renzo V3 Exclusivity | **LT-020** → *Absorbed by LT-041* |
-| **LT-016** Asset Manifest *(V2.5)* | **LT-044** Disconnect Handling *(V2.1)* | | | **LT-041** Pulpería & Score Notebook | **LT-021** → *Absorbed by v1-vertical-slice* |
-| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | **LT-045** Multi-Client 1v1/2v2 E2E *(V2.1)* | | | **LT-042** Pulpería Noir HUD Polish | **LT-029** → *Absorbed by LT-038/LT-042* |
-| **LT-025** Pop-Culture Purge *(Parcial · V2.5)* | | | | **LT-043** V2 Browser QA & 60+ FPS | |
-| **LT-026**..**LT-028**, **LT-030**..**LT-031** *(V3.0)* | | | | | |
-| **LT-033**..**LT-036** Opt & RC *(V2.5)* | | | | | |
-| **LT-048**, **LT-050**..**LT-055** *(V2.2–V2.5)* | | | | | |
+| **LT-009** Bar Zones & Lighting QA *(V2.4)* | **LT-045** Multi-Client Staging E2E *(Beta Privada)* | *(empty)* | *(empty)* | **LT-001**..**LT-008** Baseline, Privacy & Reconnect Tests | **LT-013** → *Superseded by LT-039/LT-040* |
+| **LT-010** Audio & Soundscape QA *(V2.4)* | **LT-046** Baraja Meme Legal/Manifest *(V2.2)* | | | **LT-037**..**LT-044** V1/V2 Polish & Disconnect Recovery | **LT-015** → *Absorbed by V1/V2 UI* |
+| **LT-011** Roulette & Match End QA *(V2.1/V2.4)* | **LT-047** Baraja Meme 2 Piloto *(V2.2)* | | | **LT-056** Git GLB Whitelist | **LT-017** → *Absorbed by Don Renzo V3* |
+| **LT-012** Full E2E Playable Sign-off *(V2.1)* | **LT-049** Emotes `PresentationEvent` *(V2.3)* | | | **LT-057** Prod CORS, Health, Docker & Render | **LT-018** → *Absorbed by LT-039/LT-040* |
+| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | **LT-063** Real Hosting Deploy & Search Console *(Awaiting User Approval)* | | | **LT-058** Next.js SEO Routes + Calculadora Envido | **LT-020** → *Absorbed by LT-041* |
+| **LT-016** Asset Manifest *(V2.5)* | | | | **LT-059** Canonical, `robots.ts` & `sitemap.ts` + Noindex | **LT-021** → *Absorbed by v1-vertical-slice* |
+| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | | | | **LT-060** GA4 9-Event Funnel + WhatsApp Invite Link | **LT-029** → *Absorbed by LT-038/LT-042* |
+| **LT-025** Pop-Culture Purge *(Parcial · Pre-AdSense)* | | | | **LT-061** Monetization Hooks (`ADS_ENABLED=false`) | |
+| **LT-026**..**LT-028**, **LT-030**..**LT-031** *(V3.0)* | | | | **LT-062** Launch Docs, Marketing Kit & Go/No-Go Checklist | |
+| **LT-033**..**LT-036**, **LT-048**, **LT-050**..**LT-055** | | | | | |
 
 ---
 
@@ -963,3 +962,19 @@
 | 3 | `LT-046` | V2.2 | Auditoría legal de derechos + sistema visual + manifiesto de 40 cartas meme | Ninguna |
 | 4 | `LT-047` | V2.2 | 2 cartas piloto integradas y validadas en POV 1/2/3 | `LT-046` |
 | 5 | `LT-049` | V2.3 | Contrato `PresentationEvent` para emotes públicos + toggle accesibilidad | `LT-007` |
+
+
+---
+
+## Milestone Launch — Public Beta Prep (1 Dic 2026) (`LT-056`..`LT-063`)
+
+| ID | Título | Prioridad | Owner | Estado | Dependencias | Aceptación verificable |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **LT-056** | Git `.gitignore` GLB Production Whitelist | P0 | `coordinator` | `DONE` | `v2-polish` | `git check-ignore` permite `el_zorro_v3/v2/prototype.glb`, `pulperia_noir/table.glb` y `spanish_playing_cards_low-poly.glb`, ignorando GLBs pesados heredados. |
+| **LT-057** | Prod Multi-Origin CORS, `/health`, `.env.example`, `Dockerfile` & `render.yaml` | P0 | `gameplay` | `DONE` | Ninguna | `apps/server/src/server.ts` acepta múltiples orígenes separados por coma y expone `/health` con versión/uptime/salas. |
+| **LT-058** | Next.js SEO Routes (`/jugar`, `/reglas-truco-argentino`, `/jerarquia-cartas-truco`, `/senas-del-truco`, `/calculadora-envido`) | P0 | `frontend-ui` | `DONE` | Ninguna | 5 rutas HTML indexables compilando en `next build` + calculadora interactiva testeada en Vitest. |
+| **LT-059** | SEO Technical Signals (`layout.tsx` metadataBase/OG/Twitter, `robots.ts`, `sitemap.ts`, `?room=` noindex) | P0 | `frontend-ui` | `DONE` | `LT-058` | `/robots.txt` y `/sitemap.xml` generados; `/jugar?room=XYZ` emite `noindex,follow`. |
+| **LT-060** | Privacy-Safe GA4 Telemetry (9 Events) + WhatsApp / Link Invite Loop | P0 | `frontend-ui` | `DONE` | Ninguna | `analytics.ts` bloquea claves privadas (`myHand`/`cards`/`sessionToken`); Lobby copia `/jugar?room=CODE`, abre WhatsApp y pre-carga `?room=` al entrar. |
+| **LT-061** | Ethical Monetization Hooks (`ADS_ENABLED=false`, Zero Real-Money Wagering) | P1 | `frontend-ui` | `DONE` | Ninguna | `monetization.ts` bloquea anuncios con `ADS_ENABLED=false` y prohibe apuestas reales (`ALLOW_REAL_MONEY_WAGERING=false`). |
+| **LT-062** | Launch Plan, SEO Strategy, Growth/Marketing Kit, Monetization & Go/No-Go Docs | P0 | `coordinator` | `DONE` | `LT-056`..`LT-061` | 5 documentos creados en `docs/` cubriendo cronograma 16 Nov–1 Dic, guión 15s + 5 Shorts y auditoría de licencias. |
+| **LT-063** | Real Cloud Deploy (HTTPS/WSS), Custom Domain, Google Search Console & Private Beta Sign-off | P0 | `coordinator` + Human | `READY` *(Awaiting Approval)* | `LT-057`..`LT-062`, `LT-045` | Requiere aprobación explícita de despliegue/dominio para desplegar staging/producción y verificar WSS + Search Console en vivo. |
