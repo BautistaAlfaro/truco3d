@@ -24,7 +24,7 @@ const ranks = [
   ["14", "Todos los 4", "Las más bajas"]
 ];
 export default function ValorPage() {
-  return <SeoShell><article>
+  return <SeoShell current="/valor-de-las-cartas"><article>
     <header className="seo-hero"><p className="seo-eyebrow">ORDEN DE MAYOR A MENOR</p><h1>VALOR DE LAS CARTAS.</h1><p>En el Truco argentino, el valor de una carta no se deduce de su número. Estas son las 14 jerarquías de las 40 cartas españolas.</p></header>
     <CardComparatorWidget />
     <table><thead><tr><th>Posición</th><th>Carta</th><th>Detalle</th></tr></thead><tbody>{ranks.map(row => <tr key={row[0]}>{row.map((value,i) => <td key={i}>{value}</td>)}</tr>)}</tbody></table>

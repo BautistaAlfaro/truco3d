@@ -21,7 +21,7 @@ const signals = [
 
 export default function SenasPage() {
   return (
-    <SeoShell>
+    <SeoShell current="/senas-del-truco">
       <article>
         <header className="seo-hero">
           <p className="seo-eyebrow">EL IDIOMA SECRETO DE LA MESA</p>
@@ -55,7 +55,7 @@ export default function SenasPage() {
           debe respetar las reglas de privacidad de la mano.
         </p>
         <p>
-          Para jugar en pareja sin revelar las cartas a los rivales, Liar's Truco utiliza la lógica del
+          Para jugar en pareja sin revelar las cartas a los rivales, Liar&apos;s Truco utiliza la lógica del
           servidor para proteger la información privada de cada equipo.
         </p>
       </article>
