@@ -6,6 +6,7 @@ import { WaitlistSignup } from "./waitlist-signup";
 import { LaunchTrailer, DonRenzoEasterEgg } from "./launch-interactions";
 import { AnalyticsConsent } from "./launch-analytics";
 import Link from "next/link";
+import { videoGameStructuredData } from "../lib/game-structured-data";
 
 export const metadata: Metadata = {
   title: "Liar's Truco — No es suerte. Es saber mentir.",
@@ -23,6 +24,9 @@ export const metadata: Metadata = {
 export default function LandingPage() {
   return (
     <main className="fl-page" id="inicio">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{
+        __html: JSON.stringify(videoGameStructuredData(process.env.NEXT_PUBLIC_SITE_URL)).replace(/</g, "\\u003c")
+      }} />
       <div className="fl-film-grain" aria-hidden="true" />
       <header className="fl-header">
         <a className="fl-brand" href="#inicio" aria-label="Liar's Truco — Inicio">LIAR'S TRUCO</a>
