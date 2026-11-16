@@ -91,13 +91,13 @@ export class SocketGateway {
 
         if (is2v2) {
           // Seat 1: Team B (Rival 1)
-          room.addBotPlayer("bot_bills", "Bills");
+          room.addBotPlayer("bot_bills", "Don Renzo");
           // Seat 2: Team A (Human's teammate)
-          room.addBotPlayer("bot_goku", "Goku");
+          room.addBotPlayer("bot_goku", "El Carpincho");
           // Seat 3: Team B (Rival 2)
-          room.addBotPlayer("bot_mario", "Super Mario");
+          room.addBotPlayer("bot_mario", "La Lechuza");
         } else {
-          room.addBotPlayer("bot_gaucho", "Freezer");
+          room.addBotPlayer("bot_gaucho", "Don Renzo");
         }
 
         this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
