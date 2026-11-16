@@ -50,7 +50,7 @@ describe("launch regression: complete 40-card rules invariants", () => {
     for (const a of deck) for (const b of deck) {
       const expected = Math.sign(getTrucoRank(a) - getTrucoRank(b));
       expect(compareCards(a, b)).toBe(expected);
-      expect(compareCards(a,b)).toBe(-compareCards(b,a));
+      expect(compareCards(a, b)).toBe(-compareCards(b, a) || 0);
       if (a.id === b.id) expect(compareCards(a,b)).toBe(CardComparisonResult.TIE);
     }
   });

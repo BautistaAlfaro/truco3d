@@ -47,8 +47,6 @@ export class RoomManager {
     // Keep under JoinRoomPayloadSchema roomId max length (32 characters).
     const roomId = `room_${randomBytes(12).toString("hex")}`;
     const room = new GameRoom(roomId, code, config, roomKind);
-    const room = new GameRoom(roomId, code, config);
->>>>>>> origin/hardening/room-allocation
 
     this.rooms.set(roomId, room);
     this.codeToRoomId.set(code, roomId);
