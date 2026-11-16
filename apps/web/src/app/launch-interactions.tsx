@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { trackLandingEvent } from "./launch-analytics";
+import { trapDialogTab } from "./trailer-focus";
 
 const lines = [
   "¿Ya me estás mirando las cartas, maestro?",
@@ -43,6 +44,8 @@ export function LaunchTrailer() {
   const [open, setOpen] = useState(false);
   const [media, setMedia] = useState<"trailer" | "teaser" | "none">("trailer");
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const close = () => setOpen(false);
   const show = () => {
@@ -58,11 +61,15 @@ export function LaunchTrailer() {
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeButtonRef.current?.focus();
-    const keydown = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); setOpen(false); }
+      else if (dialogRef.current) trapDialogTab(dialogRef.current, event);
+    };
     document.addEventListener("keydown", keydown);
     return () => {
       document.body.style.overflow = oldOverflow;
       document.removeEventListener("keydown", keydown);
+      triggerRef.current?.focus();
       if (hero && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         void hero.play().catch(() => undefined);
       }
@@ -70,13 +77,13 @@ export function LaunchTrailer() {
   }, [open]);
 
   return <>
-    <button type="button" className="lg-trailer-open" onClick={show}>
+    <button type="button" ref={triggerRef} className="lg-trailer-open" onClick={show}>
       <span className="lg-play-icon" aria-hidden="true">▶</span>
       <span>VER ADELANTO CINEMATOGRÁFICO</span>
       <span aria-hidden="true">↗</span>
     </button>
     {open && <div className="lg-trailer-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
-      <div className="lg-trailer-dialog" role="dialog" aria-modal="true" aria-label="Adelanto de Liar's Truco">
+      <div ref={dialogRef} tabIndex={-1} className="lg-trailer-dialog" role="dialog" aria-modal="true" aria-label="Adelanto de Liar's Truco">
         <div className="lg-trailer-head"><div><span>LIAR'S TRUCO · LA PULPERÍA</span><p>{media === "trailer" ? "Tráiler de gameplay" : "Adelanto cinematográfico — gameplay próximamente"}</p></div>
           <button type="button" ref={closeButtonRef} className="lg-close-trailer" aria-label="Cerrar video" onClick={close}>✕</button>
         </div>
