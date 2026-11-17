@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
+import { resolveSiteOrigin } from "../lib/site-origin";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const origin = (process.env.NEXT_PUBLIC_SITE_URL || "https://liarstruco.com").replace(/\/$/, "");
+  const origin = resolveSiteOrigin();
   const now = new Date();
   const pages = [
     { path: "/", priority: 1.0, changeFrequency: "daily" },
