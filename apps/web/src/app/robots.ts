@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
+import { resolveSiteOrigin } from "../lib/site-origin";
 
 export default function robots(): MetadataRoute.Robots {
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://liarstruco.com").replace(/\/$/, "");
+  const base = resolveSiteOrigin();
   return {
     rules: [
       {

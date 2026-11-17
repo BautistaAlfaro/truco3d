@@ -32,7 +32,8 @@
 
 ## 3. Google Search Console (Checklist Pre-Lanzamiento)
 
-1. Configurar variable `NEXT_PUBLIC_SITE_URL=https://liarstruco.com` en producción.
-2. Verificar propiedad de dominio en Google Search Console (registro TXT DNS o etiqueta HTML).
-3. Enviar `https://liarstruco.com/sitemap.xml`.
-4. Usar "Inspección de URLs" sobre `/`, `/reglas-truco-argentino`, `/jerarquia-cartas-truco`, `/calculadora-envido` y confirmar `noindex` en `/jugar?room=TEST12`.
+1. Configurar `NEXT_PUBLIC_SITE_URL=https://truco3d.vercel.app` en el entorno **Production** de Vercel y volver a desplegar. Usar el origen HTTPS sin ruta ni parámetros; `.env.example` conserva `http://localhost:3000` para desarrollo local. No usar `liarstruco.com` ni `liarsbar.qd.je` como canonical hasta verificar propiedad, DNS y redirecciones.
+2. Comprobar en el despliegue de producción que el canonical de una página pública, `/robots.txt` y todas las URLs de `/sitemap.xml` apuntan a `https://truco3d.vercel.app`. En Preview, dejar `NEXT_PUBLIC_SITE_URL` sin configurar para usar `https://<VERCEL_URL>` como origen del despliegue; si se configura, comprobar que los tres emiten ese origen. El preview no actualiza producción.
+3. Verificar la propiedad URL-prefix `https://truco3d.vercel.app/` en Google Search Console con un método disponible para el propietario.
+4. Enviar `https://truco3d.vercel.app/sitemap.xml` después de validar el despliegue de producción.
+5. Usar "Inspección de URLs" sobre `/`, `/reglas-truco-argentino`, `/jerarquia-cartas-truco`, `/calculadora-envido` y confirmar `noindex` en `/jugar?room=TEST12`.
