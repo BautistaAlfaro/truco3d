@@ -1,0 +1,33 @@
+name: SEO task
+description: Propose a measurable improvement to search discovery or indexing.
+title: "[SEO]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Identify the affected pages and explain what is not working today.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe the expected improvement and how it will be measured.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: List the observable conditions that must be met before the task is complete.
+      placeholder: "- [ ] A verifiable condition"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Link public URLs, audit findings, or redacted screenshots that support the problem.
+    validations:
+      required: true

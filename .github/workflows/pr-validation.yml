@@ -1,0 +1,73 @@
+name: PR Validation
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled, ready_for_review]
+
+permissions:
+  issues: read
+  pull-requests: read
+
+jobs:
+  validate:
+    name: Validate issue and PR type
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check issue reference, approval, and type label
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            // Read live metadata so reruns see edits and label changes.
+            const { repository } = await github.graphql(`
+              query ($owner: String!, $repo: String!, $number: Int!) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $number) {
+                    body
+                    labels(first: 100) {
+                      nodes { name }
+                      pageInfo { hasNextPage }
+                    }
+                    closingIssuesReferences(first: 1, excludeUserLinked: true) {
+                      totalCount
+                      nodes {
+                        number
+                        repository { nameWithOwner }
+                        labels(first: 100) {
+                          nodes { name }
+                          pageInfo { hasNextPage }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            `, { owner, repo, number: context.issue.number });
+
+            const pr = repository.pullRequest;
+            const description = pr.body.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+            const references = [...description.matchAll(
+              /^(?:closes|fixes|resolves):?[ \t]+#([1-9]\d*)[ \t]*\r?$/gim
+            )];
+            const issue = pr.closingIssuesReferences.nodes[0];
+
+            if (references.length !== 1 || pr.closingIssuesReferences.totalCount !== 1 ||
+                !issue || issue.number !== Number(references[0]?.[1]) ||
+                issue.repository.nameWithOwner.toLowerCase() !== `${owner}/${repo}`.toLowerCase()) {
+              core.setFailed('Link one issue in this repository on its own line: Closes #123.');
+            } else if (issue.labels.pageInfo.hasNextPage) {
+              core.setFailed(`Cannot verify approval because issue #${issue.number} has more than 100 labels.`);
+            } else if (!issue.labels.nodes.some(({ name }) => name === 'status:approved')) {
+              core.setFailed(`Issue #${issue.number} needs the status:approved label.`);
+            }
+
+            if (pr.labels.pageInfo.hasNextPage) {
+              core.setFailed('Cannot verify the PR type because more than 100 labels are applied.');
+            } else {
+              const typeCount = pr.labels.nodes.filter(({ name }) => name.startsWith('type:')).length;
+              if (typeCount !== 1) {
+                core.setFailed(`Apply exactly one type:* label to the PR (found ${typeCount}).`);
+              }
+            }
