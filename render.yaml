@@ -12,4 +12,4 @@ services:
       - key: PORT
         value: 3001
       - key: CLIENT_ORIGIN
-        value: https://liarstruco.com,https://www.liarstruco.com
+        value: https://truco3d.vercel.app,https://liarstruco.com,https://www.liarstruco.com
