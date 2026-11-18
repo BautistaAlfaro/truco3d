@@ -17,6 +17,7 @@ import { SettingsModal } from "../../components/ui/SettingsModal";
 import { PovSwitcher } from "../../components/ui/PovSwitcher";
 import { KeyboardShortcutsModal } from "../../components/ui/KeyboardShortcutsModal";
 import { CharacterSelectorModal } from "../../components/ui/CharacterSelectorModal";
+import { TurnCountdownBar } from "../../components/ui/TurnCountdownBar";
 
 const GameScene = dynamic(
   () => import("../../components/3d/GameScene").then((mod) => mod.GameScene),
@@ -62,6 +63,7 @@ export function JugarClient() {
       {isPlaying && (
         <>
           <PovSwitcher />
+          <TurnCountdownBar />
           <ScoreBoard />
           <RoundOutcomeBanner />
           <ConnectedRadialActionMenu />

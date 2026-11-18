@@ -5,6 +5,28 @@ import { MessageSquare, Spade, X } from "lucide-react";
 import { PublicEmoteType, SignalType } from "@liars-truco/shared";
 import { socketClient } from "../../network/socket-client";
 import { useGameStore } from "../../store/game-store";
+import {
+  KEYBINDINGS_CHANGED_EVENT,
+  Keybindings,
+  getKeybindings
+} from "../../lib/keybindings";
+
+function useCustomKeybindings(): Keybindings {
+  const [keybindings, setKeybindings] = useState<Keybindings>(() => getKeybindings());
+
+  useEffect(() => {
+    const sync = () => setKeybindings(getKeybindings());
+    sync();
+    window.addEventListener(KEYBINDINGS_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(KEYBINDINGS_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  return keybindings;
+}
 
 export type RadialMenuState = "CLOSED" | "ROOT" | "CANTAR" | "SENAS" | "GESTOS";
 
@@ -158,6 +180,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
   onToggleLog
 }) => {
   const [menuState, setMenuState] = useState<RadialMenuState>("CLOSED");
+  const keybindings = useCustomKeybindings();
   const [hoveredSector, setHoveredSector] = useState<string | null>(null);
   const [foldArmed, setFoldArmed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -268,13 +291,13 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
         }
       }
 
-      if (key === "e") {
+      if (key === keybindings.envido) {
         const envido = availableCalls.find((c) => c.id === "call_envido");
         if (envido) {
           e.preventDefault();
           triggerAction({ kind: "CALL", callId: "call_envido" });
         }
-      } else if (key === "t") {
+      } else if (key === keybindings.truco) {
         const truco =
           availableCalls.find((c) => c.id === "call_truco") ??
           availableCalls.find((c) => c.id === "call_retruco") ??
@@ -283,13 +306,13 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
           e.preventDefault();
           triggerAction({ kind: "CALL", callId: truco.id });
         }
-      } else if (key === "m" && canFold) {
+      } else if (key === keybindings.fold && canFold) {
         e.preventDefault();
         triggerAction({ kind: "CALL", callId: "fold" });
-      } else if (key === "q" && canSendSignals) {
+      } else if (key === keybindings.signals && canSendSignals) {
         e.preventDefault();
         setMenuState((prev) => (prev === "SENAS" ? "CLOSED" : "SENAS"));
-      } else if (key === "g") {
+      } else if (key === keybindings.emotes) {
         e.preventDefault();
         setMenuState((prev) => (prev === "GESTOS" ? "CLOSED" : "GESTOS"));
       }
@@ -304,6 +327,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
     availableCalls,
     canFold,
     canSendSignals,
+    keybindings,
     closeMenu,
     triggerAction
   ]);
@@ -330,7 +354,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
       {
         id: "SENAS" as const,
         label: "Señas",
-        shortcut: "Q",
+        shortcut: keybindings.signals.toUpperCase(),
         enabled: canSendSignals,
         start: 203.0,
         end: 224.5
@@ -338,7 +362,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
       {
         id: "GESTOS" as const,
         label: "Gestos",
-        shortcut: "G",
+        shortcut: keybindings.emotes.toUpperCase(),
         enabled: true,
         start: 225.5,
         end: 247.0
@@ -346,13 +370,13 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
       {
         id: "MAZO" as const,
         label: foldArmed ? "¿Seguro?" : "Al Mazo",
-        shortcut: "M",
+        shortcut: keybindings.fold.toUpperCase(),
         enabled: canFold,
         start: 248.0,
         end: 269.5
       }
     ],
-    [availableCalls.length, canSendSignals, canFold, foldArmed]
+    [availableCalls.length, canSendSignals, canFold, foldArmed, keybindings]
   );
 
   // Ring 2: dynamic sub-options from 180° to 270°
@@ -713,6 +737,7 @@ export const ConnectedRadialActionMenu: React.FC = () => {
   const chatMessages = useGameStore((s) => s.chatMessages);
 
   const [submitting, setSubmitting] = useState(false);
+  const keybindings = useCustomKeybindings();
 
   const actions = gameState?.availableActions;
   const isResponding = Boolean(actions && (actions.canAcceptCall || actions.canRejectCall));
@@ -720,9 +745,11 @@ export const ConnectedRadialActionMenu: React.FC = () => {
 
   const availableCalls = useMemo<RadialCallOption[]>(() => {
     if (!actions) return [];
+    const envidoKey = keybindings.envido.toUpperCase();
+    const trucoKey = keybindings.truco.toUpperCase();
     const list: RadialCallOption[] = [];
     if (actions.canCallEnvido) {
-      list.push({ id: "call_envido", label: "Envido", shortcut: "E", tone: "emerald" });
+      list.push({ id: "call_envido", label: "Envido", shortcut: envidoKey, tone: "emerald" });
     }
     if (actions.canCallRealEnvido) {
       list.push({ id: "call_real_envido", label: "Real Env.", tone: "emerald" });
@@ -731,13 +758,13 @@ export const ConnectedRadialActionMenu: React.FC = () => {
       list.push({ id: "call_falta_envido", label: "Falta Env.", tone: "emerald" });
     }
     if (actions.canCallTruco) {
-      list.push({ id: "call_truco", label: "Truco", shortcut: "T", tone: "gold" });
+      list.push({ id: "call_truco", label: "Truco", shortcut: trucoKey, tone: "gold" });
     }
     if (actions.canCallRetruco) {
-      list.push({ id: "call_retruco", label: "Retruco", shortcut: "T", tone: "gold" });
+      list.push({ id: "call_retruco", label: "Retruco", shortcut: trucoKey, tone: "gold" });
     }
     if (actions.canCallValeCuatro) {
-      list.push({ id: "call_vale_cuatro", label: "Vale 4", shortcut: "T", tone: "gold" });
+      list.push({ id: "call_vale_cuatro", label: "Vale 4", shortcut: trucoKey, tone: "gold" });
     }
     if (actions.canAcceptCall) {
       list.push({ id: "accept_call", label: "Quiero", shortcut: "Esp", tone: "emerald" });
@@ -746,7 +773,7 @@ export const ConnectedRadialActionMenu: React.FC = () => {
       list.push({ id: "reject_call", label: "No Quiero", shortcut: "N", tone: "crimson" });
     }
     return list;
-  }, [actions]);
+  }, [actions, keybindings]);
 
   const handleSelectAction = useCallback(
     (selection: RadialActionSelection) => {

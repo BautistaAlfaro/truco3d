@@ -49,10 +49,32 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
   const activeSignal = useGameStore((s) => s.activeTeammateSignal);
   const playerLooks = useGameStore((s) => s.playerLooks);
   const seatCharacters = useGameStore((s) => s.seatCharacters);
+  const previewCharacterId = useGameStore((s) => s.previewCharacterId);
+  const lobbyCameraFocus = useGameStore((s) => s.lobbyCameraFocus);
 
-  // Render ONLY real participants in an active match
+  // Render preview character seated in NORTH_SEAT during Lobby/Showcase (LT-116)
   if (!localPlayerId || players.length === 0) {
-    return null;
+    const previewId = resolveActiveCharacterId(previewCharacterId || undefined);
+    const previewChar = CHARACTER_REGISTRY.find((c) => c.id === previewId);
+    if (!previewChar?.hasRealGLB || lobbyCameraFocus !== "PARROQUIANO") {
+      return null;
+    }
+    return (
+      <group>
+        <GLBCharacterLoader
+          character="EL_ZORRO"
+          displayName={previewChar.name}
+          isCurrentTurn={false}
+          activeSignal={null}
+          look={{ row: 1, col: 1 }}
+          cardCount={3}
+          position={NORTH_SEAT.pos}
+          rotation={NORTH_SEAT.rot}
+          modelUrl={previewChar.modelUrl}
+          seat={2}
+        />
+      </group>
+    );
   }
 
   const localPlayer = players.find((p) => p.id === localPlayerId);

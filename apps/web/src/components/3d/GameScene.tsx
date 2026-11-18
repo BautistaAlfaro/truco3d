@@ -43,6 +43,7 @@ const WebGLTelemetrySampler: React.FC<{
 }> = ({ badgeRef }) => {
   const frameCountRef = useRef(0);
   const windowStartRef = useRef(0);
+  const lowFpsStreakRef = useRef(0);
 
   useEffect(() => {
     windowStartRef.current = performance.now();
@@ -61,6 +62,28 @@ const WebGLTelemetrySampler: React.FC<{
 
       frameCountRef.current = 0;
       windowStartRef.current = now;
+
+      if (fps > 0 && fps < 35) {
+        lowFpsStreakRef.current += 1;
+        if (lowFpsStreakRef.current >= 3) {
+          const { graphicsSettings, setGraphicsSettings } =
+            useGameStore.getState();
+          if (graphicsSettings.qualityTier === "HIGH") {
+            setGraphicsSettings({ qualityTier: "MEDIUM", highQuality: false });
+            lowFpsStreakRef.current = 0;
+          } else if (graphicsSettings.qualityTier === "MEDIUM") {
+            setGraphicsSettings({
+              qualityTier: "LOW",
+              highQuality: false,
+              bloom: false,
+              vignette: false
+            });
+            lowFpsStreakRef.current = 0;
+          }
+        }
+      } else {
+        lowFpsStreakRef.current = 0;
+      }
 
       if (typeof window !== "undefined") {
         window.__TRUCO_PERF__ = {

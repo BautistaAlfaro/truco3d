@@ -27,8 +27,52 @@ import {
 import { clearPersistedSession, socketClient } from "../../network/socket-client";
 import { trackEvent } from "../../lib/analytics";
 import { useGameStore } from "../../store/game-store";
+import { CHARACTER_REGISTRY } from "../../config/character-registry";
 
 type LandingPanel = "MAIN" | "CREATE" | "JOIN";
+type GuideModalId = "REGLAS" | "VALOR" | "SENAS" | "ENVIDO" | null;
+
+const GUIDE_NOTEBOOK_CONTENT: Record<
+  Exclude<GuideModalId, null>,
+  { title: string; href: string; bullets: readonly string[] }
+> = {
+  REGLAS: {
+    title: "Reglas del Truco Argentino",
+    href: "/reglas-truco-argentino",
+    bullets: [
+      "Se juega al mejor de 3 bazas con 3 cartas por jugador (baraja española de 40 naipes).",
+      "Parda en 1ª baza: define la 2ª. Parda en 2ª o 3ª: gana quien ganó la 1ª.",
+      "Truco (2 pts), Retruco (3 pts), Vale Cuatro (4 pts) y Envido en la 1ª baza."
+    ]
+  },
+  VALOR: {
+    title: "Jerarquía Oficial de Cartas",
+    href: "/jerarquia-cartas-truco",
+    bullets: [
+      "Bravas: 1 de Espada > 1 de Basto > 7 de Espada > 7 de Oro.",
+      "Altas: Todos los 3 > Todos los 2 > 1 de Copa / 1 de Oro (falsos).",
+      "Negras y bajas: 12 > 11 > 10 > 7 Copa/Basto > 6 > 5 > 4."
+    ]
+  },
+  SENAS: {
+    title: "Señas Oficiales de 2v2",
+    href: "/senas-del-truco",
+    bullets: [
+      "Cejas arriba: Ancho de Espada / Basto (o carta brava).",
+      "Guiño de ojo: 7 Bravo (Espada u Oro).",
+      "Mueca derecha: 3 · Beso: 2 · Mueca izquierda: Nada / Paso."
+    ]
+  },
+  ENVIDO: {
+    title: "Cómo Calcular el Envido",
+    href: "/calculadora-envido",
+    bullets: [
+      "Dos cartas del mismo palo suman 20 + sus valores nominales (10, 11 y 12 valen 0).",
+      "El puntaje máximo posible es 33 (ej: 7 + 6 del mismo palo + 20).",
+      "Sin dos cartas del mismo palo, vale la carta más alta (de 0 a 7)."
+    ]
+  }
+};
 
 export const LobbyView: React.FC = () => {
   const connected = useGameStore((s) => s.connected);
@@ -40,9 +84,14 @@ export const LobbyView: React.FC = () => {
   const setLastError = useGameStore((s) => s.setLastError);
   const setSettingsOpen = useGameStore((s) => s.setSettingsOpen);
   const setCharacterModalOpen = useGameStore((s) => s.setCharacterModalOpen);
+  const setLobbyCameraFocus = useGameStore((s) => s.setLobbyCameraFocus);
+  const previewCharacterId = useGameStore((s) => s.previewCharacterId);
+  const setPreviewCharacterId = useGameStore((s) => s.setPreviewCharacterId);
   const resetGame = useGameStore((s) => s.resetGame);
 
   const [landingPanel, setLandingPanel] = useState<LandingPanel>("MAIN");
+  const [activeGuideModal, setActiveGuideModal] = useState<GuideModalId>(null);
+  const [copiedQuickTableLink, setCopiedQuickTableLink] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [targetCode, setTargetCode] = useState("");
   const [targetScore, setTargetScore] = useState<15 | 30>(15);
@@ -226,8 +275,32 @@ export const LobbyView: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const codeParam = params.get("sala") || params.get("room");
+    if (codeParam && codeParam.trim()) {
+      setTargetCode(codeParam.trim().toUpperCase().slice(0, 8));
+      setLandingPanel("JOIN");
+    }
+  }, []);
+
+  const handleCopyQuickTableLink = async () => {
+    if (typeof window === "undefined") return;
+    const url = roomCode
+      ? `${window.location.origin}/jugar?sala=${encodeURIComponent(roomCode)}`
+      : `${window.location.origin}/jugar`;
+    try {
+      await navigator.clipboard?.writeText(url);
+      setCopiedQuickTableLink(true);
+      setTimeout(() => setCopiedQuickTableLink(false), 1800);
+    } catch {
+      setCopiedQuickTableLink(false);
+    }
+  };
+
   const renderTopUtilityBar = () => (
-    <div className="fixed top-4 right-4 z-40 flex items-center gap-2 pointer-events-auto">
+    <div className="fixed top-4 right-4 z-40 flex flex-wrap items-center justify-end gap-2 pointer-events-auto">
       <div
         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-mono tracking-wider backdrop-blur-md ${
           connected
@@ -246,6 +319,20 @@ export const LobbyView: React.FC = () => {
             : "CONECTANDO..."}
         </span>
       </div>
+
+      <button
+        type="button"
+        onClick={() => void handleCopyQuickTableLink()}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0f0d0b]/75 hover:bg-[#1e1610] border border-[#d4af37]/30 hover:border-[#d4af37]/65 text-[#e3be74] text-xs font-medium transition shadow-lg backdrop-blur-md"
+        title="Copiar Link de Mesa (?sala=)"
+      >
+        {copiedQuickTableLink ? (
+          <Check className="w-3.5 h-3.5 text-emerald-400" />
+        ) : (
+          <Share2 className="w-3.5 h-3.5 text-[#c59b4f]" />
+        )}
+        <span>{copiedQuickTableLink ? "¡Link Copiado!" : "Copiar Link de Mesa"}</span>
+      </button>
 
       <button
         type="button"
@@ -653,29 +740,31 @@ export const LobbyView: React.FC = () => {
 
           {landingPanel === "MAIN" && (
             <div className="space-y-2.5">
-              {/* Primary JUGAR CTA */}
+              {/* Primary JUGAR CTA (Only bright emerald CTA per LT-114) */}
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => handlePracticeBot("1V1")}
-                className="w-full py-3.5 px-5 rounded-xl pulperia-baize-surface hover:brightness-110 active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-serif font-black text-base tracking-[0.18em] uppercase transition flex items-center justify-between group"
+                className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#135c3b] to-[#0f3b28] hover:from-[#187048] hover:to-[#134e35] border border-emerald-400/50 hover:shadow-[0_0_24px_rgba(52,211,153,0.3)] active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-serif font-black text-base tracking-[0.18em] uppercase transition flex items-center justify-between group"
               >
                 <span className="flex items-center gap-3">
-                  <Play className="w-5 h-5 text-[#c59b4f] fill-[#c59b4f]/25 group-hover:translate-x-0.5 transition-transform" />
+                  <Play className="w-5 h-5 text-emerald-300 fill-emerald-300/30 group-hover:translate-x-0.5 transition-transform" />
                   <span>JUGAR</span>
                 </span>
-                <span className="text-[10px] font-mono tracking-widest text-[#e3be74]">
+                <span className="text-[10px] font-mono tracking-widest text-emerald-200/90">
                   DUELO RÁPIDO
                 </span>
               </button>
 
-              {/* Practice Bot Modes */}
+              {/* Practice Bot Modes (Dark glassmorphism + 3D camera micro-interactions LT-114 / LT-115) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={loading}
+                  onMouseEnter={() => setLobbyCameraFocus("TABLE_PROPS")}
+                  onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
                   onClick={() => handlePracticeBot("1V1")}
-                  className="py-2.5 px-3 rounded-xl pulperia-panel hover:border-[#c59b4f]/75 active:scale-[0.99] disabled:opacity-50 text-left transition group"
+                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 active:scale-[0.99] disabled:opacity-50 text-left transition group"
                 >
                   <div className="flex items-center gap-2 text-xs font-bold text-[#f3e6cc]">
                     <Bot className="w-4 h-4 text-[#c59b4f] shrink-0" />
@@ -689,8 +778,10 @@ export const LobbyView: React.FC = () => {
                 <button
                   type="button"
                   disabled={loading}
+                  onMouseEnter={() => setLobbyCameraFocus("CHAIR")}
+                  onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
                   onClick={() => handlePracticeBot("2V2")}
-                  className="py-2.5 px-3 rounded-xl pulperia-panel hover:border-[#c59b4f]/75 active:scale-[0.99] disabled:opacity-50 text-left transition group"
+                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 active:scale-[0.99] disabled:opacity-50 text-left transition group"
                 >
                   <div className="flex items-center gap-2 text-xs font-bold text-[#f3e6cc]">
                     <Users className="w-4 h-4 text-[#c59b4f] shrink-0" />
@@ -726,7 +817,7 @@ export const LobbyView: React.FC = () => {
 
               <div className="pulperia-bronze-divider my-2" />
 
-              {/* Multiplayer & Settings Buttons */}
+              {/* Multiplayer & Settings Buttons (Dark glassmorphism LT-114) */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -735,7 +826,7 @@ export const LobbyView: React.FC = () => {
                     setLastError(null);
                     setLandingPanel("CREATE");
                   }}
-                  className="py-2.5 px-3 rounded-xl bg-[#1a0f0a]/90 hover:bg-[#271710] border border-[#c59b4f]/40 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-2"
+                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 hover:bg-[#1e1610] backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-2"
                 >
                   <PlusCircle className="w-4 h-4 text-[#c59b4f]" />
                   <span>Crear Sala</span>
@@ -748,22 +839,22 @@ export const LobbyView: React.FC = () => {
                     setLastError(null);
                     setLandingPanel("JOIN");
                   }}
-                  className="py-2.5 px-3 rounded-xl bg-[#1a0f0a]/90 hover:bg-[#271710] border border-[#c59b4f]/40 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-2"
+                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 hover:bg-[#1e1610] backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-2"
                 >
                   <KeyRound className="w-4 h-4 text-[#c59b4f]" />
                   <span>Unirse a Sala</span>
                 </button>
               </div>
 
-              {/* Quick Match & Open Tables (LT-075 / LT-076) */}
+              {/* Quick Match & Open Tables (Secondary glassmorphism per LT-114) */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={loading}
                   onClick={handleQuickMatch}
-                  className="py-2.5 px-3 rounded-xl bg-[#163022]/90 hover:bg-[#1e422e] border border-[#4ade80]/35 hover:border-[#4ade80]/70 text-[#ecfdf5] text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 hover:bg-[#1e1610] backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-1.5"
                 >
-                  <Zap className="w-3.5 h-3.5 text-[#4ade80]" />
+                  <Zap className="w-3.5 h-3.5 text-[#c59b4f]" />
                   <span>Partida Rápida</span>
                 </button>
 
@@ -775,11 +866,47 @@ export const LobbyView: React.FC = () => {
                     setShowOpenTables(next);
                     if (next) void handleRefreshPublicRooms();
                   }}
-                  className="py-2.5 px-3 rounded-xl bg-[#1a0f0a]/90 hover:bg-[#271710] border border-[#c59b4f]/35 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 hover:bg-[#1e1610] backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-1.5"
                 >
                   <Users className="w-3.5 h-3.5 text-[#c59b4f]" />
                   <span>Mesas Abiertas</span>
                 </button>
+              </div>
+
+              {/* Los Parroquianos 3D Showcase Strip (LT-116) */}
+              <div className="rounded-xl bg-[#0f0d0b]/75 backdrop-blur-md border border-[#d4af37]/25 p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] text-[#c59b4f]">
+                  <span>Los Parroquianos (Vista 3D)</span>
+                  <button
+                    type="button"
+                    onClick={() => setLobbyCameraFocus("DEFAULT")}
+                    className="text-[9px] text-[#bfa984] hover:text-[#f3e6cc]"
+                  >
+                    Restaurar
+                  </button>
+                </div>
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                  {CHARACTER_REGISTRY.filter((c) => c.hasRealGLB).map((char) => {
+                    const active = previewCharacterId === char.id;
+                    return (
+                      <button
+                        key={char.id}
+                        type="button"
+                        onClick={() => {
+                          setPreviewCharacterId(char.id);
+                          setLobbyCameraFocus("PARROQUIANO");
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-serif whitespace-nowrap transition ${
+                          active
+                            ? "bg-[#2a1a10] border-[#d4af37] text-[#f3e6cc] font-bold"
+                            : "bg-[#140d09]/80 border-[#d4af37]/20 text-[#bfa984] hover:text-[#f3e6cc]"
+                        }`}
+                      >
+                        {char.name}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {showOpenTables && (
@@ -989,27 +1116,93 @@ export const LobbyView: React.FC = () => {
           )}
         </div>
 
-        {/* Footer Guides & Controls Hint */}
+        {/* Footer Guides & Controls Hint (Notebook Modals LT-117) */}
         <div className="pb-1 space-y-2">
           <nav aria-label="Guías del Truco Argentino" className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-serif text-[#c59b4f]">
-            <Link href="/reglas-truco-argentino" className="hover:text-[#f3e6cc] underline-offset-4 hover:underline">
+            <button
+              type="button"
+              onClick={() => setActiveGuideModal("REGLAS")}
+              className="hover:text-[#f3e6cc] underline-offset-4 hover:underline"
+            >
               Reglas del Truco
-            </Link>
-            <Link href="/jerarquia-cartas-truco" className="hover:text-[#f3e6cc] underline-offset-4 hover:underline">
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveGuideModal("VALOR")}
+              className="hover:text-[#f3e6cc] underline-offset-4 hover:underline"
+            >
               Valor de Cartas
-            </Link>
-            <Link href="/senas-del-truco" className="hover:text-[#f3e6cc] underline-offset-4 hover:underline">
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveGuideModal("SENAS")}
+              className="hover:text-[#f3e6cc] underline-offset-4 hover:underline"
+            >
               Señas Oficiales
-            </Link>
-            <Link href="/calculadora-envido" className="hover:text-[#f3e6cc] underline-offset-4 hover:underline">
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveGuideModal("ENVIDO")}
+              className="hover:text-[#f3e6cc] underline-offset-4 hover:underline"
+            >
               Calculadora de Envido
-            </Link>
+            </button>
           </nav>
           <div className="text-[10px] font-mono text-[#bfa984]/75 tracking-wider">
             TRUCO ARGENTINO CANÓNICO · ARRASTRÁ EL NAIPE AL PAÑO PARA JUGAR
           </div>
         </div>
       </div>
+
+      {/* Pulpería Notebook Guide Modal (LT-117) */}
+      {activeGuideModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={() => setActiveGuideModal(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={GUIDE_NOTEBOOK_CONTENT[activeGuideModal].title}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-[#f5ecd7] text-[#24160d] border-2 border-[#8d603b] p-5 shadow-2xl space-y-3"
+          >
+            <div className="flex items-center justify-between border-b border-[#8d603b]/30 pb-2">
+              <h3 className="text-base font-serif font-black">
+                {GUIDE_NOTEBOOK_CONTENT[activeGuideModal].title}
+              </h3>
+              <button
+                type="button"
+                aria-label="Cerrar cuaderno"
+                onClick={() => setActiveGuideModal(null)}
+                className="p-1 rounded hover:bg-black/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <ul className="space-y-2 text-xs leading-relaxed list-disc pl-4">
+              {GUIDE_NOTEBOOK_CONTENT[activeGuideModal].bullets.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+            <div className="pt-2 border-t border-[#8d603b]/25 flex items-center justify-between text-xs">
+              <Link
+                href={GUIDE_NOTEBOOK_CONTENT[activeGuideModal].href}
+                className="font-bold text-[#0f3b28] underline underline-offset-4"
+              >
+                Abrir guía completa →
+              </Link>
+              <button
+                type="button"
+                onClick={() => setActiveGuideModal(null)}
+                className="px-3 py-1 rounded-lg bg-[#24160d] text-[#f5ecd7] font-mono text-[11px]"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

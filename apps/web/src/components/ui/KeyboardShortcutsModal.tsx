@@ -1,26 +1,52 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { bindLayer } from "@ui-sdk/core";
 import { Keyboard, X } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
-
-const SHORTCUTS: Array<{ keys: string; desc: string }> = [
-  { keys: "1 / 2 / 3", desc: "Cambiar cámara (POV Jugador / Saloon / Mesa)" },
-  { keys: "C", desc: "Colapsar o expandir el selector de cámaras" },
-  { keys: "T", desc: "Cantar Truco / Retruco / Vale Cuatro" },
-  { keys: "E", desc: "Cantar Envido" },
-  { keys: "M", desc: "Irse al Mazo" },
-  { keys: "Q", desc: "Abrir / cerrar menú de señas (2v2)" },
-  { keys: "G", desc: "Abrir / cerrar rueda de gestos públicos" },
-  { keys: "?", desc: "Mostrar u ocultar esta guía de atajos" },
-  { keys: "Esc", desc: "Cerrar modal o menú activo" }
-];
+import {
+  KEYBINDINGS_CHANGED_EVENT,
+  Keybindings,
+  getKeybindings
+} from "../../lib/keybindings";
 
 export const KeyboardShortcutsModal: React.FC = () => {
   const open = useGameStore((s) => s.isShortcutsOpen);
   const setOpen = useGameStore((s) => s.setShortcutsOpen);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [keybindings, setKeybindings] = useState<Keybindings>(() => getKeybindings());
+
+  useEffect(() => {
+    const sync = () => setKeybindings(getKeybindings());
+    sync();
+    window.addEventListener(KEYBINDINGS_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(KEYBINDINGS_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setKeybindings(getKeybindings());
+    }
+  }, [open]);
+
+  const shortcuts = useMemo(
+    () => [
+      { keys: "1 / 2 / 3", desc: "Cambiar cámara (POV Jugador / Saloon / Mesa)" },
+      { keys: "C", desc: "Colapsar o expandir el selector de cámaras" },
+      { keys: `[${keybindings.truco.toUpperCase()}]`, desc: "Cantar Truco / Retruco / Vale Cuatro" },
+      { keys: `[${keybindings.envido.toUpperCase()}]`, desc: "Cantar Envido" },
+      { keys: `[${keybindings.fold.toUpperCase()}]`, desc: "Irse al Mazo" },
+      { keys: `[${keybindings.signals.toUpperCase()}]`, desc: "Abrir / cerrar menú de señas (2v2)" },
+      { keys: `[${keybindings.emotes.toUpperCase()}]`, desc: "Abrir / cerrar rueda de gestos públicos" },
+      { keys: "?", desc: "Mostrar u ocultar esta guía de atajos" },
+      { keys: "Esc", desc: "Cerrar modal o menú activo" }
+    ],
+    [keybindings]
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -77,9 +103,9 @@ export const KeyboardShortcutsModal: React.FC = () => {
         </div>
 
         <div className="space-y-2">
-          {SHORTCUTS.map((item) => (
+          {shortcuts.map((item) => (
             <div
-              key={item.keys}
+              key={item.desc}
               className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#120b07] border border-[#c59b4f]/20 text-xs"
             >
               <span className="text-[#f3e6cc]">{item.desc}</span>

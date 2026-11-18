@@ -12,11 +12,36 @@ export const ScoreBoard: React.FC = () => {
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
   const roomCode = useGameStore((s) => s.roomCode);
+  const connected = useGameStore((s) => s.connected);
+  const latencyMs = useGameStore((s) => s.latencyMs);
   const setSettingsOpen = useGameStore((s) => s.setSettingsOpen);
   const setShortcutsOpen = useGameStore((s) => s.setShortcutsOpen);
   const setCharacterModalOpen = useGameStore((s) => s.setCharacterModalOpen);
 
   if (!gameState) return null;
+
+  const connectionBadge = !connected ? (
+    <span
+      role="status"
+      aria-label="Reconectando"
+      className="text-[9px] px-1.5 py-0.5 rounded border font-mono font-bold whitespace-nowrap shrink-0 bg-rose-950/90 border-rose-400/70 text-rose-200 animate-pulse"
+    >
+      Reconectando...
+    </span>
+  ) : latencyMs !== null ? (
+    <span
+      aria-label={`Latencia ${latencyMs} ms`}
+      className={`text-[9px] px-1.5 py-0.5 rounded border font-mono font-bold tabular-nums whitespace-nowrap shrink-0 ${
+        latencyMs < 150
+          ? "bg-emerald-950/80 border-emerald-400/50 text-emerald-300"
+          : latencyMs <= 250
+          ? "bg-amber-950/80 border-amber-400/60 text-amber-300"
+          : "bg-rose-950/90 border-rose-400/70 text-rose-200 animate-pulse"
+      }`}
+    >
+      {latencyMs}ms
+    </span>
+  ) : null;
 
   const localPlayer = gameState.players.find((p) => p.id === playerId);
   const localTeamId = localPlayer?.teamId ?? "team_a";
@@ -101,6 +126,7 @@ export const ScoreBoard: React.FC = () => {
           <span className="text-[10px] font-mono font-bold text-[#C8A96A] tracking-wider truncate">
             {roomCode || "—"} · {target}P
           </span>
+          {connectionBadge}
         </div>
 
         <div className="flex items-center gap-1.5 font-mono text-xs font-black tabular-nums shrink-0">
@@ -172,17 +198,18 @@ export const ScoreBoard: React.FC = () => {
       >
         <div className="pulperia-panel rounded-xl p-3.5 text-[#f5e6ca] w-[280px]">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#8d603b]/40 pb-2 mb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] tracking-[0.2em] text-[#ff9b54] font-bold uppercase">
+          <div className="flex items-center justify-between gap-1.5 border-b border-[#8d603b]/40 pb-2 mb-2.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[10px] tracking-[0.2em] text-[#ff9b54] font-bold uppercase truncate">
                 Sala {roomCode || "—"}
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#18110d] border border-[#8d603b]/60 text-[#f5e6ca] font-bold tabular-nums">
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#18110d] border border-[#8d603b]/60 text-[#f5e6ca] font-bold tabular-nums shrink-0">
                 {target} PTS
               </span>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
+              {connectionBadge}
               <button
                 type="button"
                 aria-label="Atajos de teclado"

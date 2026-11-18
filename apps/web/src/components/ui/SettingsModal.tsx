@@ -6,6 +6,21 @@ import { Settings, X } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
 import { audioManager, AudioBusType } from "../../presentation/AudioManager";
 import { setCardDeckStyle } from "../3d/CardTexture";
+import {
+  KeyAction,
+  Keybindings,
+  getKeybindings,
+  resetKeybindings,
+  setKeybinding
+} from "../../lib/keybindings";
+
+const KEY_ACTION_LABELS: ReadonlyArray<{ action: KeyAction; label: string }> = [
+  { action: "envido", label: "Cantar Envido" },
+  { action: "truco", label: "Cantar Truco" },
+  { action: "fold", label: "Irse al Mazo" },
+  { action: "signals", label: "Señas (2v2)" },
+  { action: "emotes", label: "Gestos Públicos" }
+];
 
 export const SettingsModal: React.FC = () => {
   const isSettingsOpen = useGameStore((s) => s.isSettingsOpen);
@@ -27,14 +42,35 @@ export const SettingsModal: React.FC = () => {
   });
 
   const [memeVolume, setMemeVolume] = useState<number>(0.38);
+  const [keybindings, setKeybindingsState] = useState<Keybindings>(() => getKeybindings());
+  const [listeningAction, setListeningAction] = useState<KeyAction | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isSettingsOpen) {
       setVolumes(audioManager.getAllVolumes());
       setMemeVolume(audioManager.getMemeVolume());
+      setKeybindingsState(getKeybindings());
+      setListeningAction(null);
     }
   }, [isSettingsOpen]);
+
+  useEffect(() => {
+    if (!isSettingsOpen || !listeningAction) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        setListeningAction(null);
+        return;
+      }
+      const next = setKeybinding(listeningAction, e.key);
+      setKeybindingsState(next);
+      setListeningAction(null);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [isSettingsOpen, listeningAction]);
 
   useEffect(() => {
     if (!isSettingsOpen || !dialogRef.current) return;
@@ -63,6 +99,8 @@ export const SettingsModal: React.FC = () => {
     audioManager.setMemeVolume(0.38);
     setGraphicsSettings({ bloom: true, vignette: true, highQuality: true });
     setAccessibilitySettings({ reduceEffects: false, mutePublicEmotes: false });
+    setKeybindingsState(resetKeybindings());
+    setListeningAction(null);
   };
 
   return (
@@ -76,7 +114,7 @@ export const SettingsModal: React.FC = () => {
         aria-modal="true"
         aria-labelledby="settings-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md pulperia-panel rounded-2xl p-6 text-[#f3e6cc]"
+        className="relative w-full max-w-md max-h-[90vh] overflow-y-auto pulperia-panel rounded-2xl p-6 text-[#f3e6cc]"
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[#c59b4f]/25">
@@ -379,6 +417,54 @@ export const SettingsModal: React.FC = () => {
                 />
               </label>
             ))}
+          </div>
+        </div>
+
+        {/* Keybindings Section (LT-111) */}
+        <div className="mt-4 pt-3 border-t border-[#c59b4f]/25 space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[11px] uppercase font-mono tracking-[0.2em] text-[#c59b4f] font-bold">
+              Atajos de Teclado
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                setKeybindingsState(resetKeybindings());
+                setListeningAction(null);
+              }}
+              className="text-[10px] font-mono text-[#bfa984] hover:text-[#e3be74] underline underline-offset-2 transition"
+            >
+              Restaurar Atajos
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-1.5">
+            {KEY_ACTION_LABELS.map(({ action, label }) => {
+              const isListening = listeningAction === action;
+              return (
+                <div
+                  key={action}
+                  className="flex items-center justify-between px-2.5 py-1.5 rounded-xl pulperia-card-inset text-xs"
+                >
+                  <span className="text-[#f3e6cc]/90">{label}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setListeningAction(isListening ? null : action)
+                    }
+                    className={`min-w-[68px] px-2.5 py-1 rounded-lg font-mono text-[11px] font-bold transition border ${
+                      isListening
+                        ? "bg-[#c59b4f] text-[#1a0f0a] border-[#fcd34d] animate-pulse"
+                        : "bg-[#120a06] text-[#e3be74] border-[#c59b4f]/35 hover:border-[#c59b4f]"
+                    }`}
+                  >
+                    {isListening
+                      ? "Tecla..."
+                      : `[${keybindings[action].toUpperCase()}]`}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
 

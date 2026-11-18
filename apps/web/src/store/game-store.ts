@@ -87,6 +87,8 @@ interface GameStoreState {
 
   // Navigation Screen (Landing -> Menu -> Game Table)
   currentScreen: "LANDING" | "MENU" | "GAME_TABLE";
+  lobbyCameraFocus: "DEFAULT" | "CHAIR" | "TABLE_PROPS" | "PARROQUIANO";
+  previewCharacterId: string | null;
 
   // Dynamic robot size scale (Default 1.15x)
   robotScale: number;
@@ -96,6 +98,8 @@ interface GameStoreState {
 
   // Actions
   setCurrentScreen: (screen: "LANDING" | "MENU" | "GAME_TABLE") => void;
+  setLobbyCameraFocus: (focus: "DEFAULT" | "CHAIR" | "TABLE_PROPS" | "PARROQUIANO") => void;
+  setPreviewCharacterId: (id: string | null) => void;
   setRobotScale: (scale: number) => void;
   setActivePov: (pov: 1 | 2 | 3) => void;
   setConnected: (connected: boolean) => void;
@@ -189,10 +193,14 @@ export const useGameStore = create<GameStoreState>((set) => ({
   },
 
   currentScreen: "LANDING",
+  lobbyCameraFocus: "DEFAULT",
+  previewCharacterId: "el_zorro",
   robotScale: 1.15,
   activePov: 1,
 
   setCurrentScreen: (currentScreen) => set({ currentScreen }),
+  setLobbyCameraFocus: (lobbyCameraFocus) => set({ lobbyCameraFocus }),
+  setPreviewCharacterId: (previewCharacterId) => set({ previewCharacterId }),
   setRobotScale: (robotScale) => set({ robotScale }),
   setActivePov: (activePov) => set({ activePov }),
 

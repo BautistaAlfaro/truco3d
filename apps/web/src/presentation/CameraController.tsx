@@ -66,6 +66,7 @@ export const CameraController: React.FC = () => {
   const setCurrentLook = useGameStore((s) => s.setCurrentLook);
   const activePov = useGameStore((s) => s.activePov);
   const currentScreen = useGameStore((s) => s.currentScreen);
+  const lobbyCameraFocus = useGameStore((s) => s.lobbyCameraFocus);
   const setCurrentScreen = useGameStore((s) => s.setCurrentScreen);
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
@@ -120,8 +121,10 @@ export const CameraController: React.FC = () => {
         case "ArrowDown":
           newRow = 2; newCol = 1; break;
         case "ArrowLeft":
+        case "KeyA":
           newRow = 1; newCol = 0; break;
         case "ArrowRight":
+        case "KeyD":
           newRow = 1; newCol = 2; break;
       }
 
@@ -343,10 +346,27 @@ export const CameraController: React.FC = () => {
       isAtTable || currentScreen === "GAME_TABLE" || povSwitchedRef.current;
 
     if (!routeToTablePreset && currentScreen === "LANDING") {
-      // Framing across the card table toward the pulpería bar counter
-      targetPos.set(-1.35, 0.62, 1.85);
-      targetLook.set(0.15, 0.10, -2.20);
-      targetCameraFov = 56;
+      if (lobbyCameraFocus === "CHAIR") {
+        // Pan gently toward empty chair facing the fox (LT-115)
+        targetPos.set(0.55, 0.56, 1.35);
+        targetLook.set(-0.15, 0.12, -1.05);
+        targetCameraFov = 50;
+      } else if (lobbyCameraFocus === "TABLE_PROPS") {
+        // Focus revolver & cards on the green baize (LT-115)
+        targetPos.set(0.35, 0.44, 0.88);
+        targetLook.set(0.18, 0.02, 0.35);
+        targetCameraFov = 46;
+      } else if (lobbyCameraFocus === "PARROQUIANO") {
+        // Frame the background chair for inspecting Los Parroquianos (LT-116)
+        targetPos.set(0.0, 0.50, 0.96);
+        targetLook.set(0.0, 0.22, -1.21);
+        targetCameraFov = 48;
+      } else {
+        // Framing across the card table toward the pulpería bar counter
+        targetPos.set(-1.35, 0.62, 1.85);
+        targetLook.set(0.15, 0.10, -2.20);
+        targetCameraFov = 56;
+      }
     } else if (!routeToTablePreset && currentScreen === "MENU") {
       // Elevated corner overview of table, chairs & bar
       targetPos.set(1.85, 1.15, 2.05);
@@ -375,15 +395,15 @@ export const CameraController: React.FC = () => {
         if (col === 2) { targetLook.x += 0.18; }
       } else {
         if (col === 0) {
-          // Looking West (Rival Left)
-          targetLook.x -= 0.68;
-          targetLook.z += 0.25;
-          targetPos.x -= 0.04;
+          // Looking West (Rival Left — clear lateral glance for dynamic signals LT-094)
+          targetLook.x -= 1.05;
+          targetLook.z += 0.36;
+          targetPos.x -= 0.06;
         } else if (col === 2) {
-          // Looking East (Rival Right & Notebook)
-          targetLook.x += 0.68;
-          targetLook.z += 0.25;
-          targetPos.x += 0.04;
+          // Looking East (Rival Right & Notebook — clear lateral glance LT-094)
+          targetLook.x += 1.05;
+          targetLook.z += 0.36;
+          targetPos.x += 0.06;
         }
       }
     }
