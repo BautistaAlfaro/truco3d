@@ -72,6 +72,7 @@ interface GameStoreState {
 
   // Settings Modal, Graphics & Accessibility
   isSettingsOpen: boolean;
+  isShortcutsOpen: boolean;
   graphicsSettings: {
     bloom: boolean;
     vignette: boolean;
@@ -126,6 +127,7 @@ interface GameStoreState {
   setSeatCharacter: (seat: "partner" | "rivalLeft" | "rivalRight", characterId: string) => void;
   setCharacterModalOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setShortcutsOpen: (open: boolean) => void;
   setGraphicsSettings: (settings: Partial<{ bloom: boolean; vignette: boolean; highQuality: boolean; qualityTier: "HIGH" | "MEDIUM" | "LOW" }>) => void;
   setDeckStyle: (style: "CLASSIC" | "MEME") => void;
   setAccessibilitySettings: (settings: Partial<{ reduceEffects: boolean; mutePublicEmotes: boolean }>) => void;
@@ -170,6 +172,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   isCharacterModalOpen: false,
 
   isSettingsOpen: false,
+  isShortcutsOpen: false,
   graphicsSettings: {
     bloom: true,
     vignette: true,
@@ -231,6 +234,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
     })),
   setCharacterModalOpen: (isCharacterModalOpen) => set({ isCharacterModalOpen }),
   setSettingsOpen: (isSettingsOpen) => set({ isSettingsOpen }),
+  setShortcutsOpen: (isShortcutsOpen) => set({ isShortcutsOpen }),
   setGraphicsSettings: (settings) =>
     set((prev) => ({
       graphicsSettings: { ...prev.graphicsSettings, ...settings }

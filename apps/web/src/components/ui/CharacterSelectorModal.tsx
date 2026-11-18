@@ -78,7 +78,7 @@ export const CharacterSelectorModal: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed top-4 left-4 z-20 pulperia-panel px-2.5 sm:px-3 py-2 rounded-lg flex items-center gap-2 transition active:scale-95 group"
+          className="hidden md:flex fixed top-3 left-3 z-20 bg-[#140e0a]/95 backdrop-blur-md border border-[#C8A96A]/45 hover:border-[#C8A96A] px-3 py-2 rounded-xl items-center gap-2 transition active:scale-95 group shadow-lg"
           title="Elenco de la Mesa (Don Renzo V3)"
         >
           <Users className="w-4 h-4 text-[#ff9b54] group-hover:scale-110 transition-transform" />

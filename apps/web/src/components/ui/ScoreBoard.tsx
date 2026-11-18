@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Settings } from "lucide-react";
+import { HelpCircle, Settings, Users } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
 import {
   formatEnvidoCall,
@@ -13,6 +13,8 @@ export const ScoreBoard: React.FC = () => {
   const playerId = useGameStore((s) => s.playerId);
   const roomCode = useGameStore((s) => s.roomCode);
   const setSettingsOpen = useGameStore((s) => s.setSettingsOpen);
+  const setShortcutsOpen = useGameStore((s) => s.setShortcutsOpen);
+  const setCharacterModalOpen = useGameStore((s) => s.setCharacterModalOpen);
 
   if (!gameState) return null;
 
@@ -89,32 +91,118 @@ export const ScoreBoard: React.FC = () => {
       : "En espera";
 
   return (
-    <aside
-      aria-label="Tanteador de la Partida"
-      className="fixed top-4 right-4 z-20 flex flex-col gap-2 select-none pointer-events-auto"
-    >
-      <div className="pulperia-panel rounded-xl p-3.5 text-[#f5e6ca] w-[280px]">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#8d603b]/40 pb-2 mb-2.5">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] tracking-[0.2em] text-[#ff9b54] font-bold uppercase">
-              Sala {roomCode || "—"}
-            </span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#18110d] border border-[#8d603b]/60 text-[#f5e6ca] font-bold tabular-nums">
-              {target} PTS
-            </span>
-          </div>
+    <>
+      {/* Mobile Compact Single-Line Top Bar (<768px) */}
+      <aside
+        aria-label="Marcador Compacto"
+        className="md:hidden fixed top-3 inset-x-3 h-11 z-20 rounded-xl bg-[#140e0a]/95 backdrop-blur-md border border-[#C8A96A]/45 px-2.5 flex items-center justify-between gap-2 text-[#f3e6cc] select-none pointer-events-auto shadow-lg"
+      >
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-[10px] font-mono font-bold text-[#C8A96A] tracking-wider truncate">
+            {roomCode || "—"} · {target}P
+          </span>
+        </div>
 
+        <div className="flex items-center gap-1.5 font-mono text-xs font-black tabular-nums shrink-0">
+          <span className="text-emerald-300">NOS {myScore}</span>
+          <span className="text-[#bfa984]">-</span>
+          <span className="text-[#e3be74]">{oppScore} ELL</span>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0" aria-label="Bazas">
+          {[1, 2, 3].map((bazaNum) => {
+            const trick = tricks.find((t) => t.trickNumber === bazaNum);
+            const isCurrent =
+              !trick &&
+              activeTrickNumber === bazaNum &&
+              gameState.phase === "PLAYING_HAND";
+            let dotClass = "bg-[#3a281a] border-[#C8A96A]/25";
+            if (trick) {
+              if (trick.winnerTeamId === localTeamId) {
+                dotClass = "bg-emerald-400 border-emerald-200";
+              } else if (trick.winnerTeamId === oppTeamId) {
+                dotClass = "bg-rose-400 border-rose-200";
+              } else {
+                dotClass = "bg-[#C8A96A] border-[#f3e6cc]";
+              }
+            } else if (isCurrent) {
+              dotClass = "bg-[#ff9b54] border-[#fcd34d] animate-pulse";
+            }
+            return (
+              <span
+                key={bazaNum}
+                className={`w-2.5 h-2.5 rounded-full border ${dotClass}`}
+              />
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            aria-label="Configuración"
-            title="Configuración"
+            aria-label="Elenco"
+            onClick={() => setCharacterModalOpen(true)}
+            className="p-1.5 rounded-lg text-[#C8A96A] hover:bg-white/5 transition"
+          >
+            <Users className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Configuración móvil"
             onClick={() => setSettingsOpen(true)}
-            className="p-1 rounded-lg text-[#c1b7a5] hover:text-[#f5e6ca] hover:bg-[#312015] transition"
+            className="p-1.5 rounded-lg text-[#bfa984] hover:text-[#f3e6cc] hover:bg-white/5 transition"
           >
             <Settings className="w-4 h-4" />
           </button>
         </div>
+      </aside>
+
+      {/* Mobile Floating Turn Pill above cards in hand */}
+      {isMyTurn && gameState.phase === "PLAYING_HAND" && (
+        <div className="md:hidden fixed bottom-[174px] left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-[#140e0a]/95 backdrop-blur-md border border-[#C8A96A]/65 text-[11px] font-bold text-[#f3e6cc] flex items-center gap-1.5 shadow-md whitespace-nowrap pointer-events-none">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#ff9b54] animate-pulse" />
+          <span>{turnHeadline}</span>
+        </div>
+      )}
+
+      {/* Desktop Full Scoreboard (>=768px) */}
+      <aside
+        aria-label="Tanteador de la Partida"
+        className="hidden md:flex fixed top-4 right-4 z-20 flex-col gap-2 select-none pointer-events-auto"
+      >
+        <div className="pulperia-panel rounded-xl p-3.5 text-[#f5e6ca] w-[280px]">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-[#8d603b]/40 pb-2 mb-2.5">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] tracking-[0.2em] text-[#ff9b54] font-bold uppercase">
+                Sala {roomCode || "—"}
+              </span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#18110d] border border-[#8d603b]/60 text-[#f5e6ca] font-bold tabular-nums">
+                {target} PTS
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Atajos de teclado"
+                title="Atajos de teclado (?)"
+                onClick={() => setShortcutsOpen(true)}
+                className="p-1 rounded-lg text-[#c1b7a5] hover:text-[#f5e6ca] hover:bg-[#312015] transition"
+              >
+                <HelpCircle className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Configuración"
+                title="Configuración"
+                onClick={() => setSettingsOpen(true)}
+                className="p-1 rounded-lg text-[#c1b7a5] hover:text-[#f5e6ca] hover:bg-[#312015] transition"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
 
         {/* Prominent Active Turn Banner */}
         <div
@@ -276,5 +364,6 @@ export const ScoreBoard: React.FC = () => {
         )}
       </div>
     </aside>
+    </>
   );
 };

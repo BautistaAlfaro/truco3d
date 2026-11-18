@@ -161,6 +161,24 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
   const [hoveredSector, setHoveredSector] = useState<string | null>(null);
   const [foldArmed, setFoldArmed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const dims = useMemo(
+    () =>
+      isMobile
+        ? { svgSize: 204, origin: 204, coreR: 62, r1In: 66, r1Out: 126, r2In: 130, r2Out: 192 }
+        : { svgSize: 264, origin: 264, coreR: 76, r1In: 82, r1Out: 156, r2In: 162, r2Out: 242 },
+    [isMobile]
+  );
 
   const svgRef = useRef<SVGSVGElement>(null);
   const foldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -304,7 +322,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
       {
         id: "CANTAR" as const,
         label: "Cantar",
-        shortcut: availableCalls.length > 0 ? `${availableCalls.length}` : undefined,
+        shortcut: undefined,
         enabled: availableCalls.length > 0,
         start: 180.5,
         end: 202.0
@@ -381,14 +399,15 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
 
     if (items.length === 0) return [];
     const span = 90 / items.length;
+    const midR2 = (dims.r2In + dims.r2Out) / 2;
     return items.map((item, idx) => {
       const start = 180 + idx * span + 0.6;
       const end = 180 + (idx + 1) * span - 0.6;
       const mid = (start + end) / 2;
-      const textPos = polarToCartesian(ORIGIN, ORIGIN, 202, mid);
+      const textPos = polarToCartesian(dims.origin, dims.origin, midR2, mid);
       return { ...item, start, end, textPos };
     });
-  }, [menuState, availableCalls, triggerAction]);
+  }, [menuState, availableCalls, triggerAction, dims]);
 
   const isOpen = menuState !== "CLOSED";
   const acceptOption = isResponding
@@ -448,9 +467,9 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
       <div className="fixed bottom-0 right-0 z-40 pointer-events-none select-none">
         <svg
           ref={svgRef}
-          width={SVG_SIZE}
-          height={SVG_SIZE}
-          viewBox={`0 0 ${SVG_SIZE} ${SVG_SIZE}`}
+          width={dims.svgSize}
+          height={dims.svgSize}
+          viewBox={`0 0 ${dims.svgSize} ${dims.svgSize}`}
           className="overflow-visible pointer-events-none"
           aria-label="Menú radial de acciones del Truco"
         >
@@ -466,18 +485,13 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
           >
             {ring2Sectors.map((sec) => {
               const isHover = hoveredSector === `r2_${sec.key}`;
-              const fill =
-                sec.tone === "emerald"
-                  ? isHover
-                    ? "rgba(18, 78, 51, 0.96)"
-                    : "rgba(15, 59, 40, 0.90)"
+              const fill = isHover
+                ? sec.tone === "emerald"
+                  ? "rgba(18, 78, 51, 0.96)"
                   : sec.tone === "crimson"
-                  ? isHover
-                    ? "rgba(127, 29, 29, 0.96)"
-                    : "rgba(79, 18, 25, 0.90)"
-                  : isHover
-                  ? "rgba(42, 27, 16, 0.96)"
-                  : "rgba(20, 14, 10, 0.90)";
+                  ? "rgba(127, 29, 29, 0.96)"
+                  : "rgba(56, 36, 18, 0.96)"
+                : "rgba(20, 14, 10, 0.95)";
 
               return (
                 <g
@@ -497,7 +511,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
                   }}
                 >
                   <path
-                    d={describeSector(ORIGIN, ORIGIN, 162, 242, sec.start, sec.end)}
+                    d={describeSector(dims.origin, dims.origin, dims.r2In, dims.r2Out, sec.start, sec.end)}
                     fill={fill}
                     stroke={isHover ? "#f5d061" : "#C8A96A"}
                     strokeWidth={isHover ? 1.6 : 1}
@@ -508,7 +522,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
                     textAnchor="middle"
                     dominantBaseline="middle"
                     fill="#f3e6cc"
-                    fontSize="10"
+                    fontSize={isMobile ? "8.5" : "10"}
                     fontWeight="700"
                     className="pointer-events-none select-none"
                   >
@@ -545,7 +559,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
           >
             {ring1Items.map((item) => {
               const mid = (item.start + item.end) / 2;
-              const labelPos = polarToCartesian(ORIGIN, ORIGIN, 119, mid);
+              const labelPos = polarToCartesian(dims.origin, dims.origin, (dims.r1In + dims.r1Out) / 2, mid);
               const isActiveTab = menuState === item.id;
               const isHover = hoveredSector === `r1_${item.id}`;
               const isFoldWarn = item.id === "MAZO" && foldArmed;
@@ -592,7 +606,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
                   }}
                 >
                   <path
-                    d={describeSector(ORIGIN, ORIGIN, 82, 156, item.start, item.end)}
+                    d={describeSector(dims.origin, dims.origin, dims.r1In, dims.r1Out, item.start, item.end)}
                     fill={fill}
                     stroke={isFoldWarn ? "#f87171" : isActiveTab || isHover ? "#f5d061" : "#C8A96A"}
                     strokeWidth={isActiveTab || isHover ? 1.6 : 1}
@@ -603,7 +617,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
                     textAnchor="middle"
                     dominantBaseline="middle"
                     fill={isFoldWarn ? "#fecaca" : "#f3e6cc"}
-                    fontSize="10"
+                    fontSize={isMobile ? "8.5" : "10"}
                     fontWeight="700"
                     className="pointer-events-none select-none"
                   >
@@ -660,16 +674,16 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
             }}
           >
             <path
-              d={describeSector(ORIGIN, ORIGIN, 0, 76, 180, 270)}
+              d={describeSector(dims.origin, dims.origin, 0, dims.coreR, 180, 270)}
               fill={isOpen ? "rgba(38, 24, 14, 0.96)" : "rgba(15, 59, 40, 0.94)"}
               stroke="#C8A96A"
               strokeWidth={1.6}
             />
             <foreignObject
-              x={ORIGIN - 62}
-              y={ORIGIN - 58}
-              width={56}
-              height={52}
+              x={dims.origin - (isMobile ? 50 : 62)}
+              y={dims.origin - (isMobile ? 48 : 58)}
+              width={isMobile ? 46 : 56}
+              height={isMobile ? 44 : 52}
               className="pointer-events-none"
             >
               <div className="w-full h-full flex flex-col items-center justify-center text-[#f3e6cc] pointer-events-none">

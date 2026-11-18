@@ -55,30 +55,61 @@ export const PovSwitcher: React.FC = () => {
 
   if (isCollapsed) {
     return (
-      <aside
-        aria-label="Selector de Cámara POV"
-        className="fixed left-0 top-1/2 -translate-y-1/2 z-20 select-none pointer-events-auto"
-      >
-        <button
-          type="button"
-          onClick={() => setIsCollapsed(false)}
-          title="Abrir selector de cámaras [C]"
-          aria-label="Abrir selector de cámaras"
-          className="pulperia-panel border-l-0 rounded-r-xl pl-2.5 pr-3 py-2.5 flex items-center gap-1.5 text-xs text-[#f5e6ca] hover:border-[#ff9b54] transition active:scale-95"
+      <>
+        <aside
+          aria-label="Selector de Cámara POV Móvil"
+          className="md:hidden fixed left-3 top-16 z-20 select-none pointer-events-auto"
         >
-          <Camera className="w-4 h-4 text-[#ff9b54]" />
-          <span className="font-display text-sm text-[#ff9b54]">{activePov}</span>
-          <ChevronRight className="w-3.5 h-3.5 text-[#c1b7a5]" />
-        </button>
-      </aside>
+          <button
+            type="button"
+            onClick={() => setActivePov(((activePov % 3) + 1) as 1 | 2 | 3)}
+            className="bg-[#140e0a]/95 backdrop-blur-md border border-[#C8A96A]/45 rounded-full px-2.5 py-1.5 flex items-center gap-1.5 text-[11px] font-mono text-[#f3e6cc] shadow-lg active:scale-95"
+          >
+            <Camera className="w-3.5 h-3.5 text-[#C8A96A]" />
+            <span>Cám {activePov}</span>
+          </button>
+        </aside>
+
+        <aside
+          aria-label="Selector de Cámara POV"
+          className="hidden md:block fixed left-0 top-1/2 -translate-y-1/2 z-20 select-none pointer-events-auto"
+        >
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(false)}
+            title="Abrir selector de cámaras [C]"
+            aria-label="Abrir selector de cámaras"
+            className="pulperia-panel border-l-0 rounded-r-xl pl-2.5 pr-3 py-2.5 flex items-center gap-1.5 text-xs text-[#f5e6ca] hover:border-[#ff9b54] transition active:scale-95"
+          >
+            <Camera className="w-4 h-4 text-[#ff9b54]" />
+            <span className="font-display text-sm text-[#ff9b54]">{activePov}</span>
+            <ChevronRight className="w-3.5 h-3.5 text-[#c1b7a5]" />
+          </button>
+        </aside>
+      </>
     );
   }
 
   return (
-    <aside
-      aria-label="Selector de Cámara POV"
-      className="fixed left-4 top-1/2 -translate-y-1/2 z-20 flex flex-col items-start select-none pointer-events-auto"
-    >
+    <>
+      <aside
+        aria-label="Selector de Cámara POV Móvil"
+        className="md:hidden fixed left-3 top-16 z-20 select-none pointer-events-auto"
+      >
+        <button
+          type="button"
+          onClick={() => setActivePov(((activePov % 3) + 1) as 1 | 2 | 3)}
+          className="bg-[#140e0a]/95 backdrop-blur-md border border-[#C8A96A]/45 rounded-full px-2.5 py-1.5 flex items-center gap-1.5 text-[11px] font-mono text-[#f3e6cc] shadow-lg active:scale-95"
+        >
+          <Camera className="w-3.5 h-3.5 text-[#C8A96A]" />
+          <span>Cám {activePov}</span>
+        </button>
+      </aside>
+
+      <aside
+        aria-label="Selector de Cámara POV"
+        className="hidden md:flex fixed left-4 top-1/2 -translate-y-1/2 z-20 flex-col items-start select-none pointer-events-auto"
+      >
       <div className="pulperia-panel p-2.5 rounded-xl flex flex-col gap-2 min-w-[182px]">
         <div className="flex items-center justify-between gap-2 px-1 pb-1.5 border-b border-[#8d603b]/40 text-[10px]">
           <div className="flex items-center gap-1.5 font-bold tracking-[0.18em] uppercase text-[#ff9b54]">
@@ -152,5 +183,6 @@ export const PovSwitcher: React.FC = () => {
         </div>
       </div>
     </aside>
+    </>
   );
 };
