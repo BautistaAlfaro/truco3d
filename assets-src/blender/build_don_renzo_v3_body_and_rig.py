@@ -223,6 +223,22 @@ def refine_body_and_clothing():
                     n.inputs["Metallic"].default_value = metal
 
 
+def refine_fox_face():
+    """Shorten and broaden the muzzle while preserving the skinned topology."""
+    head = bpy.data.objects["Zorro_Head"]
+    for vertex in head.data.vertices:
+        co = vertex.co
+        muzzle = smoothstep(-0.10, -0.19, co.y)
+        muzzle *= smoothstep(1.395, 1.425, co.z)
+        muzzle *= 1.0 - smoothstep(1.495, 1.535, co.z)
+        co.y += 0.028 * muzzle
+        co.x *= 1.0 + 0.17 * muzzle
+
+    nose = bpy.data.objects["Zorro_Nose"]
+    for vertex in nose.data.vertices:
+        vertex.co.y += 0.028
+
+
 def bake_vertex_color_textures():
     """Bake vertex-color attributes (FurBlend, EyeCol, VestCol) to packed PNGs for glTF 2.0 parity."""
     os.makedirs(TEX_DIR, exist_ok=True)
@@ -708,6 +724,7 @@ def build_truco_animations(arm_obj):
 def main():
     bpy.ops.wm.open_mainfile(filepath=HEAD_WIP_BLEND)
     refine_body_and_clothing()
+    refine_fox_face()
     bake_vertex_color_textures()
     add_facial_shape_keys()
     arm_obj = build_final_rig()
