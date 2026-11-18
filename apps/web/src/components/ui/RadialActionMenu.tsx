@@ -164,6 +164,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
 
   const svgRef = useRef<SVGSVGElement>(null);
   const foldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openedOnPointerDownRef = useRef(false);
 
   const closeMenu = useCallback(() => {
     setMenuState("CLOSED");
@@ -629,17 +630,33 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
 
           {/* Core Button (r = 0..76): Always visible quarter-circle */}
           <g
-            className="pointer-events-auto cursor-pointer"
+            role="button"
+            tabIndex={0}
+            aria-label={isOpen ? "Cerrar menú de acciones" : "Abrir menú de acciones"}
+            className="pointer-events-auto cursor-pointer outline-none"
             onPointerDown={(e) => {
               e.stopPropagation();
               setIsDragging(true);
               if (menuState === "CLOSED") {
+                openedOnPointerDownRef.current = true;
                 setMenuState("ROOT");
+              } else {
+                openedOnPointerDownRef.current = false;
               }
             }}
             onClick={(e) => {
               e.stopPropagation();
+              if (openedOnPointerDownRef.current) {
+                openedOnPointerDownRef.current = false;
+                return;
+              }
               setMenuState((prev) => (prev === "CLOSED" ? "ROOT" : "CLOSED"));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setMenuState((prev) => (prev === "CLOSED" ? "ROOT" : "CLOSED"));
+              }
             }}
           >
             <path
@@ -648,7 +665,13 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
               stroke="#C8A96A"
               strokeWidth={1.6}
             />
-            <foreignObject x={ORIGIN - 62} y={ORIGIN - 58} width={56} height={52}>
+            <foreignObject
+              x={ORIGIN - 62}
+              y={ORIGIN - 58}
+              width={56}
+              height={52}
+              className="pointer-events-none"
+            >
               <div className="w-full h-full flex flex-col items-center justify-center text-[#f3e6cc] pointer-events-none">
                 {isOpen ? (
                   <X className="w-5 h-5 text-[#C8A96A]" />

@@ -52,7 +52,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
         aria-label="Atajos de teclado"
         title="Atajos de teclado (?)"
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 left-36 z-30 flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[#140e0a]/90 hover:bg-[#2a1810] border border-[#c59b4f]/35 hover:border-[#c59b4f] text-[#bfa984] hover:text-[#f3e6cc] text-[11px] font-mono shadow-lg backdrop-blur-md transition pointer-events-auto"
+        className="fixed bottom-4 left-36 z-20 flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[#140e0a]/90 hover:bg-[#2a1810] border border-[#c59b4f]/35 hover:border-[#c59b4f] text-[#bfa984] hover:text-[#f3e6cc] text-[11px] font-mono shadow-lg backdrop-blur-md transition pointer-events-auto"
       >
         <HelpCircle className="w-3.5 h-3.5 text-[#c59b4f]" />
         <span>Atajos [?]</span>
