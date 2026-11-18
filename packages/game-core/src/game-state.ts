@@ -16,6 +16,7 @@ export enum GamePhase {
 export interface MatchConfig {
   readonly targetScore: 15 | 30;
   readonly mode: "1V1" | "2V2";
+  readonly withFlor?: boolean;
 }
 
 export interface TrickCard {

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { AlertTriangle, CheckCircle2, Trophy, XCircle } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
 import {
@@ -9,6 +9,7 @@ import {
   socketClient
 } from "../../network/socket-client";
 import { trackEvent } from "../../lib/analytics";
+import { recordMatchOutcome } from "../../lib/player-stats";
 import { pickTrucoQuip } from "../../presentation/truco-quips";
 
 const SUIT_LABELS: Record<string, string> = {
@@ -22,6 +23,20 @@ export const RoundOutcomeBanner: React.FC = () => {
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
   const resetGame = useGameStore((s) => s.resetGame);
+  const recordedMatchKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!gameState || gameState.phase !== "MATCH_END") return;
+    const key = `${gameState.roomId}_${gameState.version}`;
+    if (recordedMatchKeyRef.current === key) return;
+    recordedMatchKeyRef.current = key;
+    const localPlayer = gameState.players.find((p) => p.id === playerId);
+    const localTeamId = localPlayer?.teamId ?? "team_a";
+    const won = gameState.winnerTeamId === localTeamId;
+    const had33 =
+      playerId != null && gameState.envido.declaredValues?.[playerId] === 33;
+    recordMatchOutcome(won, had33);
+  }, [gameState, playerId]);
 
   if (!gameState) return null;
 

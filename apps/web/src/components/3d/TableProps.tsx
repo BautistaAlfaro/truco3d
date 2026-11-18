@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { useGameStore } from "../../store/game-store";
 
 // A 3D Liar's Bar .38 Heavy Caliber Revolver
 export const Revolver3D: React.FC<{
@@ -178,8 +179,10 @@ export const AshtrayWithSmoke: React.FC<{
   position: [number, number, number];
 }> = ({ position }) => {
   const smokeRef = useRef<THREE.Group>(null);
+  const reduceEffects = useGameStore((s) => s.accessibilitySettings.reduceEffects);
 
   useFrame((state) => {
+    if (reduceEffects) return;
     const t = state.clock.getElapsedTime();
     if (smokeRef.current) {
       smokeRef.current.children.forEach((child, i) => {
@@ -235,15 +238,46 @@ export const AshtrayWithSmoke: React.FC<{
         />
       </mesh>
 
-      {/* Animated Rising Smoke Wisps */}
-      <group ref={smokeRef}>
-        {[0, 1, 2, 3].map((idx) => (
-          <mesh key={idx} position={[0.11, 0.06, 0.02]}>
-            <sphereGeometry args={[1, 8, 8]} />
-            <meshBasicMaterial color="#cbd5e1" transparent opacity={0.2} />
-          </mesh>
-        ))}
-      </group>
+      {/* Animated Rising Smoke Wisps (respects reduceEffects) */}
+      {!reduceEffects && (
+        <group ref={smokeRef}>
+          {[0, 1, 2, 3].map((idx) => (
+            <mesh key={idx} position={[0.11, 0.06, 0.02]}>
+              <sphereGeometry args={[1, 8, 8]} />
+              <meshBasicMaterial color="#cbd5e1" transparent opacity={0.2} />
+            </mesh>
+          ))}
+        </group>
+      )}
+    </group>
+  );
+};
+
+// Tall Argentine Fernet & Cola Glass with Ice Cubes (LT-085)
+export const FernetGlass: React.FC<{ position: [number, number, number] }> = ({ position }) => {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.005, 0]} receiveShadow>
+        <cylinderGeometry args={[0.12, 0.12, 0.01, 20]} />
+        <meshStandardMaterial color="#78350f" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.14, 0]} castShadow>
+        <cylinderGeometry args={[0.095, 0.075, 0.26, 16, 1, true]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.08} metalness={0.05} transparent opacity={0.35} />
+      </mesh>
+      <mesh position={[0, 0.10, 0]}>
+        <cylinderGeometry args={[0.086, 0.07, 0.17, 16]} />
+        <meshStandardMaterial color="#1e1008" roughness={0.18} />
+      </mesh>
+      {/* Ice Cubes */}
+      <mesh position={[0.02, 0.17, 0.01]} rotation={[0.3, 0.4, 0.2]}>
+        <boxGeometry args={[0.045, 0.045, 0.045]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.05} transparent opacity={0.65} />
+      </mesh>
+      <mesh position={[-0.025, 0.165, -0.02]} rotation={[-0.2, 0.7, 0.1]}>
+        <boxGeometry args={[0.04, 0.04, 0.04]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.05} transparent opacity={0.65} />
+      </mesh>
     </group>
   );
 };
@@ -270,6 +304,11 @@ export const TableProps: React.FC = () => {
       {/* Whiskey Glass on Brass Coaster (North-East rim, clear of North-West bottle) */}
       <group scale={[0.52, 0.52, 0.52]}>
         <WhiskeyGlass position={[1.26, 0.042, -0.65]} />
+      </group>
+
+      {/* Fernet & Cola Tall Glass with Ice (North-West rim, LT-085) */}
+      <group scale={[0.48, 0.48, 0.48]}>
+        <FernetGlass position={[-1.24, 0.042, -0.62]} />
       </group>
 
       {/* Argentine Matchbox with Loose Matches on South-West rim */}

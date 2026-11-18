@@ -94,6 +94,7 @@ export const GameScene: React.FC = () => {
   const currentRound = gameState?.currentRound;
   const myHand = gameState?.myHand || [];
   const availableActions = gameState?.availableActions;
+  const qualityTier = useGameStore((s) => s.graphicsSettings.qualityTier);
   const isMyTurn = gameState?.currentTurnPlayerId === playerId;
   const isPlayingHand = gameState?.phase === "PLAYING_HAND";
   const isPunishmentActive = gameState?.phase === "RUSSIAN_ROULETTE_PUNISHMENT";
@@ -121,8 +122,8 @@ export const GameScene: React.FC = () => {
       <PresentationDirector />
 
       <Canvas
-        shadows
-        dpr={[1, 1.5]}
+        shadows={qualityTier !== "LOW"}
+        dpr={qualityTier === "HIGH" ? [1, 1.5] : qualityTier === "MEDIUM" ? [1, 1.2] : 1}
         camera={{ position: [0, 0.50, 0.98], fov: 52, near: 0.05, far: 45 }}
         className="w-full h-full"
       >

@@ -53,6 +53,22 @@ export function calculateEnvido(cards: readonly Card[]): number {
   return maxEnvido;
 }
 
+export function calculateFlor(cards: readonly Card[]): number | null {
+  if (cards.length !== 3) {
+    return null;
+  }
+  const firstSuit = cards[0]!.suit;
+  if (!cards.every((c) => c.suit === firstSuit)) {
+    return null;
+  }
+  return (
+    20 +
+    getEnvidoCardValue(cards[0]!.value) +
+    getEnvidoCardValue(cards[1]!.value) +
+    getEnvidoCardValue(cards[2]!.value)
+  );
+}
+
 export function calculateFaltaEnvidoPoints(
   targetScore: number,
   scoreTeamA: number,

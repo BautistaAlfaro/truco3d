@@ -75,7 +75,9 @@ interface GameStoreState {
     bloom: boolean;
     vignette: boolean;
     highQuality: boolean;
+    qualityTier: "HIGH" | "MEDIUM" | "LOW";
   };
+  deckStyle: "CLASSIC" | "MEME";
   accessibilitySettings: {
     reduceEffects: boolean;
     mutePublicEmotes: boolean;
@@ -122,7 +124,8 @@ interface GameStoreState {
   setSeatCharacter: (seat: "partner" | "rivalLeft" | "rivalRight", characterId: string) => void;
   setCharacterModalOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
-  setGraphicsSettings: (settings: Partial<{ bloom: boolean; vignette: boolean; highQuality: boolean }>) => void;
+  setGraphicsSettings: (settings: Partial<{ bloom: boolean; vignette: boolean; highQuality: boolean; qualityTier: "HIGH" | "MEDIUM" | "LOW" }>) => void;
+  setDeckStyle: (style: "CLASSIC" | "MEME") => void;
   setAccessibilitySettings: (settings: Partial<{ reduceEffects: boolean; mutePublicEmotes: boolean }>) => void;
   resetGame: () => void;
 }
@@ -167,8 +170,13 @@ export const useGameStore = create<GameStoreState>((set) => ({
   graphicsSettings: {
     bloom: true,
     vignette: true,
-    highQuality: true
+    highQuality: true,
+    qualityTier: "HIGH"
   },
+  deckStyle:
+    typeof window !== "undefined" && window.localStorage?.getItem("liars_truco_deck_style") === "MEME"
+      ? "MEME"
+      : "CLASSIC",
   accessibilitySettings: {
     reduceEffects: false,
     mutePublicEmotes: false
@@ -223,6 +231,16 @@ export const useGameStore = create<GameStoreState>((set) => ({
     set((prev) => ({
       graphicsSettings: { ...prev.graphicsSettings, ...settings }
     })),
+  setDeckStyle: (deckStyle) => {
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage?.setItem("liars_truco_deck_style", deckStyle);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    set({ deckStyle });
+  },
   setAccessibilitySettings: (settings) =>
     set((prev) => ({
       accessibilitySettings: { ...prev.accessibilitySettings, ...settings }

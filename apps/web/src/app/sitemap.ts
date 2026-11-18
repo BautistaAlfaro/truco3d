@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/demo", priority: 0.95, changeFrequency: "weekly" },
     { path: "/jugar", priority: 0.9, changeFrequency: "weekly" },
     { path: "/torneos", priority: 0.85, changeFrequency: "weekly" },
+    { path: "/ranking", priority: 0.8, changeFrequency: "weekly" },
     { path: "/reglas-del-truco", priority: 0.9, changeFrequency: "monthly" },
     { path: "/valor-de-las-cartas", priority: 0.9, changeFrequency: "monthly" },
     { path: "/calcular-envido", priority: 0.9, changeFrequency: "monthly" },

@@ -5,12 +5,15 @@ import { bindLayer, checkedAttrs } from "@ui-sdk/core";
 import { Settings, X } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
 import { audioManager, AudioBusType } from "../../presentation/AudioManager";
+import { setCardDeckStyle } from "../3d/CardTexture";
 
 export const SettingsModal: React.FC = () => {
   const isSettingsOpen = useGameStore((s) => s.isSettingsOpen);
   const setSettingsOpen = useGameStore((s) => s.setSettingsOpen);
   const graphicsSettings = useGameStore((s) => s.graphicsSettings);
   const setGraphicsSettings = useGameStore((s) => s.setGraphicsSettings);
+  const deckStyle = useGameStore((s) => s.deckStyle);
+  const setDeckStyle = useGameStore((s) => s.setDeckStyle);
   const accessibilitySettings = useGameStore((s) => s.accessibilitySettings);
   const setAccessibilitySettings = useGameStore((s) => s.setAccessibilitySettings);
 
@@ -226,6 +229,79 @@ export const SettingsModal: React.FC = () => {
           <h3 className="text-[11px] uppercase font-mono tracking-[0.2em] text-[#c59b4f] font-bold">
             Gráficos 3D &amp; Efectos
           </h3>
+
+          {/* Quality Tier Selector (LT-084) */}
+          <div className="p-2.5 rounded-xl pulperia-card-inset space-y-1.5">
+            <span className="block text-[10px] font-mono uppercase tracking-wider text-[#bfa984]">
+              Calidad de Renderizado
+            </span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: "HIGH", label: "Alta" },
+                  { id: "MEDIUM", label: "Media" },
+                  { id: "LOW", label: "Baja" }
+                ] as const
+              ).map((tier) => {
+                const active = graphicsSettings.qualityTier === tier.id;
+                return (
+                  <button
+                    key={tier.id}
+                    type="button"
+                    onClick={() =>
+                      setGraphicsSettings({
+                        qualityTier: tier.id,
+                        highQuality: tier.id === "HIGH",
+                        bloom: tier.id !== "LOW",
+                        vignette: tier.id !== "LOW"
+                      })
+                    }
+                    className={`py-1.5 rounded-lg text-[11px] font-bold transition border ${
+                      active
+                        ? "bg-[#c59b4f] text-[#1a0f0a] border-[#fcd34d]"
+                        : "bg-[#120a06] text-[#bfa984] border-[#c59b4f]/25 hover:text-[#f3e6cc]"
+                    }`}
+                  >
+                    {tier.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Deck Style Selector (LT-086) */}
+          <div className="p-2.5 rounded-xl pulperia-card-inset space-y-1.5">
+            <span className="block text-[10px] font-mono uppercase tracking-wider text-[#bfa984]">
+              Estilo de Baraja
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  { id: "CLASSIC", label: "Clásica Española" },
+                  { id: "MEME", label: "Baraja Meme" }
+                ] as const
+              ).map((opt) => {
+                const active = deckStyle === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setDeckStyle(opt.id);
+                      setCardDeckStyle(opt.id);
+                    }}
+                    className={`py-1.5 rounded-lg text-[11px] font-bold transition border ${
+                      active
+                        ? "bg-[#0f3b28] text-[#f3e6cc] border-[#4ade80]/60"
+                        : "bg-[#120a06] text-[#bfa984] border-[#c59b4f]/25 hover:text-[#f3e6cc]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="space-y-2">
             {(

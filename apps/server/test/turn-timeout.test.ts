@@ -59,10 +59,12 @@ describe("LT-081 — Configurable Anti-AFK Turn Timeout", () => {
     const latest = states[states.length - 1];
     expect(latest).toBeDefined();
     expect(latest.version).toBeGreaterThan(1);
-    const totalPlayed = latest.currentRound.tricks.reduce(
-      (acc: number, t: any) => acc + t.plays.length,
-      0
-    );
+    const totalPlayed =
+      (latest.currentRound.currentTrickCards?.length ?? 0) +
+      latest.currentRound.tricks.reduce(
+        (acc: number, t: any) => acc + (t.cards?.length ?? 0),
+        0
+      );
     expect(totalPlayed).toBeGreaterThanOrEqual(1);
   });
 });

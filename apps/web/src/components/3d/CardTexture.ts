@@ -1,6 +1,27 @@
 import * as THREE from "three";
 import { Card, Suit } from "@liars-truco/shared";
 
+export type DeckStyle = "CLASSIC" | "MEME";
+const DECK_STYLE_STORAGE_KEY = "liars_truco_deck_style";
+
+export function getCardDeckStyle(): DeckStyle {
+  if (typeof window === "undefined") return "CLASSIC";
+  try {
+    return window.localStorage?.getItem(DECK_STYLE_STORAGE_KEY) === "MEME" ? "MEME" : "CLASSIC";
+  } catch {
+    return "CLASSIC";
+  }
+}
+
+export function setCardDeckStyle(style: DeckStyle): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage?.setItem(DECK_STYLE_STORAGE_KEY, style);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 const textureCache = new Map<string, THREE.CanvasTexture>();
 let backTextureCache: THREE.CanvasTexture | null = null;
 
@@ -813,9 +834,9 @@ function drawCardFrontCanvas(card: Card): HTMLCanvasElement {
   drawCornerIndex(false);
   drawCornerIndex(true);
 
-  // Center Artwork: Classic Spanish Deck by default (meme catalog preserved in BARAJA_MEME_CATALOG)
-  const USE_MEME_DECK_BY_DEFAULT = false;
-  const memeSpec = USE_MEME_DECK_BY_DEFAULT ? getMemeCardSpec(card) : null;
+  // Center Artwork: Classic Spanish Deck by default; switches to MEME when user selects it in Settings
+  const useMemeDeck = getCardDeckStyle() === "MEME";
+  const memeSpec = useMemeDeck ? getMemeCardSpec(card) : null;
   if (memeSpec) {
     drawMemeCardArtwork(ctx, card, memeSpec);
   } else if (card.value === 1) {
@@ -955,7 +976,8 @@ function drawCardBackCanvas(): HTMLCanvasElement {
 }
 
 export function getCardFrontTexture(card: Card): THREE.CanvasTexture {
-  const key = `${card.suit}_${card.value}`;
+  const style = getCardDeckStyle();
+  const key = `${style}:${card.suit}_${card.value}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
 

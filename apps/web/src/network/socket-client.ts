@@ -775,9 +775,17 @@ class SocketClient {
       s.emit(
         "join_as_spectator",
         { roomId, displayName },
-        (res: { success: boolean; code?: string; message?: string }) => {
+        (res: { success: boolean; roomId?: string; code?: string; spectatorId?: string; message?: string }) => {
           if (res?.success && res.code) {
-            useGameStore.getState().setSession("", res.code, "spectator");
+            useGameStore.getState().setSession({
+              sessionToken: "",
+              playerId: res.spectatorId || "spectator",
+              displayName,
+              roomId: res.roomId || roomId,
+              roomCode: res.code,
+              teamId: "team_a",
+              seat: 0
+            });
             resolve();
           } else {
             reject(new Error(res?.message || "No se pudo entrar como espectador"));

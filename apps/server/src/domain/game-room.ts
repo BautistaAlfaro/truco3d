@@ -449,13 +449,19 @@ export class GameRoom {
 
   public scheduleRoundAdvanceIfNeeded(onEvents: (events: GameDomainEvent[]) => void): void {
     if (!this.engine || this.status !== "PLAYING") {
-      this.clearTimers();
+      if (this.roundAdvanceTimer) {
+        clearTimeout(this.roundAdvanceTimer);
+        this.roundAdvanceTimer = null;
+      }
       return;
     }
 
     const state = this.engine.getState();
     if (state.phase !== "ROUND_END" || state.winnerTeamId !== null) {
-      this.clearTimers();
+      if (this.roundAdvanceTimer) {
+        clearTimeout(this.roundAdvanceTimer);
+        this.roundAdvanceTimer = null;
+      }
       return;
     }
 
