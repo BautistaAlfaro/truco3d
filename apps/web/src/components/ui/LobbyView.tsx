@@ -5,6 +5,7 @@ import Link from "next/link";
 import { checkedAttrs, announce } from "@ui-sdk/core";
 import { BotSkillTier, PublicRoomSummary } from "@liars-truco/shared";
 import {
+  Award,
   Bot,
   Check,
   Copy,
@@ -17,12 +18,12 @@ import {
   Settings,
   Share2,
   Swords,
+  Trophy,
   Users,
   Wifi,
   WifiOff,
   ArrowLeft,
-  X,
-  Zap
+  X
 } from "lucide-react";
 import { clearPersistedSession, socketClient } from "../../network/socket-client";
 import { trackEvent } from "../../lib/analytics";
@@ -693,10 +694,10 @@ export const LobbyView: React.FC = () => {
           <div className="w-20 h-[2px] bg-gradient-to-r from-[#C8A96A] to-transparent mt-2.5" />
         </div>
 
-        {/* Center Menu Stack */}
-        <div className="space-y-3 max-w-[340px] w-full">
+        {/* Center Menu Stack: 4 Clear Visual Hierarchy Levels */}
+        <div className="space-y-4 max-w-[350px] w-full">
           {lastError && (
-            <div className="p-2.5 bg-gradient-to-r from-[#4f1219]/90 to-transparent text-[#f3e6cc] text-xs flex items-center justify-between gap-2">
+            <div className="p-2.5 rounded-lg bg-[#4f1219]/90 border border-[#c23b4b]/60 text-[#f3e6cc] text-xs flex items-center justify-between gap-2">
               <span>{lastError}</span>
               <button
                 type="button"
@@ -709,126 +710,126 @@ export const LobbyView: React.FC = () => {
             </div>
           )}
 
-          {/* Player Alias Field */}
-          <div>
-            <label
-              htmlFor="pulperia-alias"
-              className="block text-[10px] font-mono uppercase tracking-[0.2em] text-stone-400 mb-1"
-            >
-              Apodo
-            </label>
-            <input
-              id="pulperia-alias"
-              type="text"
-              maxLength={20}
-              placeholder="Ej: Santos Vega"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full px-3 py-2 bg-gradient-to-r from-black/80 via-black/50 to-transparent text-amber-50 placeholder:text-stone-500 text-sm focus:outline-none"
-            />
-          </div>
-
           {landingPanel === "MAIN" && (
-            <div className="space-y-2">
-              {/* Primary JUGAR CTA: reversed fade (left -> right) */}
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => handlePracticeBot("1V1")}
-                className="w-full py-3 px-4 bg-gradient-to-r from-[#195439] via-[#113b28]/80 to-transparent hover:from-[#1f6645] hover:via-[#164a32]/90 active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-serif font-bold text-sm tracking-[0.16em] uppercase transition flex items-center gap-3 group"
-              >
-                <Play className="w-4 h-4 text-emerald-300 fill-emerald-300/30 group-hover:translate-x-0.5 transition-transform" />
-                <span>JUGAR</span>
-              </button>
-
-              {/* Practice Bot Modes: reversed black fade (left -> right), no borders */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onMouseEnter={() => setLobbyCameraFocus("TABLE_PROPS")}
-                  onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
-                  onClick={() => handlePracticeBot("1V1")}
-                  className="py-2.5 px-3 bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#1c140e]/90 hover:via-black/60 transition active:scale-[0.99] disabled:opacity-50 text-left flex items-center gap-2 text-xs font-medium text-[#f3e6cc]"
-                >
-                  <Bot className="w-3.5 h-3.5 text-[#C8A96A] shrink-0" />
-                  <span>Práctica 1v1 (Bot)</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={loading}
-                  onMouseEnter={() => setLobbyCameraFocus("CHAIR")}
-                  onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
-                  onClick={() => handlePracticeBot("2V2")}
-                  className="py-2.5 px-3 bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#1c140e]/90 hover:via-black/60 transition active:scale-[0.99] disabled:opacity-50 text-left flex items-center gap-2 text-xs font-medium text-[#f3e6cc]"
-                >
-                  <Users className="w-3.5 h-3.5 text-[#C8A96A] shrink-0" />
-                  <span>Mesa 2v2 (Bots + Señas)</span>
-                </button>
-              </div>
-
-              {/* Bot Difficulty Tier Selector */}
-              <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-gradient-to-r from-black/75 via-black/45 to-transparent">
-                <label
-                  htmlFor="pulperia-bot-tier"
-                  className="text-[10px] font-mono uppercase tracking-[0.16em] text-stone-400"
-                >
-                  Nivel de Bots
+            <div className="space-y-4">
+              {/* NIVEL 1: Core Loop — Input Apodo + Botón Sólido Verde Unidos */}
+              <div className="rounded-xl overflow-hidden shadow-[0_12px_30px_rgba(0,0,0,0.55)]">
+                <label htmlFor="pulperia-alias" className="sr-only">
+                  Tu Apodo en la Mesa
                 </label>
-                <select
-                  id="pulperia-bot-tier"
-                  value={botTier}
-                  onChange={(e) => setBotTier(e.target.value as BotSkillTier | "RANDOM")}
-                  className="bg-black/60 px-2 py-1 text-[11px] font-medium text-amber-50 focus:outline-none"
-                >
-                  <option value="RANDOM">Aleatorio</option>
-                  <option value="NOVATO">Novato · El Paisano</option>
-                  <option value="ASTUTO">Astuto · El Carpincho</option>
-                  <option value="TAIMADO">Taimado · La Lechuza</option>
-                  <option value="LEYENDA">Leyenda · Don Renzo</option>
-                </select>
-              </div>
-
-              {/* Multiplayer & Quick Match: reversed black fade (left -> right) */}
-              <div className="grid grid-cols-2 gap-2 pt-1">
+                <input
+                  id="pulperia-alias"
+                  type="text"
+                  maxLength={20}
+                  placeholder="Tu apodo en la mesa..."
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-black/55 border border-[#C8A96A]/25 border-b-0 rounded-t-xl text-amber-50 placeholder:text-stone-400 text-sm focus:outline-none focus:border-[#C8A96A]"
+                />
                 <button
                   type="button"
                   disabled={loading}
-                  onClick={() => {
-                    setLastError(null);
-                    setLandingPanel("CREATE");
-                  }}
-                  className="py-2 px-3 bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#1c140e]/90 text-[#f3e6cc] text-xs font-medium transition flex items-center gap-2"
+                  onClick={() => handlePracticeBot(mode)}
+                  className="w-full py-3 px-4 bg-gradient-to-r from-[#195439] to-[#113b28] hover:from-[#1f6645] hover:to-[#164a32] border border-emerald-400/40 rounded-b-xl active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-serif font-black text-sm tracking-[0.16em] uppercase transition flex items-center justify-center gap-2.5 shadow-[0_0_24px_rgba(25,84,57,0.45)] group"
                 >
-                  <PlusCircle className="w-3.5 h-3.5 text-[#C8A96A]" />
-                  <span>Crear Sala</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    setLastError(null);
-                    setLandingPanel("JOIN");
-                  }}
-                  className="py-2 px-3 bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#1c140e]/90 text-[#f3e6cc] text-xs font-medium transition flex items-center gap-2"
-                >
-                  <KeyRound className="w-3.5 h-3.5 text-[#C8A96A]" />
-                  <span>Unirse a Sala</span>
+                  <Play className="w-4 h-4 text-emerald-300 fill-emerald-300/40 group-hover:translate-x-0.5 transition-transform" />
+                  <span>JUGAR AHORA</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={handleQuickMatch}
-                  className="py-2 px-3 bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#1c140e]/90 text-[#f3e6cc] text-xs font-medium transition flex items-center gap-1.5"
+              {/* NIVEL 2: Configuración de Partida — Segmented Control + Nivel de Bots */}
+              <div className="space-y-2">
+                <div
+                  role="radiogroup"
+                  aria-label="Modo de partida"
+                  className="grid grid-cols-2 gap-1 bg-black/40 border border-[#C8A96A]/20 rounded-xl p-1"
                 >
-                  <Zap className="w-3.5 h-3.5 text-[#C8A96A]" />
-                  <span>Partida Rápida</span>
-                </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === "1V1"}
+                    onMouseEnter={() => setLobbyCameraFocus("TABLE_PROPS")}
+                    onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
+                    onClick={() => setMode("1V1")}
+                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
+                      mode === "1V1"
+                        ? "bg-[#C8A96A]/20 border border-[#C8A96A]/60 text-[#f5e6ca] shadow-sm"
+                        : "text-stone-400 hover:text-stone-200 border border-transparent"
+                    }`}
+                  >
+                    <Bot className="w-3.5 h-3.5 text-[#C8A96A]" />
+                    <span>1v1 Clásico</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === "2V2"}
+                    onMouseEnter={() => setLobbyCameraFocus("CHAIR")}
+                    onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
+                    onClick={() => setMode("2V2")}
+                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
+                      mode === "2V2"
+                        ? "bg-[#C8A96A]/20 border border-[#C8A96A]/60 text-[#f5e6ca] shadow-sm"
+                        : "text-stone-400 hover:text-stone-200 border border-transparent"
+                    }`}
+                  >
+                    <Users className="w-3.5 h-3.5 text-[#C8A96A]" />
+                    <span>2v2 Señas</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between px-1 text-xs">
+                  <label
+                    htmlFor="pulperia-bot-tier"
+                    className="text-[11px] font-mono text-stone-400"
+                  >
+                    Nivel de bots:
+                  </label>
+                  <select
+                    id="pulperia-bot-tier"
+                    value={botTier}
+                    onChange={(e) => setBotTier(e.target.value as BotSkillTier | "RANDOM")}
+                    className="bg-transparent text-[11px] font-semibold text-[#e3be74] focus:outline-none cursor-pointer"
+                  >
+                    <option value="RANDOM" className="bg-[#140e0a]">Aleatorio</option>
+                    <option value="NOVATO" className="bg-[#140e0a]">Novato · El Paisano</option>
+                    <option value="ASTUTO" className="bg-[#140e0a]">Astuto · El Carpincho</option>
+                    <option value="TAIMADO" className="bg-[#140e0a]">Taimado · La Lechuza</option>
+                    <option value="LEYENDA" className="bg-[#140e0a]">Leyenda · Don Renzo</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* NIVEL 3: Salas Online — Botones Outline Sutiles */}
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      setLastError(null);
+                      setLandingPanel("CREATE");
+                    }}
+                    className="py-2 px-3 rounded-lg border border-[#C8A96A]/25 bg-[#140e0a]/50 hover:bg-[#1e150f]/80 hover:border-[#C8A96A]/55 text-[#f3e6cc] text-xs font-medium transition flex items-center justify-center gap-1.5"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5 text-[#C8A96A]" />
+                    <span>Crear Sala</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      setLastError(null);
+                      setLandingPanel("JOIN");
+                    }}
+                    className="py-2 px-3 rounded-lg border border-[#C8A96A]/25 bg-[#140e0a]/50 hover:bg-[#1e150f]/80 hover:border-[#C8A96A]/55 text-[#f3e6cc] text-xs font-medium transition flex items-center justify-center gap-1.5"
+                  >
+                    <KeyRound className="w-3.5 h-3.5 text-[#C8A96A]" />
+                    <span>Unirse</span>
+                  </button>
+                </div>
 
                 <button
                   type="button"
@@ -838,113 +839,111 @@ export const LobbyView: React.FC = () => {
                     setShowOpenTables(next);
                     if (next) void handleRefreshPublicRooms();
                   }}
-                  className="py-2 px-3 bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#1c140e]/90 text-[#f3e6cc] text-xs font-medium transition flex items-center gap-1.5"
+                  className="w-full py-2 px-3 rounded-lg border border-[#C8A96A]/25 bg-[#140e0a]/50 hover:bg-[#1e150f]/80 hover:border-[#C8A96A]/55 text-[#f3e6cc] text-xs font-medium transition flex items-center justify-center gap-2"
                 >
                   <Users className="w-3.5 h-3.5 text-[#C8A96A]" />
-                  <span>Mesas Abiertas</span>
+                  <span>Explorar Mesas Abiertas</span>
                 </button>
+
+                {showOpenTables && (
+                  <div className="rounded-xl bg-black/75 border border-[#C8A96A]/25 p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#C8A96A]">
+                        Mesas en Vivo ({publicRooms.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleRefreshPublicRooms()}
+                        disabled={loadingRooms}
+                        className="text-[10px] font-mono text-stone-400 hover:text-[#f3e6cc] flex items-center gap-1 transition"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${loadingRooms ? "animate-spin" : ""}`} />
+                        <span>Actualizar</span>
+                      </button>
+                    </div>
+                    {publicRooms.length === 0 ? (
+                      <p className="text-[11px] text-stone-400 text-center py-2">
+                        No hay mesas abiertas ahora. Creá una sala arriba.
+                      </p>
+                    ) : (
+                      <div className="max-h-32 overflow-y-auto space-y-1.5 pr-1">
+                        {publicRooms.map((r) => (
+                          <div
+                            key={r.code}
+                            className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#140e0a]/90 border border-[#C8A96A]/20"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[#f3e6cc] truncate">
+                                {r.hostDisplayName} · <span className="font-mono text-[#C8A96A]">{r.code}</span>
+                              </div>
+                              <div className="text-[10px] font-mono text-stone-400">
+                                {r.mode} · {r.targetScore} pts · {r.playerCount}/{r.maxPlayers}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={loading || r.playerCount >= r.maxPlayers}
+                              onClick={() => void handleJoinPublicRoom(r.code)}
+                              className="px-2.5 py-1 rounded bg-[#C8A96A] hover:bg-[#d4af37] text-[#140e0a] text-[10px] font-black uppercase tracking-wider shrink-0 disabled:opacity-40"
+                            >
+                              Entrar
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* Los Parroquianos 3D Showcase (Borderless fade) */}
-              <div className="pt-1 space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] text-stone-400">
-                  <span>Parroquianos</span>
-                  <button
-                    type="button"
-                    onClick={() => setLobbyCameraFocus("DEFAULT")}
-                    className="text-[9px] text-stone-500 hover:text-[#C8A96A] transition"
-                  >
-                    Restaurar
-                  </button>
-                </div>
-                <div className="flex gap-2 overflow-x-auto pb-0.5">
-                  {CHARACTER_REGISTRY.filter((c) => c.hasRealGLB).map((char) => {
-                    const active = previewCharacterId === char.id;
-                    return (
+              {/* NIVEL 4: Personalización & Meta-juego (Ghost / Sutil) */}
+              <div className="pt-2 border-t border-[#C8A96A]/15 space-y-2.5">
+                {(() => {
+                  const activeChar =
+                    CHARACTER_REGISTRY.find((c) => c.id === previewCharacterId) ??
+                    CHARACTER_REGISTRY[0];
+                  return (
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-black/30 border border-[#C8A96A]/15 text-xs">
+                      <div className="min-w-0 truncate">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
+                          Parroquiano:{" "}
+                        </span>
+                        <span className="font-serif font-semibold text-[#f3e6cc]">
+                          {activeChar?.name ?? "Don Renzo"}
+                        </span>
+                      </div>
                       <button
-                        key={char.id}
                         type="button"
                         onClick={() => {
-                          setPreviewCharacterId(char.id);
+                          setPreviewCharacterId(activeChar?.id ?? "el_zorro");
                           setLobbyCameraFocus("PARROQUIANO");
+                          setCharacterModalOpen(true);
                         }}
-                        className={`px-2.5 py-1.5 text-[11px] font-serif whitespace-nowrap transition ${
-                          active
-                            ? "bg-gradient-to-r from-[#2c1f14] via-[#1c140e]/80 to-transparent text-[#f3e6cc] font-bold"
-                            : "bg-gradient-to-r from-black/70 to-transparent text-stone-400 hover:text-[#f3e6cc]"
-                        }`}
+                        className="text-[11px] font-mono text-[#C8A96A] hover:text-[#f5e6ca] shrink-0 transition"
                       >
-                        {char.name}
+                        Cambiar →
                       </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {showOpenTables && (
-                <div className="rounded-xl bg-[#120b07]/95 border border-[#c59b4f]/30 p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#c59b4f]">
-                      Mesas en Vivo ({publicRooms.length})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleRefreshPublicRooms()}
-                      disabled={loadingRooms}
-                      className="text-[10px] font-mono text-[#bfa984] hover:text-[#f3e6cc] flex items-center gap-1 transition"
-                    >
-                      <RefreshCw className={`w-3 h-3 ${loadingRooms ? "animate-spin" : ""}`} />
-                      <span>Actualizar</span>
-                    </button>
-                  </div>
-
-                  {publicRooms.length === 0 ? (
-                    <p className="text-[11px] text-[#bfa984]/80 text-center py-2">
-                      No hay mesas abiertas ahora. Creá una o usá Partida Rápida.
-                    </p>
-                  ) : (
-                    <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
-                      {publicRooms.map((r) => (
-                        <div
-                          key={r.code}
-                          className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[#1c110b] border border-[#c59b4f]/20"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-[#f3e6cc] truncate">
-                              {r.hostDisplayName} · <span className="font-mono text-[#c59b4f]">{r.code}</span>
-                            </div>
-                            <div className="text-[10px] font-mono text-[#bfa984]">
-                              {r.mode} · {r.targetScore} pts · {r.playerCount}/{r.maxPlayers} jug.
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={loading || r.playerCount >= r.maxPlayers}
-                            onClick={() => void handleJoinPublicRoom(r.code)}
-                            className="px-2.5 py-1 rounded-md bg-[#c59b4f] hover:bg-[#d4af37] text-[#1a0f0a] text-[10px] font-black uppercase tracking-wider shrink-0 disabled:opacity-40"
-                          >
-                            Entrar
-                          </button>
-                        </div>
-                      ))}
                     </div>
-                  )}
-                </div>
-              )}
+                  );
+                })()}
 
-              <div className="grid grid-cols-2 gap-2">
-                <Link
-                  href="/torneos"
-                  className="py-2 px-3 bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#1c140e]/90 text-[#f3e6cc] text-xs font-mono uppercase tracking-wider transition flex items-center gap-2"
-                >
-                  <span>Torneos</span>
-                </Link>
-                <Link
-                  href="/ranking"
-                  className="py-2 px-3 bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#1c140e]/90 text-stone-300 hover:text-[#C8A96A] text-xs font-mono uppercase tracking-wider transition flex items-center gap-2"
-                >
-                  <span>Ranking</span>
-                </Link>
+                <div className="flex items-center justify-center gap-6 pt-1 text-xs text-stone-300">
+                  <Link
+                    href="/torneos"
+                    className="inline-flex items-center gap-1.5 hover:text-[#C8A96A] transition"
+                  >
+                    <Trophy className="w-3.5 h-3.5 text-[#C8A96A]" />
+                    <span>Torneos</span>
+                  </Link>
+                  <span className="text-stone-600">·</span>
+                  <Link
+                    href="/ranking"
+                    className="inline-flex items-center gap-1.5 hover:text-[#C8A96A] transition"
+                  >
+                    <Award className="w-3.5 h-3.5 text-[#C8A96A]" />
+                    <span>Ranking</span>
+                  </Link>
+                </div>
               </div>
             </div>
           )}

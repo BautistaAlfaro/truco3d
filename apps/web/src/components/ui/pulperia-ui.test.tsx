@@ -157,11 +157,12 @@ describe("Pulpería Noir UI Components (SSR & State Contracts)", () => {
   it("renders LANDING title screen with all required CTAs", () => {
     const html = renderToStaticMarkup(<LobbyView />);
     expect(html).toContain("LIAR&#x27;S TRUCO");
-    expect(html).toContain("JUGAR");
-    expect(html).toContain("Práctica 1v1 (Bot)");
-    expect(html).toContain("Mesa 2v2 (Bots + Señas)");
+    expect(html).toContain("JUGAR AHORA");
+    expect(html).toContain("1v1 Clásico");
+    expect(html).toContain("2v2 Señas");
     expect(html).toContain("Crear Sala");
-    expect(html).toContain("Unirse a Sala");
+    expect(html).toContain("Unirse");
+    expect(html).toContain("Explorar Mesas Abiertas");
     expect(html).toContain("Configuración");
   });
 
