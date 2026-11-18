@@ -32,6 +32,7 @@ type LandingPanel = "MAIN" | "CREATE" | "JOIN";
 
 export const LobbyView: React.FC = () => {
   const connected = useGameStore((s) => s.connected);
+  const latencyMs = useGameStore((s) => s.latencyMs);
   const roomCode = useGameStore((s) => s.roomCode);
   const lobbyInfo = useGameStore((s) => s.lobbyInfo);
   const playerId = useGameStore((s) => s.playerId);
@@ -239,7 +240,11 @@ export const LobbyView: React.FC = () => {
         ) : (
           <WifiOff className="w-3.5 h-3.5 text-[#c59b4f] animate-pulse" />
         )}
-        <span>{connected ? "SALÓN EN LÍNEA" : "CONECTANDO..."}</span>
+        <span>
+          {connected
+            ? `SALÓN EN LÍNEA${latencyMs !== null ? ` · ${latencyMs}ms` : ""}`
+            : "CONECTANDO..."}
+        </span>
       </div>
 
       <button

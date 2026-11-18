@@ -130,6 +130,7 @@ class SocketClient {
   private readonly signalTimers: Set<ReturnType<typeof setTimeout>> = new Set();
   private readonly emoteTimers: Set<ReturnType<typeof setTimeout>> = new Set();
   private readonly pendingClearTimers: Set<ReturnType<typeof setTimeout>> = new Set();
+  private pingInterval: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
     this.serverUrl =
@@ -143,6 +144,21 @@ class SocketClient {
     this.emoteTimers.clear();
     this.pendingClearTimers.forEach((timerId) => clearTimeout(timerId));
     this.pendingClearTimers.clear();
+    if (this.pingInterval) {
+      clearInterval(this.pingInterval);
+      this.pingInterval = null;
+    }
+  }
+
+  private measurePing(): void {
+    if (!this.socket || !this.socket.connected) return;
+    const started = performance.now();
+    this.socket.emit("ping_check", (res?: { ok?: boolean }) => {
+      if (res?.ok) {
+        const ms = Math.max(1, Math.round(performance.now() - started));
+        useGameStore.getState().setLatencyMs(ms);
+      }
+    });
   }
 
   private clearPendingActionIfMatches(actionId: string): void {
@@ -252,6 +268,10 @@ class SocketClient {
     this.socket.on("connect", () => {
       const store = useGameStore.getState();
       store.setConnected(true);
+      this.measurePing();
+      if (!this.pingInterval) {
+        this.pingInterval = setInterval(() => this.measurePing(), 10000);
+      }
       const resume = buildResumeSession(store);
       if (resume) {
         // Transport reconnects do not automatically restore a server-side
@@ -793,6 +813,16 @@ class SocketClient {
         }
       );
     });
+  }
+
+  public async leaveRoom(): Promise<void> {
+    clearPersistedSession();
+    if (this.socket && this.socket.connected) {
+      await new Promise<void>((resolve) => {
+        this.socket!.timeout(2500).emit("leave_room", () => resolve());
+      });
+    }
+    useGameStore.getState().resetGame();
   }
 
   public disconnect(): void {

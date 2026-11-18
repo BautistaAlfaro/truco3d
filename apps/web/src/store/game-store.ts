@@ -32,6 +32,7 @@ export interface ChatMessage {
 
 interface GameStoreState {
   connected: boolean;
+  latencyMs: number | null;
   sessionToken: string | null;
   playerId: string | null;
   displayName: string;
@@ -97,6 +98,7 @@ interface GameStoreState {
   setRobotScale: (scale: number) => void;
   setActivePov: (pov: 1 | 2 | 3) => void;
   setConnected: (connected: boolean) => void;
+  setLatencyMs: (latencyMs: number | null) => void;
   setSession: (session: {
     sessionToken: string;
     playerId: string;
@@ -132,6 +134,7 @@ interface GameStoreState {
 
 export const useGameStore = create<GameStoreState>((set) => ({
   connected: false,
+  latencyMs: null,
   sessionToken: null,
   playerId: null,
   displayName: "",
@@ -191,6 +194,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setActivePov: (activePov) => set({ activePov }),
 
   setConnected: (connected) => set({ connected }),
+  setLatencyMs: (latencyMs) => set({ latencyMs }),
   setSession: (session) => set(session),
   setLobbyInfo: (lobbyInfo) => set({ lobbyInfo }),
   setGameState: (gameState) => {

@@ -15,6 +15,7 @@ import { PublicEmoteWheel } from "../../components/ui/PublicEmoteWheel";
 import { TeammateSignalNotification } from "../../components/ui/TeammateSignalNotification";
 import { SettingsModal } from "../../components/ui/SettingsModal";
 import { PovSwitcher } from "../../components/ui/PovSwitcher";
+import { KeyboardShortcutsModal } from "../../components/ui/KeyboardShortcutsModal";
 import { CharacterSelectorModal } from "../../components/ui/CharacterSelectorModal";
 
 const GameScene = dynamic(
@@ -69,6 +70,7 @@ export function JugarClient() {
           <PublicEmoteWheel />
           <TeammateSignalNotification />
           <RussianRouletteOverlay />
+          <KeyboardShortcutsModal />
         </>
       )}
 

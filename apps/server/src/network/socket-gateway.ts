@@ -783,6 +783,39 @@ export class SocketGateway {
       }
     });
 
+    // 6.7 Latency Ping Check & Explicit Leave Room (LT-089 & LT-091)
+    socket.on("ping_check", (ack?: (res: { ok: boolean; ts: number }) => void) => {
+      if (ack) ack({ ok: true, ts: Date.now() });
+    });
+
+    socket.on("leave_room", (ack?: (res: { success: boolean }) => void) => {
+      const specRoomId = this.spectatorRooms.get(socket.id);
+      if (specRoomId) {
+        this.spectatorRooms.delete(socket.id);
+        const specRoom = this.roomManager.findRoom(specRoomId);
+        specRoom?.removeSpectatorBySocket(socket.id);
+        socket.leave(specRoomId);
+      }
+
+      const session = this.socketSessions.get(socket.id);
+      if (session) {
+        const room = this.roomManager.findRoom(session.roomId);
+        this.socketSessions.delete(socket.id);
+        if (room) {
+          room.disconnectPlayer(socket.id);
+          socket.leave(room.roomId);
+          this.io.to(room.roomId).emit("player_disconnected", { playerId: session.playerId });
+          if (room.status === "LOBBY") {
+            this.broadcastLobbyUpdate(room);
+          } else {
+            this.broadcastGameState(room);
+          }
+        }
+      }
+
+      if (ack) ack({ success: true });
+    });
+
     // 7. Disconnect
     socket.on("disconnect", () => {
       const specRoomId = this.spectatorRooms.get(socket.id);
