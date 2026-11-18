@@ -1157,8 +1157,11 @@ export const LobbyView: React.FC = () => {
       {/* Pulpería Notebook Guide Modal (LT-117) */}
       {activeGuideModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 pointer-events-auto"
           onClick={() => setActiveGuideModal(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setActiveGuideModal(null);
+          }}
         >
           <div
             role="dialog"
