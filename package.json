@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @liars-truco/server --filter @liars-truco/web run dev",
     "test": "pnpm -r run test",
+    "test:e2e": "pnpm dlx @playwright/test@1.49.1 test",
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck"
   },
