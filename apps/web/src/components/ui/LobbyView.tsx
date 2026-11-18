@@ -300,48 +300,49 @@ export const LobbyView: React.FC = () => {
   };
 
   const renderTopUtilityBar = () => (
-    <div className="fixed top-4 right-4 z-40 flex flex-wrap items-center justify-end gap-2 pointer-events-auto">
+    <div className="fixed top-3 right-3 sm:top-4 sm:right-4 z-40 flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 max-w-[calc(100vw-1.5rem)] pointer-events-auto">
       <div
-        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-mono tracking-wider backdrop-blur-md ${
-          connected
-            ? "bg-[#0f3b28]/85 border-[#c59b4f]/40 text-[#f3e6cc]"
-            : "bg-[#1a0f0a]/90 border-[#c59b4f]/30 text-[#bfa984]"
-        }`}
+        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#140e0a]/60 backdrop-blur-md border border-[#C8A96A]/25 hover:border-[#C8A96A]/50 text-[11px] font-mono tracking-wider text-[#f3e6cc] transition shadow-lg"
       >
         {connected ? (
-          <Wifi className="w-3.5 h-3.5 text-emerald-400" />
+          <Wifi className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
         ) : (
-          <WifiOff className="w-3.5 h-3.5 text-[#c59b4f] animate-pulse" />
+          <WifiOff className="w-3.5 h-3.5 text-[#C8A96A] animate-pulse shrink-0" />
         )}
-        <span>
+        <span className="hidden sm:inline">
           {connected
             ? `SALÓN EN LÍNEA${latencyMs !== null ? ` · ${latencyMs}ms` : ""}`
             : "CONECTANDO..."}
+        </span>
+        <span className="sm:hidden">
+          {connected ? (latencyMs !== null ? `${latencyMs}ms` : "ONLINE") : "..."}
         </span>
       </div>
 
       <button
         type="button"
         onClick={() => void handleCopyQuickTableLink()}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0f0d0b]/75 hover:bg-[#1e1610] border border-[#d4af37]/30 hover:border-[#d4af37]/65 text-[#e3be74] text-xs font-medium transition shadow-lg backdrop-blur-md"
+        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#140e0a]/60 backdrop-blur-md border border-[#C8A96A]/25 hover:border-[#C8A96A]/50 text-[#e3be74] text-xs font-medium transition shadow-lg"
         title="Copiar Link de Mesa (?sala=)"
       >
         {copiedQuickTableLink ? (
-          <Check className="w-3.5 h-3.5 text-emerald-400" />
+          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
         ) : (
-          <Share2 className="w-3.5 h-3.5 text-[#c59b4f]" />
+          <Share2 className="w-3.5 h-3.5 text-[#C8A96A] shrink-0" />
         )}
-        <span>{copiedQuickTableLink ? "¡Link Copiado!" : "Copiar Link de Mesa"}</span>
+        <span className="hidden sm:inline">
+          {copiedQuickTableLink ? "¡Link Copiado!" : "Copiar Link de Mesa"}
+        </span>
       </button>
 
       <button
         type="button"
         onClick={() => setCharacterModalOpen(true)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1a0f0a]/90 hover:bg-[#2a1810] border border-[#c59b4f]/40 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-medium transition shadow-lg backdrop-blur-md"
+        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#140e0a]/60 backdrop-blur-md border border-[#C8A96A]/25 hover:border-[#C8A96A]/50 text-[#f3e6cc] text-xs font-medium transition shadow-lg"
         title="Elenco Pulpería Noir: Don Renzo V3"
       >
-        <Users className="w-3.5 h-3.5 text-[#c59b4f]" />
-        <span>Don Renzo V3</span>
+        <Users className="w-3.5 h-3.5 text-[#C8A96A] shrink-0" />
+        <span className="hidden md:inline">Don Renzo V3</span>
       </button>
 
       <button
@@ -349,10 +350,10 @@ export const LobbyView: React.FC = () => {
         aria-label="Configuración"
         title="Configuración de Audio y Gráficos"
         onClick={() => setSettingsOpen(true)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1a0f0a]/90 hover:bg-[#2a1810] border border-[#c59b4f]/40 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-medium transition shadow-lg backdrop-blur-md"
+        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#140e0a]/60 backdrop-blur-md border border-[#C8A96A]/25 hover:border-[#C8A96A]/50 text-[#f3e6cc] text-xs font-medium transition shadow-lg"
       >
-        <Settings className="w-3.5 h-3.5 text-[#c59b4f]" />
-        <span>Configuración</span>
+        <Settings className="w-3.5 h-3.5 text-[#C8A96A] shrink-0" />
+        <span className="hidden md:inline">Configuración</span>
       </button>
     </div>
   );
@@ -682,29 +683,29 @@ export const LobbyView: React.FC = () => {
     );
   }
 
-  // LANDING screen: Cinematic Video-Game Title Screen over live 3D Pulpería canvas
+  // LANDING screen: Dark Glassmorphism "Pulpería Noir" over live 3D canvas (Desktop left / Mobile centered)
   return (
-    <div className="fixed inset-0 z-30 pointer-events-none select-none flex">
+    <div className="fixed inset-0 z-30 pointer-events-none select-none overflow-y-auto lg:overflow-hidden flex flex-col lg:flex-row lg:items-center lg:justify-start px-0 lg:px-8 pt-16 lg:pt-6 pb-8 lg:pb-6">
       {renderTopUtilityBar()}
 
-      {/* Left Title & Menu Scrim */}
-      <div className="pulperia-title-scrim w-full md:w-[540px] h-full flex flex-col justify-between p-6 sm:p-10 pointer-events-auto overflow-y-auto pulperia-scroll">
+      {/* Unified Dark Frosted Glass Panel */}
+      <div className="pointer-events-auto mx-auto lg:mx-0 w-[92vw] max-w-[440px] max-h-none lg:max-h-[calc(100vh-3rem)] overflow-y-auto pulperia-scroll bg-[#140e0a]/65 backdrop-blur-xl border border-[#C8A96A]/25 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(200,169,106,0.25)] p-5 sm:p-7 flex flex-col gap-4 mb-8 lg:mb-0">
         {/* Top Crest */}
-        <div className="pt-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#130d09]/95 border border-[#8d603b] text-[10px] font-bold uppercase tracking-[0.24em] text-[#ff9b54]">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C8A96A]/10 border border-[#C8A96A]/30 backdrop-blur-md text-[10px] font-bold uppercase tracking-[0.24em] text-[#C8A96A]">
             <span>Pulpería Noir · 3D</span>
           </div>
-          <h1 className="mt-4 text-5xl sm:text-6xl font-display uppercase tracking-[0.02em] text-[#f5e6ca] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)] leading-none">
+          <h1 className="mt-3 text-4xl sm:text-5xl font-display uppercase tracking-[0.02em] text-[#f5e6ca] drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] leading-none">
             LIAR&apos;S TRUCO
           </h1>
-          <div className="w-28 h-[2px] bg-gradient-to-r from-[#ff9b54] to-transparent my-3" />
-          <p className="text-sm text-[#c1b7a5] max-w-sm leading-relaxed">
+          <div className="w-24 h-[2px] bg-gradient-to-r from-[#C8A96A] to-transparent my-2.5" />
+          <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
             Naipes criollos, señas al compañero y pólvora fría bajo la luz del farol.
           </p>
         </div>
 
         {/* Center Menu Stack */}
-        <div className="my-6 space-y-4 max-w-sm w-full">
+        <div className="space-y-3 w-full">
           {lastError && (
             <div className="p-3 rounded-xl bg-[#4f1219]/90 border border-[#c23b4b]/70 text-[#f3e6cc] text-xs flex items-center justify-between gap-2 shadow-lg">
               <span>{lastError}</span>
@@ -723,7 +724,7 @@ export const LobbyView: React.FC = () => {
           <div>
             <label
               htmlFor="pulperia-alias"
-              className="block text-[10px] font-bold uppercase tracking-[0.22em] text-[#ff9b54] mb-1.5"
+              className="block text-[10px] font-bold uppercase tracking-[0.22em] text-[#C8A96A] mb-1.5"
             >
               Tu Apodo en la Mesa
             </label>
@@ -734,18 +735,18 @@ export const LobbyView: React.FC = () => {
               placeholder="Ej: Santos Vega"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-lg bg-[#18110d] border border-[#725238] text-[#f5e6ca] placeholder-[#c1b7a5]/50 text-sm focus:outline-none focus:border-[#ff9b54] transition shadow-inner"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-[#C8A96A]/25 focus:border-[#C8A96A] focus:ring-1 focus:ring-[#C8A96A]/40 backdrop-blur-md text-amber-50 placeholder:text-stone-500 text-sm focus:outline-none transition"
             />
           </div>
 
           {landingPanel === "MAIN" && (
             <div className="space-y-2.5">
-              {/* Primary JUGAR CTA (Only bright emerald CTA per LT-114) */}
+              {/* Primary JUGAR CTA (Emerald glass) */}
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => handlePracticeBot("1V1")}
-                className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#135c3b] to-[#0f3b28] hover:from-[#187048] hover:to-[#134e35] border border-emerald-400/50 hover:shadow-[0_0_24px_rgba(52,211,153,0.3)] active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-serif font-black text-base tracking-[0.18em] uppercase transition flex items-center justify-between group"
+                className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#195439]/90 to-[#113b28]/90 hover:from-[#1f6645] hover:to-[#164a32] border border-emerald-400/35 shadow-[0_0_25px_rgba(25,84,57,0.45)] backdrop-blur-md active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-serif font-black text-base tracking-[0.18em] uppercase transition flex items-center justify-between group"
               >
                 <span className="flex items-center gap-3">
                   <Play className="w-5 h-5 text-emerald-300 fill-emerald-300/30 group-hover:translate-x-0.5 transition-transform" />
@@ -756,7 +757,7 @@ export const LobbyView: React.FC = () => {
                 </span>
               </button>
 
-              {/* Practice Bot Modes (Dark glassmorphism + 3D camera micro-interactions LT-114 / LT-115) */}
+              {/* Practice Bot Modes (Glass-on-glass) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -764,13 +765,13 @@ export const LobbyView: React.FC = () => {
                   onMouseEnter={() => setLobbyCameraFocus("TABLE_PROPS")}
                   onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
                   onClick={() => handlePracticeBot("1V1")}
-                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 active:scale-[0.99] disabled:opacity-50 text-left transition group"
+                  className="py-2.5 px-3 rounded-xl bg-[#C8A96A]/[0.05] hover:bg-[#C8A96A]/[0.12] border border-[#C8A96A]/20 hover:border-[#C8A96A]/50 transition-all duration-200 active:scale-[0.99] disabled:opacity-50 text-left group"
                 >
                   <div className="flex items-center gap-2 text-xs font-bold text-[#f3e6cc]">
-                    <Bot className="w-4 h-4 text-[#c59b4f] shrink-0" />
+                    <Bot className="w-4 h-4 text-[#C8A96A] shrink-0" />
                     <span>Práctica 1v1 (Bot)</span>
                   </div>
-                  <span className="block text-[10px] text-[#bfa984] mt-0.5 pl-6">
+                  <span className="block text-[10px] text-stone-400 mt-0.5 pl-6">
                     Mano a mano clásico
                   </span>
                 </button>
@@ -781,23 +782,23 @@ export const LobbyView: React.FC = () => {
                   onMouseEnter={() => setLobbyCameraFocus("CHAIR")}
                   onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
                   onClick={() => handlePracticeBot("2V2")}
-                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 active:scale-[0.99] disabled:opacity-50 text-left transition group"
+                  className="py-2.5 px-3 rounded-xl bg-[#C8A96A]/[0.05] hover:bg-[#C8A96A]/[0.12] border border-[#C8A96A]/20 hover:border-[#C8A96A]/50 transition-all duration-200 active:scale-[0.99] disabled:opacity-50 text-left group"
                 >
                   <div className="flex items-center gap-2 text-xs font-bold text-[#f3e6cc]">
-                    <Users className="w-4 h-4 text-[#c59b4f] shrink-0" />
+                    <Users className="w-4 h-4 text-[#C8A96A] shrink-0" />
                     <span>Mesa 2v2 (Bots + Señas)</span>
                   </div>
-                  <span className="block text-[10px] text-[#bfa984] mt-0.5 pl-6">
+                  <span className="block text-[10px] text-stone-400 mt-0.5 pl-6">
                     En parejas con señas
                   </span>
                 </button>
               </div>
 
               {/* Bot Difficulty Tier Selector */}
-              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#130d09]/90 border border-[#8d603b]/50">
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-[#C8A96A]/15">
                 <label
                   htmlFor="pulperia-bot-tier"
-                  className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#ff9b54]"
+                  className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C8A96A]"
                 >
                   Nivel de Bots
                 </label>
@@ -805,7 +806,7 @@ export const LobbyView: React.FC = () => {
                   id="pulperia-bot-tier"
                   value={botTier}
                   onChange={(e) => setBotTier(e.target.value as BotSkillTier | "RANDOM")}
-                  className="bg-[#18110d] border border-[#725238] rounded px-2 py-1 text-[11px] font-bold text-[#f5e6ca] focus:outline-none focus:border-[#ff9b54]"
+                  className="bg-black/50 border border-[#C8A96A]/25 rounded-lg px-2 py-1 text-[11px] font-bold text-amber-50 focus:outline-none focus:border-[#C8A96A]"
                 >
                   <option value="RANDOM">Aleatorio (Sorpresa)</option>
                   <option value="NOVATO">Novato · El Paisano</option>
@@ -815,9 +816,9 @@ export const LobbyView: React.FC = () => {
                 </select>
               </div>
 
-              <div className="pulperia-bronze-divider my-2" />
+              <div className="border-t border-[#C8A96A]/15 my-1" />
 
-              {/* Multiplayer & Settings Buttons (Dark glassmorphism LT-114) */}
+              {/* Multiplayer & Quick Match (Glass-on-glass) */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -826,9 +827,9 @@ export const LobbyView: React.FC = () => {
                     setLastError(null);
                     setLandingPanel("CREATE");
                   }}
-                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 hover:bg-[#1e1610] backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-2"
+                  className="py-2.5 px-3 rounded-xl bg-[#C8A96A]/[0.05] hover:bg-[#C8A96A]/[0.12] border border-[#C8A96A]/20 hover:border-[#C8A96A]/50 transition-all duration-200 text-[#f3e6cc] text-xs font-semibold flex items-center justify-center gap-2"
                 >
-                  <PlusCircle className="w-4 h-4 text-[#c59b4f]" />
+                  <PlusCircle className="w-4 h-4 text-[#C8A96A]" />
                   <span>Crear Sala</span>
                 </button>
 
@@ -839,22 +840,21 @@ export const LobbyView: React.FC = () => {
                     setLastError(null);
                     setLandingPanel("JOIN");
                   }}
-                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 hover:bg-[#1e1610] backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-2"
+                  className="py-2.5 px-3 rounded-xl bg-[#C8A96A]/[0.05] hover:bg-[#C8A96A]/[0.12] border border-[#C8A96A]/20 hover:border-[#C8A96A]/50 transition-all duration-200 text-[#f3e6cc] text-xs font-semibold flex items-center justify-center gap-2"
                 >
-                  <KeyRound className="w-4 h-4 text-[#c59b4f]" />
+                  <KeyRound className="w-4 h-4 text-[#C8A96A]" />
                   <span>Unirse a Sala</span>
                 </button>
               </div>
 
-              {/* Quick Match & Open Tables (Secondary glassmorphism per LT-114) */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={loading}
                   onClick={handleQuickMatch}
-                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 hover:bg-[#1e1610] backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                  className="py-2.5 px-3 rounded-xl bg-[#C8A96A]/[0.05] hover:bg-[#C8A96A]/[0.12] border border-[#C8A96A]/20 hover:border-[#C8A96A]/50 transition-all duration-200 text-[#f3e6cc] text-xs font-semibold flex items-center justify-center gap-1.5"
                 >
-                  <Zap className="w-3.5 h-3.5 text-[#c59b4f]" />
+                  <Zap className="w-3.5 h-3.5 text-[#C8A96A]" />
                   <span>Partida Rápida</span>
                 </button>
 
@@ -866,21 +866,21 @@ export const LobbyView: React.FC = () => {
                     setShowOpenTables(next);
                     if (next) void handleRefreshPublicRooms();
                   }}
-                  className="py-2.5 px-3 rounded-xl bg-[#0f0d0b]/75 hover:bg-[#1e1610] backdrop-blur-md border border-[#d4af37]/25 hover:border-[#d4af37]/65 text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                  className="py-2.5 px-3 rounded-xl bg-[#C8A96A]/[0.05] hover:bg-[#C8A96A]/[0.12] border border-[#C8A96A]/20 hover:border-[#C8A96A]/50 transition-all duration-200 text-[#f3e6cc] text-xs font-semibold flex items-center justify-center gap-1.5"
                 >
-                  <Users className="w-3.5 h-3.5 text-[#c59b4f]" />
+                  <Users className="w-3.5 h-3.5 text-[#C8A96A]" />
                   <span>Mesas Abiertas</span>
                 </button>
               </div>
 
-              {/* Los Parroquianos 3D Showcase Strip (LT-116) */}
-              <div className="rounded-xl bg-[#0f0d0b]/75 backdrop-blur-md border border-[#d4af37]/25 p-2.5 space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] text-[#c59b4f]">
+              {/* Los Parroquianos 3D Showcase Sub-box */}
+              <div className="bg-black/30 border border-[#C8A96A]/15 rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] text-[#C8A96A]">
                   <span>Los Parroquianos (Vista 3D)</span>
                   <button
                     type="button"
                     onClick={() => setLobbyCameraFocus("DEFAULT")}
-                    className="text-[9px] text-[#bfa984] hover:text-[#f3e6cc]"
+                    className="text-[9px] text-stone-400 hover:text-[#C8A96A] transition"
                   >
                     Restaurar
                   </button>
@@ -896,10 +896,10 @@ export const LobbyView: React.FC = () => {
                           setPreviewCharacterId(char.id);
                           setLobbyCameraFocus("PARROQUIANO");
                         }}
-                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-serif whitespace-nowrap transition ${
+                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-serif whitespace-nowrap transition-all duration-200 ${
                           active
-                            ? "bg-[#2a1a10] border-[#d4af37] text-[#f3e6cc] font-bold"
-                            : "bg-[#140d09]/80 border-[#d4af37]/20 text-[#bfa984] hover:text-[#f3e6cc]"
+                            ? "border-[#C8A96A] bg-[#C8A96A]/15 text-[#f3e6cc] font-bold shadow-[0_0_15px_rgba(200,169,106,0.15)]"
+                            : "bg-[#C8A96A]/[0.05] hover:bg-[#C8A96A]/[0.12] border-[#C8A96A]/20 text-stone-300 hover:text-[#f3e6cc]"
                         }`}
                       >
                         {char.name}
@@ -963,18 +963,16 @@ export const LobbyView: React.FC = () => {
               <div className="grid grid-cols-2 gap-2">
                 <Link
                   href="/torneos"
-                  className="py-2 px-3 rounded-xl bg-[#120a06]/80 hover:bg-[#1e120c] border border-[#c59b4f]/25 hover:border-[#c59b4f]/50 text-[#f3e6cc] text-xs font-mono uppercase tracking-widest transition flex items-center justify-center gap-2"
+                  className="py-2 px-3 rounded-xl bg-[#C8A96A]/[0.05] hover:bg-[#C8A96A]/[0.12] border border-[#C8A96A]/20 hover:border-[#C8A96A]/50 text-[#f3e6cc] text-xs font-mono uppercase tracking-widest transition-all duration-200 flex items-center justify-center gap-2"
                 >
                   <span>Torneos</span>
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="py-2 px-3 rounded-xl bg-[#120a06]/80 hover:bg-[#1e120c] border border-[#c59b4f]/25 hover:border-[#c59b4f]/50 text-[#bfa984] hover:text-[#f3e6cc] text-xs font-mono uppercase tracking-widest transition flex items-center justify-center gap-2"
+                <Link
+                  href="/ranking"
+                  className="py-2 px-3 rounded-xl bg-[#C8A96A]/[0.05] hover:bg-[#C8A96A]/[0.12] border border-[#C8A96A]/20 hover:border-[#C8A96A]/50 text-stone-300 hover:text-[#C8A96A] text-xs font-mono uppercase tracking-widest transition-all duration-200 flex items-center justify-center gap-2"
                 >
-                  <Settings className="w-3.5 h-3.5 text-[#c59b4f]" />
-                  <span>Configuración</span>
-                </button>
+                  <span>Ranking</span>
+                </Link>
               </div>
             </div>
           )}
@@ -1116,39 +1114,39 @@ export const LobbyView: React.FC = () => {
           )}
         </div>
 
-        {/* Footer Guides & Controls Hint (Notebook Modals LT-117) */}
-        <div className="pb-1 space-y-2">
-          <nav aria-label="Guías del Truco Argentino" className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-serif text-[#c59b4f]">
+        {/* Footer Guides & Controls Hint (Integrated in Glass Panel) */}
+        <div className="pt-2 border-t border-[#C8A96A]/15 space-y-2">
+          <nav aria-label="Guías del Truco Argentino" className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-serif text-stone-400">
             <button
               type="button"
               onClick={() => setActiveGuideModal("REGLAS")}
-              className="hover:text-[#f3e6cc] underline-offset-4 hover:underline"
+              className="hover:text-[#C8A96A] underline-offset-4 hover:underline transition"
             >
               Reglas del Truco
             </button>
             <button
               type="button"
               onClick={() => setActiveGuideModal("VALOR")}
-              className="hover:text-[#f3e6cc] underline-offset-4 hover:underline"
+              className="hover:text-[#C8A96A] underline-offset-4 hover:underline transition"
             >
               Valor de Cartas
             </button>
             <button
               type="button"
               onClick={() => setActiveGuideModal("SENAS")}
-              className="hover:text-[#f3e6cc] underline-offset-4 hover:underline"
+              className="hover:text-[#C8A96A] underline-offset-4 hover:underline transition"
             >
               Señas Oficiales
             </button>
             <button
               type="button"
               onClick={() => setActiveGuideModal("ENVIDO")}
-              className="hover:text-[#f3e6cc] underline-offset-4 hover:underline"
+              className="hover:text-[#C8A96A] underline-offset-4 hover:underline transition"
             >
               Calculadora de Envido
             </button>
           </nav>
-          <div className="text-[10px] font-mono text-[#bfa984]/75 tracking-wider">
+          <div className="text-[10px] font-mono text-stone-500 tracking-wider">
             TRUCO ARGENTINO CANÓNICO · ARRASTRÁ EL NAIPE AL PAÑO PARA JUGAR
           </div>
         </div>
