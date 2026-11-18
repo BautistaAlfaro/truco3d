@@ -9,7 +9,7 @@
 | Phase | Scope | Timing | Status |
 | --- | --- | --- | --- |
 | **LT-067A (MVP)** | 4 interactive modules embedded in `/valor-de-las-cartas`, `/calcular-envido`, `/reglas-del-truco`, `/senas-del-truco`, backed by `@liars-truco/shared` (`game-core`) and linked to `/demo` & `/jugar`. | Pre-Beta (Nov 2026) | `DONE` |
-| **LT-067B (Post-Launch)** | Tactical Puzzles & Bluffing Scenarios ("¿Cantás Falta Envido con 27 siendo mano?", "¿Guardás el 1 de Espadas en primera?"), streak tracking in `localStorage`, Don Renzo voice/dialogue reactions. | Post-Beta (Dec 2026+) | `BACKLOG` |
+| **LT-067B** | Tactical Puzzles & Bluffing Scenarios (`academy-puzzles.ts`, `TacticalPuzzlesWidget.tsx` on `/reglas-del-truco` with `localStorage` streak & Don Renzo tips). | Nov 2026 | `DONE` |
 | **LT-067C (Post-Launch)** | 3D Historical Hand Replays inside the Pulpería Noir canvas with Don Renzo demonstrating classic Argentine Truco plays and video/short embeds. | Post-Beta (Jan 2027+) | `BACKLOG` |
 
 ---

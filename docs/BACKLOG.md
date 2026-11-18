@@ -13,11 +13,10 @@
 | BACKLOG | READY | IN PROGRESS | IN REVIEW | DONE | SUPERSEDED / ABSORBED |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **LT-014**, **LT-022**..**LT-024** *(V3.0)* | **LT-054** Auditoría WebGL & Purga Pop-Culture *(V2.5)* | *(empty)* | *(empty)* | **LT-001**..**LT-012** Core, Privacy, Reconnect, Lighting, Audio & Full E2E | **LT-013** → *Superseded by LT-039/LT-040* |
-| **LT-016** Asset Manifest *(V2.5)* | **LT-063** Real Hosting Deploy & Search Console *(Awaiting User Approval)* | | | **LT-037**..**LT-044** V1/V2 Polish & Disconnect Recovery | **LT-015** → *Absorbed by V1/V2 UI* |
-| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | **LT-068** Bot Skill Tiers & Random Matchmaking *(Futuro)* | | | **LT-045**..**LT-051**, **LT-053**, **LT-055** E2E, Baraja Meme, Emotes, Quips, Foley & A11y | **LT-017** → *Absorbed by Don Renzo V3* |
-| **LT-025** Pop-Culture Purge *(Parcial · Registry/Bots OK)* | | | | **LT-056**..**LT-062**, **LT-064**..**LT-067A** Public Beta, Demo 3D & Academia MVP | **LT-018** → *Absorbed by LT-039/LT-040* |
+| **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | **LT-068** Bot Skill Tiers & Random Matchmaking *(DONE)* | | | **LT-045**..**LT-051**, **LT-053**, **LT-055** E2E, Baraja Meme, Emotes, Quips, Foley & A11y | **LT-017** → *Absorbed by Don Renzo V3* |
+| **LT-025** Pop-Culture Purge *(Parcial · Registry/Bots OK)* | | | | **LT-056**..**LT-062**, **LT-064**..**LT-067B**, **LT-068**, **LT-016** Beta, Demo, Academia, Bot Skills & Asset Manifest | **LT-018** → *Absorbed by LT-039/LT-040* |
 | **LT-026**..**LT-028**, **LT-030**..**LT-031** *(V3.0)* | | | | | **LT-020** → *Absorbed by LT-041* |
-| **LT-033**..**LT-036**, **LT-052**, **LT-067B/C** | | | | | **LT-021**, **LT-029** → *Absorbed by V1/V2* |
+| **LT-033**..**LT-036**, **LT-052**, **LT-067C** | | | | | **LT-021**, **LT-029** → *Absorbed by V1/V2* |
 
 ---
 
@@ -995,6 +994,6 @@
 | **LT-066** | Free Public Beta Deployment Prep (Vercel Next.js + Render Free Socket.io) | P0 | `gameplay` + `coordinator` | `DONE` | `LT-057`, `LT-065` | `apps/server/package.json` y `Dockerfile` apuntando a `dist/src/index.js` con `node --import tsx`, graceful shutdown en `index.ts`, `render.yaml` actualizado para URLs temporales sin planes pagos ni ads, `docs/DEPLOYMENT.md` completo y `/health` verificado. |
 | **LT-064** | "La Mano Perfecta" (`/demo`) — Guided 2v2 Playable Demo vs 3 Bots | P0 | `gameplay` + `frontend-ui` | `DONE` | `LT-065` | Modo `DEMO_GUIDED_MATCH` con mano inicial `1_espada, 7_espada, 6_espada` (33 Envido), sin cartas duplicadas (`demo-perfect-hand.test.ts`), `DemoBotPolicy` aislada, `/demo` con `DemoGuideOverlay` 4 pasos y CTA a `/jugar` + `docs/DEMO_PERFECT_HAND.md`. |
 | **LT-067A** | Academia Interactiva MVP (Comparador, Calculadora Visual, Simulador de Cantos y Señas) | P1 | `frontend-ui` + `gameplay` | `DONE` | `LT-064`, `LT-065` | `academy-engine.ts` conectado a `@liars-truco/shared` (`academy-engine.test.ts` 4/4), 4 módulos interactivos en `/valor-de-las-cartas`, `/calcular-envido`, `/reglas-del-truco` y `/senas-del-truco` + docs `ACADEMY_MASTER_PLAN.md`, `TRUCO_RULES_REFERENCE.md`, `SEO_CONTENT_ARCHITECTURE.md`, `INTERACTIVE_LEARNING_MODULES.md`. |
-| **LT-067B** | Academia Post-Lanzamiento: Desafíos Tácticos y Escenarios de Mentira | P2 | `frontend-ui` | `BACKLOG` | `LT-067A` | Documentado en `docs/ACADEMY_MASTER_PLAN.md` (post-lanzamiento). |
+| **LT-067B** | Academia: Desafíos Tácticos y Escenarios de Mentira | P2 | `frontend-ui` | `DONE` | `LT-067A` | `academy-puzzles.ts` (4 escenarios con `game-core`), `TacticalPuzzlesWidget.tsx` con progreso en `localStorage`, integrado en `/reglas-del-truco` y testeado en `academy-puzzles.test.ts`. |
 | **LT-067C** | Academia Post-Lanzamiento: Replays 3D de Manos Históricas con Don Renzo | P2 | `integration3d` | `BACKLOG` | `LT-067B` | Documentado en `docs/ACADEMY_MASTER_PLAN.md` (post-lanzamiento). |
 | **LT-068** | Bot Difficulty Tiers, Distinct Skills & Random Matchmaking (`Novato` / `Astuto` / `Taimado` / `Leyenda`) | P1 | `gameplay` + `frontend-ui` | `DONE` | `LT-045` | `BOT_SKILL_PROFILES` y `pickRandomBotProfiles` en `packages/shared/src/bot-profiles.ts`, `BotPlayer` + `SocketGateway` con skills diferenciadas y asignación aleatoria (`bot-skill-tiers.test.ts` 2/2), selector `Nivel de Bots` en `LobbyView.tsx`. |
