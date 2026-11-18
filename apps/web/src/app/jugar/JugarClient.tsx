@@ -4,7 +4,7 @@ import React, { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { socketClient } from "../../network/socket-client";
 import { useGameStore } from "../../store/game-store";
-import { ActionPanel } from "../../components/ui/ActionPanel";
+import { ConnectedRadialActionMenu } from "../../components/ui/RadialActionMenu";
 import { ChatSidebar } from "../../components/ui/ChatSidebar";
 import { LobbyView } from "../../components/ui/LobbyView";
 import { RoundOutcomeBanner } from "../../components/ui/RoundOutcomeBanner";
@@ -64,8 +64,8 @@ export function JugarClient() {
           <PovSwitcher />
           <ScoreBoard />
           <RoundOutcomeBanner />
-          <ActionPanel />
-          <ChatSidebar />
+          <ConnectedRadialActionMenu />
+          <ChatSidebar hideFloatingToggle={true} />
           <SignalRadialMenu />
           <PublicEmoteWheel />
           <TeammateSignalNotification />

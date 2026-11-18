@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { socketClient } from "../../network/socket-client";
 import { useGameStore } from "../../store/game-store";
-import { ActionPanel } from "../../components/ui/ActionPanel";
+import { ConnectedRadialActionMenu } from "../../components/ui/RadialActionMenu";
 import { DemoGuideOverlay } from "../../components/ui/DemoGuideOverlay";
 import { PovSwitcher } from "../../components/ui/PovSwitcher";
 import { PublicEmoteWheel } from "../../components/ui/PublicEmoteWheel";
@@ -62,7 +62,7 @@ export function DemoClient() {
           <PovSwitcher />
           <ScoreBoard />
           <RoundOutcomeBanner />
-          <ActionPanel />
+          <ConnectedRadialActionMenu />
           <PublicEmoteWheel />
         </>
       )}

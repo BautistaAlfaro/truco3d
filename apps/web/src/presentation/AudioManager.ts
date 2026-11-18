@@ -975,13 +975,11 @@ export class AudioManager {
       this.playTableKnock();
     });
 
-    presentationBus.on("TRUCO_CALLED", (data) => {
-      this.playTrucoStinger(data.level);
+    presentationBus.on("TRUCO_CALLED", () => {
       setTimeout(() => this.playSituationalMeme("TRUCO"), 420);
     });
 
     presentationBus.on("ENVIDO_CALLED", () => {
-      this.playEnvidoStinger();
       setTimeout(() => this.playSituationalMeme("ENVIDO"), 420);
     });
 

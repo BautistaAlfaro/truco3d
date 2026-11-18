@@ -32,7 +32,9 @@ function formatSystemEntry(text: string): { tag: string; body: string; tone: str
   }
 }
 
-export const ChatSidebar: React.FC = () => {
+export const ChatSidebar: React.FC<{ hideFloatingToggle?: boolean }> = ({
+  hideFloatingToggle = false
+}) => {
   const isChatOpen = useGameStore((s) => s.isChatOpen);
   const setChatOpen = useGameStore((s) => s.setChatOpen);
   const chatMessages = useGameStore((s) => s.chatMessages);
@@ -272,7 +274,7 @@ export const ChatSidebar: React.FC = () => {
       </aside>
 
       {/* Flush Left Toggle Tab */}
-      {!isChatOpen && (
+      {!isChatOpen && !hideFloatingToggle && (
         <button
           type="button"
           onClick={() => setChatOpen(true)}

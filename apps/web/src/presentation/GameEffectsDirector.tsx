@@ -116,14 +116,15 @@ export const GameEffectsDirector: React.FC = () => {
     }
 
     if (bannerGroupRef.current) {
-      // Elastic impact entrance
+      // Compact entrance behind the front opponent, within POV 1 framing
       if (elapsed < 0.22) {
         const tScale = elapsed / 0.22;
-        bannerGroupRef.current.scale.setScalar(0.1 + Math.sin(tScale * Math.PI * 0.5) * 0.9);
-        bannerGroupRef.current.position.y = 0.5 + tScale * 0.4;
+        bannerGroupRef.current.scale.setScalar((0.1 + Math.sin(tScale * Math.PI * 0.5) * 0.9) * 0.26);
+        bannerGroupRef.current.position.y = 0.52 + tScale * 0.08;
       } else {
-        const floatUp = (elapsed - 0.22) * 0.15;
-        bannerGroupRef.current.position.y = 0.9 + floatUp;
+        bannerGroupRef.current.scale.setScalar(0.26);
+        const floatUp = (elapsed - 0.22) * 0.05;
+        bannerGroupRef.current.position.y = 0.60 + floatUp;
       }
     }
   });
@@ -131,7 +132,7 @@ export const GameEffectsDirector: React.FC = () => {
   if (!activeBanner || !bannerTexture) return null;
 
   return (
-    <group ref={bannerGroupRef} position={[0, 0.9, -0.4]}>
+    <group ref={bannerGroupRef} position={[0, 0.60, -1.65]} scale={[0.26, 0.26, 0.26]}>
       {/* 3D Call Banner Plate */}
       <mesh position={[0, 0, 0]} castShadow>
         <boxGeometry args={[3.2, 0.8, 0.08]} />
