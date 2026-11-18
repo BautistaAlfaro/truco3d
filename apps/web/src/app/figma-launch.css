@@ -34,10 +34,10 @@
 .fl-lead{font-size:18px;line-height:1.5;color:var(--fl-cream);margin:0 0 12px}
 .fl-free-tag{color:var(--fl-amber);font-size:12px;font-weight:700;letter-spacing:.15em;margin:0 0 14px}
 .fl-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
-.fl-cta{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:15px 24px;font-size:12px;font-weight:700;letter-spacing:.055em;transition:background .2s,transform .2s}
-.fl-cta:hover{transform:translateY(-2px)}
-.fl-cta-primary{background:linear-gradient(180deg,#f8b477,#d47b40);border:1px solid #f7c897;color:#21130b!important;min-width:320px}
-.fl-cta-outline{background:#10110d;border:1px solid #a37a4f;min-width:180px}
+.fl-cta{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:15px 24px;border-radius:10px;font-family:Impact,"Arial Narrow",sans-serif;font-size:16px;font-weight:400;letter-spacing:.08em;text-transform:uppercase;transition:background .2s,transform .2s,filter .2s}
+.fl-cta:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.fl-cta-primary{background:linear-gradient(90deg,#195439,#113b28);border:1px solid rgba(52,211,153,.45);color:#f3e6cc!important;min-width:320px;box-shadow:0 0 24px rgba(25,84,57,.45)}
+.fl-cta-outline{background:linear-gradient(90deg,rgba(0,0,0,.84),rgba(20,14,10,.55));backdrop-filter:blur(12px);border:1px solid rgba(200,169,106,.3);color:#f5e6ca;min-width:180px}
 .fl-share-row{display:flex;align-items:center;flex-wrap:wrap;gap:18px;flex-basis:100%;justify-content:flex-start}
 .fl-share{border:0;background:none;color:#cba77f;font-size:10px;letter-spacing:.11em;cursor:pointer;padding:12px 0}
 .fl-play-link{color:#e9c38c;font-size:10px;letter-spacing:.11em;padding:12px 0;border-bottom:1px solid rgba(197,155,79,.45)}
@@ -46,7 +46,7 @@
 .fl-countdown{display:flex;flex-direction:column;gap:12px;align-items:center;min-width:406px}
 .fl-countdown-title{color:#dec69f;font-size:11px;font-weight:600;letter-spacing:.14em}
 .fl-clock{display:grid;grid-template-columns:repeat(4,94px);gap:10px}
-.fl-clock-unit{height:94px;position:relative;background:linear-gradient(180deg,#30291e 0%,#171712 48%,#0b0d0b 51%,#26241c);border:1px solid #8d603b;box-shadow:inset 0 2px 5px #000b;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 0 9px}
+.fl-clock-unit{height:94px;position:relative;background:linear-gradient(180deg,rgba(18,13,10,.88) 0%,rgba(0,0,0,.92) 100%);backdrop-filter:blur(14px);border:1px solid rgba(200,169,106,.28);box-shadow:inset 0 1px 0 rgba(200,169,106,.14),0 14px 30px rgba(0,0,0,.65);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 0 9px}
 .fl-clock-unit::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#050605}
 .fl-clock-unit::after{content:"";position:absolute;left:2px;top:45%;height:10px;width:4px;border-radius:1px;background:#ad7948;box-shadow:85px 0 #ad7948}
 .fl-clock-number{font-family:Impact,"Arial Narrow",sans-serif;font-size:52px;line-height:1.1;font-variant-numeric:tabular-nums;position:relative;z-index:1}

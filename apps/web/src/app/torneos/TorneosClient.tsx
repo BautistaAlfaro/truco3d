@@ -74,23 +74,23 @@ export const TorneosClient: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0c0705] text-[#f3e6cc] px-4 py-8 md:px-8">
+    <div className="min-h-screen bg-[#050505] text-[#f3e6cc] px-4 py-8 md:px-8">
       <div className="max-w-5xl mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#c59b4f]/25 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#C8A96A]/20 pb-4">
           <div className="flex items-center gap-3">
             <Link
               href="/jugar"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1a0f0a] border border-[#c59b4f]/35 hover:border-[#c59b4f] text-xs font-mono text-[#bfa984] hover:text-[#f3e6cc] transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#140e0a]/60 border border-[#C8A96A]/25 hover:border-[#C8A96A]/60 text-xs font-display tracking-wider uppercase text-stone-300 hover:text-[#f5e6ca] transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Volver a Mesas
             </Link>
             <div>
-              <h1 className="text-2xl md:text-3xl font-serif font-black tracking-wide text-[#f3e6cc] flex items-center gap-2">
-                <Trophy className="w-6 h-6 text-[#c59b4f]" />
+              <h1 className="text-2xl md:text-3xl font-display uppercase tracking-wider text-[#f5e6ca] flex items-center gap-2">
+                <Trophy className="w-6 h-6 text-[#C8A96A]" />
                 Torneos Online de la Pulpería
               </h1>
-              <p className="text-xs font-mono text-[#bfa984]">
+              <p className="text-xs font-mono text-stone-400">
                 Llaves de eliminación directa (4 u 8 jugadores) · Truco Argentino 1v1
               </p>
             </div>
@@ -100,7 +100,7 @@ export const TorneosClient: React.FC = () => {
             type="button"
             onClick={() => void refresh()}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#1a0f0a] border border-[#c59b4f]/40 hover:border-[#c59b4f] text-xs font-mono text-[#f3e6cc] transition"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#140e0a]/60 border border-[#C8A96A]/30 hover:border-[#C8A96A] text-xs font-display tracking-wider uppercase text-[#f3e6cc] transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Actualizar
@@ -117,9 +117,9 @@ export const TorneosClient: React.FC = () => {
           {/* Create Tournament Form */}
           <form
             onSubmit={handleCreate}
-            className="rounded-2xl bg-[#160d08] border border-[#c59b4f]/30 p-5 space-y-4 h-fit"
+            className="pulperia-panel rounded-2xl p-5 space-y-4 h-fit"
           >
-            <h2 className="text-sm font-mono uppercase tracking-[0.2em] text-[#c59b4f] font-bold flex items-center gap-2">
+            <h2 className="text-base font-display uppercase tracking-wider text-[#C8A96A] flex items-center gap-2">
               <Plus className="w-4 h-4" />
               Armar Torneo
             </h2>

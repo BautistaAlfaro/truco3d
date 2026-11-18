@@ -30,23 +30,23 @@ export const RankingClient: React.FC = () => {
       : 0;
 
   return (
-    <div className="min-h-screen bg-[#0c0705] text-[#f3e6cc] px-4 py-8 md:px-8">
+    <div className="min-h-screen bg-[#050505] text-[#f3e6cc] px-4 py-8 md:px-8">
       <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#c59b4f]/25 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#C8A96A]/20 pb-4">
           <div className="flex items-center gap-3">
             <Link
               href="/jugar"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1a0f0a] border border-[#c59b4f]/35 hover:border-[#c59b4f] text-xs font-mono text-[#bfa984] hover:text-[#f3e6cc] transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#140e0a]/60 border border-[#C8A96A]/25 hover:border-[#C8A96A]/60 text-xs font-display tracking-wider uppercase text-stone-300 hover:text-[#f5e6ca] transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Volver a Mesas
             </Link>
             <div>
-              <h1 className="text-2xl md:text-3xl font-serif font-black tracking-wide text-[#f3e6cc] flex items-center gap-2">
-                <Award className="w-6 h-6 text-[#c59b4f]" />
+              <h1 className="text-2xl md:text-3xl font-display uppercase tracking-wider text-[#f5e6ca] flex items-center gap-2">
+                <Award className="w-6 h-6 text-[#C8A96A]" />
                 Estadísticas y Ranking de la Pulpería
               </h1>
-              <p className="text-xs font-mono text-[#bfa984]">
+              <p className="text-xs font-mono text-stone-400">
                 Tu historial local de victorias, rachas y 33 de Envido
               </p>
             </div>
@@ -58,7 +58,7 @@ export const RankingClient: React.FC = () => {
               resetPlayerStats();
               setStats(DEFAULT_PLAYER_STATS);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1a0f0a] border border-[#c59b4f]/30 hover:border-red-400/50 text-xs font-mono text-[#bfa984] hover:text-red-200 transition"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#140e0a]/60 border border-[#C8A96A]/25 hover:border-red-400/50 text-xs font-display tracking-wider uppercase text-stone-300 hover:text-red-200 transition"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reiniciar Historial
@@ -66,20 +66,20 @@ export const RankingClient: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="rounded-2xl bg-[#160d08] border border-[#c59b4f]/30 p-4 space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[#bfa984]">
+          <div className="pulperia-panel rounded-2xl p-4 space-y-1">
+            <span className="text-[10px] font-mono uppercase tracking-widest text-stone-400">
               Partidas Jugadas
             </span>
-            <div className="text-2xl font-serif font-black text-[#f3e6cc]">
+            <div className="text-3xl font-display tracking-wider text-[#f5e6ca]">
               {stats.matchesPlayed}
             </div>
-            <div className="text-[11px] font-mono text-[#c59b4f]">
+            <div className="text-[11px] font-mono text-[#C8A96A]">
               {stats.matchesWon} victorias ({winRate}%)
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#160d08] border border-[#c59b4f]/30 p-4 space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[#bfa984] flex items-center gap-1">
+          <div className="pulperia-panel rounded-2xl p-4 space-y-1">
+            <span className="text-[10px] font-mono uppercase tracking-widest text-stone-400 flex items-center gap-1">
               <Flame className="w-3.5 h-3.5 text-amber-400" />
               Racha Actual
             </span>
