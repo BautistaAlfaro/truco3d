@@ -28,7 +28,11 @@ export class RoomManager {
     return code;
   }
 
-  public createRoom(config: MatchConfig, roomKind: RoomKind = "STANDARD"): GameRoom {
+  public createRoom(
+    config: MatchConfig,
+    roomKind: RoomKind = "STANDARD",
+    turnTimeoutMs: number = 0
+  ): GameRoom {
     if (this.rooms.size >= this.maxRooms) {
       throw new Error("Room capacity reached. Try again later.");
     }
@@ -46,7 +50,7 @@ export class RoomManager {
 
     // Keep under JoinRoomPayloadSchema roomId max length (32 characters).
     const roomId = `room_${randomBytes(12).toString("hex")}`;
-    const room = new GameRoom(roomId, code, config, roomKind);
+    const room = new GameRoom(roomId, code, config, roomKind, turnTimeoutMs);
 
     this.rooms.set(roomId, room);
     this.codeToRoomId.set(code, roomId);

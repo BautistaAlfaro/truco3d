@@ -4,14 +4,18 @@ import {
   BaseActionPayloadSchema,
   CreateDemoRoomPayloadSchema,
   CreateRoomPayloadSchema,
+  CreateTournamentPayloadSchema,
   GameActionResponse,
   GameError,
   GameErrorCode,
+  JoinAsSpectatorPayloadSchema,
   JoinRoomPayloadSchema,
+  JoinTournamentPayloadSchema,
   pickRandomBotProfiles,
   PlayCardPayloadSchema,
   PlayerLookPayloadSchema,
   QuickMatchPayloadSchema,
+  ReportTournamentMatchPayloadSchema,
   SendChatPayloadSchema,
   SendEmotePayloadSchema,
   SetReadyPayloadSchema,
@@ -22,6 +26,7 @@ import { createPerfectDemoHand } from "../domain/demo-bot-policy.js";
 import { GameRoom } from "../domain/game-room.js";
 import { ORIGINAL_BOT_CAST } from "../domain/original-bot-cast.js";
 import { RoomManager } from "../domain/room-manager.js";
+import { TournamentManager } from "../domain/tournament-manager.js";
 import { ChatCooldown } from "../domain/chat-cooldown.js";
 import { GazeThrottle } from "../domain/gaze-throttle.js";
 
@@ -34,7 +39,9 @@ interface SocketSession {
 export class SocketGateway {
   private readonly io: SocketIOServer;
   private readonly roomManager: RoomManager;
+  private readonly tournamentManager = new TournamentManager();
   private readonly socketSessions: Map<string, SocketSession> = new Map();
+  private readonly spectatorRooms: Map<string, string> = new Map();
   private readonly chatCooldown = new ChatCooldown();
   private readonly gazeThrottle = new GazeThrottle();
 
@@ -59,10 +66,14 @@ export class SocketGateway {
       }
       try {
         const parsed = CreateRoomPayloadSchema.parse(payload);
-        const room = this.roomManager.createRoom({
-          targetScore: parsed.targetScore,
-          mode: parsed.mode
-        });
+        const room = this.roomManager.createRoom(
+          {
+            targetScore: parsed.targetScore,
+            mode: parsed.mode
+          },
+          "STANDARD",
+          parsed.turnTimeoutMs ?? 0
+        );
 
         const playerId = `p_${crypto.randomUUID().substring(0, 8)}`;
         const sessionToken = crypto.randomUUID();
@@ -677,8 +688,109 @@ export class SocketGateway {
       }
     });
 
+    // 6.5 Spectator Mode (LT-082)
+    socket.on("join_as_spectator", (payload: unknown, ack?: (res: any) => void) => {
+      if (this.socketSessions.has(socket.id)) {
+        if (ack) ack({ success: false, message: "Ya estás sentado como jugador en una sala." });
+        return;
+      }
+      try {
+        const parsed = JoinAsSpectatorPayloadSchema.parse(payload);
+        const room = this.roomManager.findRoom(parsed.roomId);
+        if (!room) {
+          if (ack) ack({ success: false, message: "Sala no encontrada." });
+          return;
+        }
+        const spectatorId = `spec_${crypto.randomUUID().substring(0, 8)}`;
+        room.addSpectator(spectatorId, parsed.displayName, socket.id);
+        this.spectatorRooms.set(socket.id, room.roomId);
+        socket.join(room.roomId);
+
+        const view = room.getSpectatorView();
+        if (view) {
+          socket.emit("game_state_updated", view);
+        }
+        if (ack) {
+          ack({
+            success: true,
+            roomId: room.roomId,
+            code: room.code,
+            spectatorId,
+            status: room.status
+          });
+        }
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    // 6.6 Online Tournaments (LT-079)
+    socket.on("list_tournaments", (ack?: (res: any) => void) => {
+      try {
+        const tournaments = this.tournamentManager.listTournaments();
+        if (ack) ack({ success: true, tournaments });
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    socket.on("create_tournament", (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const parsed = CreateTournamentPayloadSchema.parse(payload);
+        const organizerId = `p_${crypto.randomUUID().substring(0, 8)}`;
+        const tournament = this.tournamentManager.createTournament(
+          parsed.name,
+          parsed.maxPlayers,
+          parsed.targetScore,
+          organizerId,
+          parsed.organizerName
+        );
+        this.io.emit("tournaments_updated", this.tournamentManager.listTournaments());
+        if (ack) ack({ success: true, tournament, participantId: organizerId });
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    socket.on("join_tournament", (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const parsed = JoinTournamentPayloadSchema.parse(payload);
+        const participantId = `p_${crypto.randomUUID().substring(0, 8)}`;
+        const tournament = this.tournamentManager.joinTournament(
+          parsed.tournamentId,
+          participantId,
+          parsed.displayName
+        );
+        this.io.emit("tournaments_updated", this.tournamentManager.listTournaments());
+        if (ack) ack({ success: true, tournament, participantId });
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    socket.on("report_tournament_match", (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const parsed = ReportTournamentMatchPayloadSchema.parse(payload);
+        const tournament = this.tournamentManager.reportMatchWinner(
+          parsed.tournamentId,
+          parsed.matchId,
+          parsed.winnerId
+        );
+        this.io.emit("tournaments_updated", this.tournamentManager.listTournaments());
+        if (ack) ack({ success: true, tournament });
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
     // 7. Disconnect
     socket.on("disconnect", () => {
+      const specRoomId = this.spectatorRooms.get(socket.id);
+      if (specRoomId) {
+        this.spectatorRooms.delete(socket.id);
+        const specRoom = this.roomManager.findRoom(specRoomId);
+        specRoom?.removeSpectatorBySocket(socket.id);
+      }
       const session = this.socketSessions.get(socket.id);
       if (!session) return;
 
@@ -788,6 +900,23 @@ export class SocketGateway {
         this.io.to(player.socketId).emit("game_state_updated", playerView);
       }
     }
+
+    if (room.spectators.length > 0) {
+      const spectatorView = room.getSpectatorView();
+      if (spectatorView) {
+        for (const spec of room.spectators) {
+          this.io.to(spec.socketId).emit("game_state_updated", spectatorView);
+        }
+      }
+    }
+
+    // Anti-AFK configurable turn timer (LT-081)
+    room.scheduleTurnTimeoutIfNeeded((events) => {
+      for (const ev of events) {
+        this.io.to(room.roomId).emit("domain_event", ev);
+      }
+      this.broadcastGameState(room);
+    });
 
     // Advance between rounds deterministically for human-only and mixed rooms
     room.scheduleRoundAdvanceIfNeeded((events) => {

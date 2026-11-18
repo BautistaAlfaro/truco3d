@@ -6,6 +6,53 @@
 } from "./game-state.js";
 import { PlayerId, PlayerPublicDto } from "./player.js";
 
+function buildPublicPlayers(state: InternalGameState): PlayerPublicDto[] {
+  return state.players.map((p) => ({
+    id: p.id,
+    displayName: p.displayName,
+    teamId: p.teamId,
+    seat: p.seat,
+    connected: p.connected,
+    ready: p.ready,
+    cardCount: (state.hands[p.id] || []).length
+  }));
+}
+
+export function buildSpectatorView(state: InternalGameState): PlayerGameView {
+  return {
+    roomId: state.roomId,
+    phase: state.phase,
+    config: state.config,
+    players: buildPublicPlayers(state),
+    teams: state.teams,
+    dealerPlayerId: state.dealerPlayerId,
+    manoPlayerId: state.manoPlayerId,
+    currentTurnPlayerId: state.currentTurnPlayerId,
+    myHand: [],
+    currentRound: state.currentRound,
+    envido: state.envido,
+    truco: state.truco,
+    pendingCall: state.pendingCall,
+    punishment: state.punishment,
+    roundNumber: state.roundNumber,
+    winnerTeamId: state.winnerTeamId,
+    version: state.version,
+    availableActions: {
+      canPlayCard: false,
+      playableCardIds: [],
+      canCallEnvido: false,
+      canCallRealEnvido: false,
+      canCallFaltaEnvido: false,
+      canCallTruco: false,
+      canCallRetruco: false,
+      canCallValeCuatro: false,
+      canAcceptCall: false,
+      canRejectCall: false,
+      canFold: false
+    }
+  };
+}
+
 export function buildPlayerView(
   state: InternalGameState,
   playerId: PlayerId
@@ -19,15 +66,7 @@ export function buildPlayerView(
   const playerTeamId = player.teamId;
 
   // Build public player list (card counts only, never private cards)
-  const publicPlayers: PlayerPublicDto[] = state.players.map(p => ({
-    id: p.id,
-    displayName: p.displayName,
-    teamId: p.teamId,
-    seat: p.seat,
-    connected: p.connected,
-    ready: p.ready,
-    cardCount: (state.hands[p.id] || []).length
-  }));
+  const publicPlayers = buildPublicPlayers(state);
 
   const isMyTurn = state.currentTurnPlayerId === playerId;
   const isPlayingHand = state.phase === GamePhase.PLAYING_HAND;

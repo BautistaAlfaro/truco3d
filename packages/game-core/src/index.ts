@@ -11,3 +11,4 @@ export * from "./game-command.js";
 export * from "./game-event.js";
 export * from "./sanitizer.js";
 export * from "./engine.js";
+export * from "./tournament.js";

@@ -828,14 +828,22 @@ export const LobbyView: React.FC = () => {
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="w-full py-2 px-3 rounded-xl bg-[#120a06]/80 hover:bg-[#1e120c] border border-[#c59b4f]/25 hover:border-[#c59b4f]/50 text-[#bfa984] hover:text-[#f3e6cc] text-xs font-mono uppercase tracking-widest transition flex items-center justify-center gap-2"
-              >
-                <Settings className="w-3.5 h-3.5 text-[#c59b4f]" />
-                <span>Configuración</span>
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/torneos"
+                  className="py-2 px-3 rounded-xl bg-[#120a06]/80 hover:bg-[#1e120c] border border-[#c59b4f]/25 hover:border-[#c59b4f]/50 text-[#f3e6cc] text-xs font-mono uppercase tracking-widest transition flex items-center justify-center gap-2"
+                >
+                  <span>Torneos</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="py-2 px-3 rounded-xl bg-[#120a06]/80 hover:bg-[#1e120c] border border-[#c59b4f]/25 hover:border-[#c59b4f]/50 text-[#bfa984] hover:text-[#f3e6cc] text-xs font-mono uppercase tracking-widest transition flex items-center justify-center gap-2"
+                >
+                  <Settings className="w-3.5 h-3.5 text-[#c59b4f]" />
+                  <span>Configuración</span>
+                </button>
+              </div>
             </div>
           )}
 

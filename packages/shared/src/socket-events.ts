@@ -20,7 +20,8 @@ export const CreateRoomPayloadSchema = z.object({
   displayName: z.string().trim().min(1).max(24),
   targetScore: z.union([z.literal(15), z.literal(30)]).default(15),
   mode: z.union([z.literal("1V1"), z.literal("2V2")]).default("1V1"),
-  botTier: z.enum(["RANDOM", "NOVATO", "ASTUTO", "TAIMADO", "LEYENDA"]).optional()
+  botTier: z.enum(["RANDOM", "NOVATO", "ASTUTO", "TAIMADO", "LEYENDA"]).optional(),
+  turnTimeoutMs: z.number().int().min(0).max(120000).optional()
 });
 export type CreateRoomPayload = z.infer<typeof CreateRoomPayloadSchema>;
 
@@ -138,5 +139,33 @@ export interface PublicRoomSummary {
   readonly hostDisplayName: string;
   readonly createdAt: number;
 }
+
+export const JoinAsSpectatorPayloadSchema = z.object({
+  roomId: z.string().trim().min(1).max(32),
+  displayName: z.string().trim().min(1).max(24).default("Espectador")
+});
+export type JoinAsSpectatorPayload = z.infer<typeof JoinAsSpectatorPayloadSchema>;
+
+export const CreateTournamentPayloadSchema = z.object({
+  name: z.string().trim().min(2).max(40),
+  maxPlayers: z.union([z.literal(4), z.literal(8)]).default(4),
+  targetScore: z.union([z.literal(15), z.literal(30)]).default(15),
+  organizerName: z.string().trim().min(1).max(24)
+});
+export type CreateTournamentPayload = z.infer<typeof CreateTournamentPayloadSchema>;
+
+export const JoinTournamentPayloadSchema = z.object({
+  tournamentId: z.string().trim().min(1).max(48),
+  displayName: z.string().trim().min(1).max(24)
+});
+export type JoinTournamentPayload = z.infer<typeof JoinTournamentPayloadSchema>;
+
+export const ReportTournamentMatchPayloadSchema = z.object({
+  tournamentId: z.string().trim().min(1).max(48),
+  matchId: z.string().trim().min(1).max(64),
+  winnerId: z.string().trim().min(1).max(64)
+});
+export type ReportTournamentMatchPayload = z.infer<typeof ReportTournamentMatchPayloadSchema>;
+
 
 

@@ -14,6 +14,7 @@ import {
   PublicRoomSummary,
   SignalType,
   TeammateSignalEvent,
+  TournamentBracket,
   TrucoCall
 } from "@liars-truco/shared";
 import { LobbyInfo, useGameStore } from "../store/game-store";
@@ -693,6 +694,96 @@ class SocketClient {
       } else if (res?.message) {
         useGameStore.getState().setLastError(res.message);
       }
+    });
+  }
+
+  public async listTournaments(): Promise<TournamentBracket[]> {
+    const s = this.connect();
+    return new Promise((resolve) => {
+      s.emit("list_tournaments", (res: { success: boolean; tournaments?: TournamentBracket[] }) => {
+        resolve(res?.success && Array.isArray(res.tournaments) ? res.tournaments : []);
+      });
+    });
+  }
+
+  public async createTournament(
+    name: string,
+    maxPlayers: 4 | 8,
+    targetScore: 15 | 30,
+    organizerName: string
+  ): Promise<TournamentBracket> {
+    const s = this.connect();
+    return new Promise((resolve, reject) => {
+      s.emit(
+        "create_tournament",
+        { name, maxPlayers, targetScore, organizerName },
+        (res: { success: boolean; tournament?: TournamentBracket; message?: string }) => {
+          if (res?.success && res.tournament) {
+            resolve(res.tournament);
+          } else {
+            reject(new Error(res?.message || "No se pudo crear el torneo"));
+          }
+        }
+      );
+    });
+  }
+
+  public async joinTournament(
+    tournamentId: string,
+    displayName: string
+  ): Promise<TournamentBracket> {
+    const s = this.connect();
+    return new Promise((resolve, reject) => {
+      s.emit(
+        "join_tournament",
+        { tournamentId, displayName },
+        (res: { success: boolean; tournament?: TournamentBracket; message?: string }) => {
+          if (res?.success && res.tournament) {
+            resolve(res.tournament);
+          } else {
+            reject(new Error(res?.message || "No se pudo inscribir al torneo"));
+          }
+        }
+      );
+    });
+  }
+
+  public async reportTournamentMatch(
+    tournamentId: string,
+    matchId: string,
+    winnerId: string
+  ): Promise<TournamentBracket> {
+    const s = this.connect();
+    return new Promise((resolve, reject) => {
+      s.emit(
+        "report_tournament_match",
+        { tournamentId, matchId, winnerId },
+        (res: { success: boolean; tournament?: TournamentBracket; message?: string }) => {
+          if (res?.success && res.tournament) {
+            resolve(res.tournament);
+          } else {
+            reject(new Error(res?.message || "No se pudo reportar el cruce"));
+          }
+        }
+      );
+    });
+  }
+
+  public async joinAsSpectator(roomId: string, displayName: string): Promise<void> {
+    const s = this.connect();
+    return new Promise((resolve, reject) => {
+      s.emit(
+        "join_as_spectator",
+        { roomId, displayName },
+        (res: { success: boolean; code?: string; message?: string }) => {
+          if (res?.success && res.code) {
+            useGameStore.getState().setSession("", res.code, "spectator");
+            resolve();
+          } else {
+            reject(new Error(res?.message || "No se pudo entrar como espectador"));
+          }
+        }
+      );
     });
   }
 

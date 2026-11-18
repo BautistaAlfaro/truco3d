@@ -1,5 +1,6 @@
 import {
   BotSkillProfile,
+  buildSpectatorView,
   Card,
   GameCommand,
   GameDomainEvent,
@@ -33,15 +34,23 @@ export interface ConnectedPlayer {
   sessionToken: string;
 }
 
+export interface ConnectedSpectator {
+  readonly id: string;
+  readonly displayName: string;
+  readonly socketId: string;
+}
+
 export class GameRoom {
   public readonly roomId: string;
   public readonly code: string;
   public readonly createdAt: number;
   public readonly config: MatchConfig;
   public readonly roomKind: RoomKind;
+  public readonly turnTimeoutMs: number;
 
   public status: "LOBBY" | "PLAYING" | "FINISHED";
   public players: ConnectedPlayer[] = [];
+  public spectators: ConnectedSpectator[] = [];
   public teams: Team[] = [];
   public engine: TrucoEngine | null = null;
   public botPlayers: BotPlayer[] = [];
@@ -55,6 +64,7 @@ export class GameRoom {
   private readonly signalTimestamps: Map<PlayerId, number> = new Map();
   private readonly emoteTimestamps: Map<PlayerId, number> = new Map();
   private roundAdvanceTimer: NodeJS.Timeout | null = null;
+  private turnTimer: NodeJS.Timeout | null = null;
   private static readonly SIGNAL_COOLDOWN_MS = 3000;
   private static readonly EMOTE_COOLDOWN_MS = 2500;
 
@@ -62,12 +72,14 @@ export class GameRoom {
     roomId: string,
     code: string,
     config: MatchConfig,
-    roomKind: RoomKind = "STANDARD"
+    roomKind: RoomKind = "STANDARD",
+    turnTimeoutMs: number = 0
   ) {
     this.roomId = roomId;
     this.code = code;
     this.config = config;
     this.roomKind = roomKind;
+    this.turnTimeoutMs = turnTimeoutMs;
     this.createdAt = Date.now();
     this.status = "LOBBY";
 
@@ -307,11 +319,111 @@ export class GameRoom {
     return { events };
   }
 
+  public addSpectator(id: string, displayName: string, socketId: string): ConnectedSpectator {
+    const existing = this.spectators.find((s) => s.socketId === socketId);
+    if (existing) return existing;
+    const spectator: ConnectedSpectator = { id, displayName, socketId };
+    this.spectators.push(spectator);
+    return spectator;
+  }
+
+  public removeSpectatorBySocket(socketId: string): boolean {
+    const before = this.spectators.length;
+    this.spectators = this.spectators.filter((s) => s.socketId !== socketId);
+    return this.spectators.length < before;
+  }
+
+  public getSpectatorView(): PlayerGameView | null {
+    if (!this.engine) return null;
+    return buildSpectatorView(this.engine.getState());
+  }
+
   public clearTimers(): void {
     if (this.roundAdvanceTimer) {
       clearTimeout(this.roundAdvanceTimer);
       this.roundAdvanceTimer = null;
     }
+    if (this.turnTimer) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = null;
+    }
+  }
+
+  public scheduleTurnTimeoutIfNeeded(onEvents: (events: GameDomainEvent[]) => void): void {
+    if (this.turnTimer) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = null;
+    }
+    if (this.turnTimeoutMs <= 0 || !this.engine || this.status !== "PLAYING") {
+      return;
+    }
+
+    const state = this.engine.getState();
+    if (state.phase !== "PLAYING_HAND" || state.winnerTeamId !== null) {
+      return;
+    }
+
+    const botIds = new Set(this.botPlayers.map((b) => b.id));
+    let targetPlayerId: PlayerId | null = null;
+    let isPendingCall = false;
+
+    if (state.pendingCall) {
+      isPendingCall = true;
+      const awaitingTeamId =
+        state.pendingCall.type === "ENVIDO"
+          ? state.envido.responderTeamId
+          : state.truco.awaitingResponseFromTeamId;
+      const responder = this.players.find(
+        (p) => p.teamId === awaitingTeamId && !botIds.has(p.id)
+      );
+      if (responder) targetPlayerId = responder.id;
+    } else if (state.currentTurnPlayerId && !botIds.has(state.currentTurnPlayerId)) {
+      targetPlayerId = state.currentTurnPlayerId;
+    }
+
+    if (!targetPlayerId) return;
+
+    const expectedVersion = state.version;
+    this.turnTimer = setTimeout(() => {
+      this.turnTimer = null;
+      this.enqueueCommand(() => {
+        if (!this.engine || this.status !== "PLAYING") return;
+        const latest = this.engine.getState();
+        if (
+          latest.phase !== "PLAYING_HAND" ||
+          latest.winnerTeamId !== null ||
+          latest.version !== expectedVersion
+        ) {
+          return;
+        }
+        const actionId = `afk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        let command: GameCommand;
+        if (isPendingCall) {
+          command = {
+            type: "REJECT_CALL",
+            playerId: targetPlayerId!,
+            actionId
+          };
+        } else {
+          const hand = latest.hands[targetPlayerId!] || [];
+          command =
+            hand.length > 0
+              ? {
+                  type: "PLAY_CARD",
+                  playerId: targetPlayerId!,
+                  cardId: hand[0]!.id,
+                  actionId
+                }
+              : {
+                  type: "FOLD",
+                  playerId: targetPlayerId!,
+                  actionId
+                };
+        }
+        const { events } = this.executeGameCommand(command);
+        onEvents(events);
+      }).catch(() => {});
+    }, this.turnTimeoutMs);
   }
 
   public restartRematch(): { events: GameDomainEvent[] } {
