@@ -813,8 +813,9 @@ function drawCardFrontCanvas(card: Card): HTMLCanvasElement {
   drawCornerIndex(false);
   drawCornerIndex(true);
 
-  // Center Artwork: Complete 40-card Baraja Meme Illustration (fallback to Spanish crest if custom card)
-  const memeSpec = getMemeCardSpec(card);
+  // Center Artwork: Classic Spanish Deck by default (meme catalog preserved in BARAJA_MEME_CATALOG)
+  const USE_MEME_DECK_BY_DEFAULT = false;
+  const memeSpec = USE_MEME_DECK_BY_DEFAULT ? getMemeCardSpec(card) : null;
   if (memeSpec) {
     drawMemeCardArtwork(ctx, card, memeSpec);
   } else if (card.value === 1) {
