@@ -686,12 +686,35 @@ export const LobbyView: React.FC = () => {
 
       {/* Main Left Container: black fade from right (transparent) -> left (solid black blend) */}
       <div className="pointer-events-auto w-full lg:w-[460px] min-h-full bg-gradient-to-l from-transparent via-black/75 to-black/95 px-6 sm:px-10 pt-16 lg:pt-10 pb-8 flex flex-col justify-between gap-5 overflow-y-auto pulperia-scroll">
-        {/* Clean Minimal Title */}
+        {/* Clean Minimal Title + Dynamic Espada <-> Basto Sweep Line */}
         <div>
-          <h1 className="text-4xl sm:text-5xl font-display uppercase tracking-[0.03em] text-[#f5e6ca] drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)] leading-none">
-            LIAR&apos;S TRUCO
-          </h1>
-          <div className="w-20 h-[2px] bg-gradient-to-r from-[#C8A96A] to-transparent mt-2.5" />
+          <div className="inline-block">
+            <h1 className="text-4xl sm:text-5xl font-display uppercase tracking-[0.03em] text-[#f5e6ca] drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)] leading-none">
+              LIAR&apos;S TRUCO
+            </h1>
+            <div className="relative w-full h-5 mt-2 flex items-center" aria-hidden="true">
+              {/* Base rail matching exact title width */}
+              <div className="w-full h-[1.5px] bg-[#C8A96A]/20 rounded-full" />
+              {/* Sweeping golden beam */}
+              <div className="animate-pulperia-sweep absolute top-1/2 -translate-y-1/2 h-[2.5px] w-12 rounded-full bg-gradient-to-r from-transparent via-[#f5e6ca] to-[#C8A96A] shadow-[0_0_10px_rgba(200,169,106,0.85)]" />
+              {/* Left tip: Ancho de Espada */}
+              <span
+                title="Ancho de Espada"
+                className="animate-pulperia-espada absolute -left-0.5 -top-0.5 inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-black/80 border border-[#C8A96A]/50 text-[10px] font-display leading-none text-[#f5e6ca]"
+              >
+                <span>1</span>
+                <span className="text-[#C8A96A]">♠</span>
+              </span>
+              {/* Right tip: Ancho de Basto */}
+              <span
+                title="Ancho de Basto"
+                className="animate-pulperia-basto absolute -right-0.5 -top-0.5 inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-black/80 border border-emerald-400/50 text-[10px] font-display leading-none text-emerald-200"
+              >
+                <span>1</span>
+                <span className="text-emerald-400">♣</span>
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Center Menu Stack: 4 Clear Visual Hierarchy Levels */}
@@ -724,13 +747,13 @@ export const LobbyView: React.FC = () => {
                   placeholder="Tu apodo en la mesa..."
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-black/55 border border-[#C8A96A]/25 border-b-0 rounded-t-xl text-amber-50 placeholder:text-stone-400 text-sm focus:outline-none focus:border-[#C8A96A]"
+                  className="w-full px-3.5 py-2.5 bg-gradient-to-r from-black/80 via-black/55 to-black/30 border-l-2 border-[#C8A96A]/40 rounded-t-xl text-amber-50 placeholder:text-stone-400 text-sm focus:outline-none focus:border-[#C8A96A]"
                 />
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => handlePracticeBot(mode)}
-                  className="w-full py-3 px-4 bg-gradient-to-r from-[#195439] to-[#113b28] hover:from-[#1f6645] hover:to-[#164a32] border border-emerald-400/40 rounded-b-xl active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-serif font-black text-sm tracking-[0.16em] uppercase transition flex items-center justify-center gap-2.5 shadow-[0_0_24px_rgba(25,84,57,0.45)] group"
+                  className="w-full py-3 px-4 bg-gradient-to-r from-[#195439] via-[#113b28]/90 to-[#113b28]/40 hover:from-[#1f6645] hover:via-[#164a32] hover:to-[#164a32]/60 border-l-2 border-emerald-400/70 rounded-b-xl active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-display text-base tracking-[0.08em] uppercase transition flex items-center justify-center gap-2.5 shadow-[0_0_24px_rgba(25,84,57,0.45)] group"
                 >
                   <Play className="w-4 h-4 text-emerald-300 fill-emerald-300/40 group-hover:translate-x-0.5 transition-transform" />
                   <span>JUGAR AHORA</span>
@@ -742,7 +765,7 @@ export const LobbyView: React.FC = () => {
                 <div
                   role="radiogroup"
                   aria-label="Modo de partida"
-                  className="grid grid-cols-2 gap-1 bg-black/40 border border-[#C8A96A]/20 rounded-xl p-1"
+                  className="grid grid-cols-2 gap-1 bg-gradient-to-r from-black/75 via-black/45 to-transparent rounded-xl p-1"
                 >
                   <button
                     type="button"
@@ -751,10 +774,10 @@ export const LobbyView: React.FC = () => {
                     onMouseEnter={() => setLobbyCameraFocus("TABLE_PROPS")}
                     onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
                     onClick={() => setMode("1V1")}
-                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
+                    className={`py-2 px-2.5 rounded-lg font-display text-xs tracking-[0.06em] uppercase transition flex items-center justify-center gap-1.5 ${
                       mode === "1V1"
-                        ? "bg-[#C8A96A]/20 border border-[#C8A96A]/60 text-[#f5e6ca] shadow-sm"
-                        : "text-stone-400 hover:text-stone-200 border border-transparent"
+                        ? "bg-gradient-to-r from-[#C8A96A]/35 via-[#C8A96A]/15 to-transparent border-l-2 border-[#C8A96A] text-[#f5e6ca] shadow-sm"
+                        : "text-stone-400 hover:text-stone-200 hover:bg-gradient-to-r hover:from-white/10 hover:to-transparent"
                     }`}
                   >
                     <Bot className="w-3.5 h-3.5 text-[#C8A96A]" />
@@ -768,10 +791,10 @@ export const LobbyView: React.FC = () => {
                     onMouseEnter={() => setLobbyCameraFocus("CHAIR")}
                     onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
                     onClick={() => setMode("2V2")}
-                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
+                    className={`py-2 px-2.5 rounded-lg font-display text-xs tracking-[0.06em] uppercase transition flex items-center justify-center gap-1.5 ${
                       mode === "2V2"
-                        ? "bg-[#C8A96A]/20 border border-[#C8A96A]/60 text-[#f5e6ca] shadow-sm"
-                        : "text-stone-400 hover:text-stone-200 border border-transparent"
+                        ? "bg-gradient-to-r from-[#C8A96A]/35 via-[#C8A96A]/15 to-transparent border-l-2 border-[#C8A96A] text-[#f5e6ca] shadow-sm"
+                        : "text-stone-400 hover:text-stone-200 hover:bg-gradient-to-r hover:from-white/10 hover:to-transparent"
                     }`}
                   >
                     <Users className="w-3.5 h-3.5 text-[#C8A96A]" />
@@ -801,7 +824,7 @@ export const LobbyView: React.FC = () => {
                 </div>
               </div>
 
-              {/* NIVEL 3: Salas Online — Botones Outline Sutiles */}
+              {/* NIVEL 3: Salas Online — Fade Reverso Izquierda-a-Derecha sin Bordes */}
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -811,7 +834,7 @@ export const LobbyView: React.FC = () => {
                       setLastError(null);
                       setLandingPanel("CREATE");
                     }}
-                    className="py-2 px-3 rounded-lg border border-[#C8A96A]/25 bg-[#140e0a]/50 hover:bg-[#1e150f]/80 hover:border-[#C8A96A]/55 text-[#f3e6cc] text-xs font-medium transition flex items-center justify-center gap-1.5"
+                    className="py-2.5 px-3 rounded-lg bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#C8A96A]/25 hover:via-black/60 hover:to-transparent border-l border-[#C8A96A]/35 hover:border-[#C8A96A]/85 text-[#f3e6cc] font-display text-xs tracking-[0.06em] uppercase transition flex items-center justify-center gap-1.5"
                   >
                     <PlusCircle className="w-3.5 h-3.5 text-[#C8A96A]" />
                     <span>Crear Sala</span>
@@ -824,7 +847,7 @@ export const LobbyView: React.FC = () => {
                       setLastError(null);
                       setLandingPanel("JOIN");
                     }}
-                    className="py-2 px-3 rounded-lg border border-[#C8A96A]/25 bg-[#140e0a]/50 hover:bg-[#1e150f]/80 hover:border-[#C8A96A]/55 text-[#f3e6cc] text-xs font-medium transition flex items-center justify-center gap-1.5"
+                    className="py-2.5 px-3 rounded-lg bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#C8A96A]/25 hover:via-black/60 hover:to-transparent border-l border-[#C8A96A]/35 hover:border-[#C8A96A]/85 text-[#f3e6cc] font-display text-xs tracking-[0.06em] uppercase transition flex items-center justify-center gap-1.5"
                   >
                     <KeyRound className="w-3.5 h-3.5 text-[#C8A96A]" />
                     <span>Unirse</span>
@@ -839,7 +862,7 @@ export const LobbyView: React.FC = () => {
                     setShowOpenTables(next);
                     if (next) void handleRefreshPublicRooms();
                   }}
-                  className="w-full py-2 px-3 rounded-lg border border-[#C8A96A]/25 bg-[#140e0a]/50 hover:bg-[#1e150f]/80 hover:border-[#C8A96A]/55 text-[#f3e6cc] text-xs font-medium transition flex items-center justify-center gap-2"
+                  className="w-full py-2.5 px-3 rounded-lg bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#C8A96A]/25 hover:via-black/60 hover:to-transparent border-l border-[#C8A96A]/35 hover:border-[#C8A96A]/85 text-[#f3e6cc] font-display text-xs tracking-[0.06em] uppercase transition flex items-center justify-center gap-2"
                 >
                   <Users className="w-3.5 h-3.5 text-[#C8A96A]" />
                   <span>Explorar Mesas Abiertas</span>
@@ -903,12 +926,12 @@ export const LobbyView: React.FC = () => {
                     CHARACTER_REGISTRY.find((c) => c.id === previewCharacterId) ??
                     CHARACTER_REGISTRY[0];
                   return (
-                    <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-black/30 border border-[#C8A96A]/15 text-xs">
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gradient-to-r from-black/75 via-black/40 to-transparent border-l border-[#C8A96A]/25 text-xs">
                       <div className="min-w-0 truncate">
                         <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
                           Parroquiano:{" "}
                         </span>
-                        <span className="font-serif font-semibold text-[#f3e6cc]">
+                        <span className="font-display tracking-[0.04em] text-[#f3e6cc]">
                           {activeChar?.name ?? "Don Renzo"}
                         </span>
                       </div>
@@ -919,7 +942,7 @@ export const LobbyView: React.FC = () => {
                           setLobbyCameraFocus("PARROQUIANO");
                           setCharacterModalOpen(true);
                         }}
-                        className="text-[11px] font-mono text-[#C8A96A] hover:text-[#f5e6ca] shrink-0 transition"
+                        className="text-[11px] font-display tracking-[0.06em] uppercase text-[#C8A96A] hover:text-[#f5e6ca] shrink-0 transition"
                       >
                         Cambiar →
                       </button>
@@ -930,7 +953,7 @@ export const LobbyView: React.FC = () => {
                 <div className="flex items-center justify-center gap-6 pt-1 text-xs text-stone-300">
                   <Link
                     href="/torneos"
-                    className="inline-flex items-center gap-1.5 hover:text-[#C8A96A] transition"
+                    className="inline-flex items-center gap-1.5 font-display tracking-[0.06em] uppercase hover:text-[#C8A96A] transition"
                   >
                     <Trophy className="w-3.5 h-3.5 text-[#C8A96A]" />
                     <span>Torneos</span>
@@ -938,7 +961,7 @@ export const LobbyView: React.FC = () => {
                   <span className="text-stone-600">·</span>
                   <Link
                     href="/ranking"
-                    className="inline-flex items-center gap-1.5 hover:text-[#C8A96A] transition"
+                    className="inline-flex items-center gap-1.5 font-display tracking-[0.06em] uppercase hover:text-[#C8A96A] transition"
                   >
                     <Award className="w-3.5 h-3.5 text-[#C8A96A]" />
                     <span>Ranking</span>

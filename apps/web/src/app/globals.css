@@ -342,4 +342,81 @@ body { overflow-x: hidden; overflow-y: auto; user-select: auto; }
 /* Accessible skip navigation visible only on keyboard focus. */
 .lt-skip-link{position:fixed;top:0;left:12px;z-index:9999;transform:translateY(-160%);padding:12px 18px;background:#edb077;color:#1b1009;font-weight:800;transition:transform .1s}
 .lt-skip-link:focus-visible{transform:translateY(12px);outline:3px solid #fff}
-@media(prefers-reduced-motion:reduce){.lt-skip-link{transition:none}}
+
+/* Lobby title dynamic Espada <-> Basto sweep underline */
+@keyframes pulperia-bar-sweep {
+  0%, 6% {
+    left: 0%;
+    transform: scaleX(1);
+    opacity: 0.95;
+  }
+  25% {
+    transform: scaleX(1.25);
+    opacity: 1;
+  }
+  44%, 56% {
+    left: calc(100% - 48px);
+    transform: scaleX(1);
+    opacity: 0.95;
+  }
+  75% {
+    transform: scaleX(1.25);
+    opacity: 1;
+  }
+  94%, 100% {
+    left: 0%;
+    transform: scaleX(1);
+    opacity: 0.95;
+  }
+}
+
+@keyframes pulperia-espada-pop {
+  0%, 10% {
+    opacity: 1;
+    transform: scale(1.18) rotate(-6deg);
+    filter: drop-shadow(0 0 8px rgba(200, 169, 106, 0.95));
+  }
+  18%, 84% {
+    opacity: 0.32;
+    transform: scale(0.9);
+    filter: drop-shadow(0 0 0 rgba(200, 169, 106, 0));
+  }
+  92%, 100% {
+    opacity: 1;
+    transform: scale(1.18) rotate(-6deg);
+    filter: drop-shadow(0 0 8px rgba(200, 169, 106, 0.95));
+  }
+}
+
+@keyframes pulperia-basto-pop {
+  0%, 38% {
+    opacity: 0.32;
+    transform: scale(0.9);
+    filter: drop-shadow(0 0 0 rgba(52, 211, 153, 0));
+  }
+  46%, 56% {
+    opacity: 1;
+    transform: scale(1.18) rotate(6deg);
+    filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.9));
+  }
+  64%, 100% {
+    opacity: 0.32;
+    transform: scale(0.9);
+    filter: drop-shadow(0 0 0 rgba(52, 211, 153, 0));
+  }
+}
+
+.animate-pulperia-sweep {
+  animation: pulperia-bar-sweep 7s ease-in-out infinite;
+}
+.animate-pulperia-espada {
+  animation: pulperia-espada-pop 7s ease-in-out infinite;
+}
+.animate-pulperia-basto {
+  animation: pulperia-basto-pop 7s ease-in-out infinite;
+}
+
+@media(prefers-reduced-motion:reduce){
+  .lt-skip-link{transition:none}
+  .animate-pulperia-sweep,.animate-pulperia-espada,.animate-pulperia-basto{animation:none}
+}
