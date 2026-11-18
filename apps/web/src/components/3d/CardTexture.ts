@@ -975,6 +975,32 @@ function drawCardBackCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
+const SPANISH_SUIT_SLUG: Record<string, string> = {
+  [Suit.ESPADA]: "swords",
+  [Suit.BASTO]: "clubs",
+  [Suit.ORO]: "coins",
+  [Suit.COPA]: "cups"
+};
+
+function loadSvgOntoTexture(
+  svgUrl: string,
+  canvas: HTMLCanvasElement,
+  texture: THREE.CanvasTexture
+): void {
+  if (typeof Image === "undefined") return;
+  const img = new Image();
+  img.decoding = "async";
+  img.onload = () => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#f7f1e3";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    texture.needsUpdate = true;
+  };
+  img.src = svgUrl;
+}
+
 export function getCardFrontTexture(card: Card): THREE.CanvasTexture {
   const style = getCardDeckStyle();
   const key = `${style}:${card.suit}_${card.value}`;
@@ -990,6 +1016,13 @@ export function getCardFrontTexture(card: Card): THREE.CanvasTexture {
   texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   textureCache.set(key, texture);
+
+  if (style === "CLASSIC") {
+    const suitSlug = SPANISH_SUIT_SLUG[card.suit] || "swords";
+    const valPad = String(card.value).padStart(2, "0");
+    loadSvgOntoTexture(`/cards/spanish/card_${suitSlug}_${valPad}.svg`, canvas, texture);
+  }
+
   return texture;
 }
 
@@ -1005,5 +1038,7 @@ export function getCardBackTexture(): THREE.CanvasTexture {
   texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   backTextureCache = texture;
+
+  loadSvgOntoTexture("/cards/spanish/card_back.svg", canvas, texture);
   return texture;
 }
