@@ -88,11 +88,64 @@ def refine_body_and_clothing():
     # 1. Apply Mirror/Subsurf/Solidify on body & hat objects so everything is clean single-mesh for rigging
     for o in list(bpy.data.objects):
         if o.name.startswith("Zorro_") and o.type == "MESH":
+            if o.name == "Zorro_Arms":
+                # Extend only the three finger roots into each palm. Keep their
+                # tips and separate articulated islands unchanged.
+                bm_digits = bmesh.new()
+                bm_digits.from_mesh(o.data)
+                unseen = set(bm_digits.verts)
+                while unseen:
+                    stack = [unseen.pop()]
+                    island = []
+                    while stack:
+                        v = stack.pop()
+                        island.append(v)
+                        for edge in v.link_edges:
+                            neighbor = edge.other_vert(v)
+                            if neighbor in unseen:
+                                unseen.remove(neighbor)
+                                stack.append(neighbor)
+                    if len(island) != 32 or sum(v.co.x for v in island) / 32 <= 0.41:
+                        continue
+                    root_x = min(v.co.x for v in island)
+                    tip_x = max(v.co.x for v in island)
+                    outer_finger = sum(v.co.y for v in island) / 32 < -0.04
+                    for v in island:
+                        along_finger = (v.co.x - root_x) / (tip_x - root_x)
+                        root_falloff = 1.0 - smoothstep(0.1, 0.6, along_finger)
+                        v.co.x -= 0.012 * root_falloff
+                        if outer_finger:
+                            v.co.z += 0.010 * root_falloff
+                bm_digits.to_mesh(o.data)
+                bm_digits.free()
+            if o.name == "Zorro_Buttons":
+                # Seat the raised ornaments against the shirt, not in midair.
+                for v in o.data.vertices:
+                    v.co.y += 0.012
+            if o.name == "Zorro_Pants":
+                # A crotch vertex crosses the mirror plane and doubles the seam.
+                for v in o.data.vertices:
+                    if v.co.x < 0:
+                        v.co.x = 0.0
             apply_all_geo_modifiers(o)
             # Clean duplicate verts & ensure normals
             bm = bmesh.new()
             bm.from_mesh(o.data)
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+            if o.name in {"Zorro_Pants", "Zorro_Vest"}:
+                # The mirrored half retains invisible center caps after welding.
+                center_caps = [
+                    face for face in bm.faces
+                    if all(abs(v.co.x) < 1e-5 for v in face.verts)
+                ]
+                bmesh.ops.delete(bm, geom=center_caps, context="FACES")
+            if o.name == "Zorro_Vest":
+                # Keep the layered shoulder clear of the torso without a hard edge.
+                for v in bm.verts:
+                    x, _, z = v.co
+                    if abs(x) > 0.07 and z > 1.10:
+                        fade = min(1.0, (abs(x) - 0.07) / 0.025, (z - 1.10) / 0.06)
+                        v.co.x += math.copysign(0.003 * fade, x)
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             for f in bm.faces:
                 f.smooth = True
@@ -602,16 +655,17 @@ def build_truco_animations(arm_obj):
             set_rot("tail.02", -10 + 4 * sway, 0, 10 + 6 * sway)
             key_all(f)
 
-    # 2. PlayCard (36 frames: right arm reaches forward & snaps card onto table while left holds cards)
+    # 2. PlayCard (36 frames: lean forward and reach the table rim with the right hand)
     def kf_play_card():
         apply_seated_base()
         key_all(1)
         apply_seated_base()
-        set_rot("chest", 6, 0, -6)
+        set_rot("spine.01", 35, 0, 0)
+        set_rot("chest", 30, 0, -6)
         set_rot("head", 4, 0, 0)
-        set_rot("upper_arm.R", -24, 12, 54)
-        set_rot("forearm.R", -10, 18, 14)
-        set_rot("hand.R", 14, -8, -12)
+        set_rot("upper_arm.R", -1.33, 32.63, 74.57)
+        set_rot("forearm.R", -17.53, 40.76, -7.89)
+        set_rot("hand.R", 22.39, -20, -5.88)
         key_all(16)
         apply_seated_base()
         key_all(36)
