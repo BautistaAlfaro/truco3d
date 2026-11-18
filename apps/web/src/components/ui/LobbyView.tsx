@@ -12,6 +12,7 @@ import {
   DoorOpen,
   KeyRound,
   MessageCircle,
+  Pencil,
   Play,
   PlusCircle,
   RefreshCw,
@@ -27,8 +28,11 @@ import {
 } from "lucide-react";
 import { clearPersistedSession, socketClient } from "../../network/socket-client";
 import { trackEvent } from "../../lib/analytics";
+import { useAuth } from "../../hooks/useAuth";
 import { useGameStore } from "../../store/game-store";
 import { CHARACTER_REGISTRY } from "../../config/character-registry";
+import { AuthModal } from "./AuthModal";
+import { UserMenu } from "./UserMenu";
 
 const ALIAS_PLACEHOLDER_OPTIONS = [
   "Tu apodo en la mesa...",
@@ -126,10 +130,13 @@ export const LobbyView: React.FC = () => {
   const setPreviewCharacterId = useGameStore((s) => s.setPreviewCharacterId);
   const resetGame = useGameStore((s) => s.resetGame);
 
+  const { user, guestSession, openAuthModal, updateDisplayName } = useAuth();
+
   const [landingPanel, setLandingPanel] = useState<LandingPanel>("MAIN");
   const [activeGuideModal, setActiveGuideModal] = useState<GuideModalId>(null);
   const [copiedQuickTableLink, setCopiedQuickTableLink] = useState(false);
   const [displayName, setDisplayName] = useState("");
+  const [isEditingAlias, setIsEditingAlias] = useState(false);
   const [targetCode, setTargetCode] = useState("");
   const [targetScore, setTargetScore] = useState<15 | 30>(15);
   const [mode, setMode] = useState<"1V1" | "2V2">("1V1");
@@ -201,7 +208,27 @@ export const LobbyView: React.FC = () => {
     return () => clearTimeout(timer);
   }, [displayName, roomCode]);
 
-  const resolvedName = () => displayName.trim() || "Jugador";
+  useEffect(() => {
+    if (user) {
+      if (!isEditingAlias) {
+        setDisplayName(user.displayName);
+      }
+    } else {
+      setIsEditingAlias(false);
+      if (guestSession.displayName && displayName === "") {
+        setDisplayName(guestSession.displayName);
+      }
+    }
+  }, [user, guestSession.displayName, isEditingAlias]);
+
+  const effectiveDisplayName =
+    user && !isEditingAlias ? user.displayName : displayName;
+
+  const resolvedName = () =>
+    effectiveDisplayName.trim() ||
+    user?.displayName ||
+    guestSession.displayName ||
+    "Jugador";
 
   const handlePracticeBot = async (botMode: "1V1" | "2V2") => {
     if (loading) return;
@@ -421,6 +448,8 @@ export const LobbyView: React.FC = () => {
         <Settings className="w-3.5 h-3.5 text-[#C8A96A] shrink-0" />
         <span className="hidden md:inline">Configuración</span>
       </button>
+
+      <UserMenu />
     </div>
   );
 
@@ -430,6 +459,7 @@ export const LobbyView: React.FC = () => {
       return (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0e0704]/60 backdrop-blur-sm p-4 select-none">
           {renderTopUtilityBar()}
+          <AuthModal />
           <div className="pulperia-panel rounded-2xl p-8 max-w-md w-full text-center">
             <p className="text-xs font-mono uppercase tracking-[0.25em] text-[#c59b4f]">
               Mesa {roomCode}
@@ -460,6 +490,7 @@ export const LobbyView: React.FC = () => {
     return (
       <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0e0704]/55 backdrop-blur-[3px] p-4 pt-16 select-none overflow-y-auto">
         {renderTopUtilityBar()}
+        <AuthModal />
 
         <section
           aria-label="Sala de Espera"
@@ -753,6 +784,7 @@ export const LobbyView: React.FC = () => {
   return (
     <div className="fixed inset-0 z-30 pointer-events-none select-none overflow-y-auto lg:overflow-hidden flex flex-col lg:flex-row lg:items-stretch">
       {renderTopUtilityBar()}
+      <AuthModal />
 
       {/* Main Left Container: black fade from right (transparent) -> left (solid black blend) */}
       <div className="pointer-events-auto w-full lg:w-[460px] min-h-full bg-gradient-to-l from-transparent via-black/75 to-black/95 px-6 sm:px-10 pt-16 lg:pt-10 pb-14 flex flex-col justify-between gap-5 overflow-y-auto pulperia-scroll">
@@ -815,15 +847,44 @@ export const LobbyView: React.FC = () => {
                 <label htmlFor="pulperia-alias" className="sr-only">
                   Tu Apodo en la Mesa
                 </label>
-                <input
-                  id="pulperia-alias"
-                  type="text"
-                  maxLength={20}
-                  placeholder={aliasPlaceholder}
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-gradient-to-r from-black/80 via-black/55 to-black/30 rounded-t-xl text-amber-50 placeholder:text-stone-300/80 font-serif italic tracking-wide text-base focus:outline-none"
-                />
+                <div className="relative flex items-center bg-gradient-to-r from-black/80 via-black/55 to-black/30 rounded-t-xl">
+                  <input
+                    id="pulperia-alias"
+                    type="text"
+                    maxLength={20}
+                    readOnly={Boolean(user) && !isEditingAlias}
+                    placeholder={aliasPlaceholder}
+                    value={effectiveDisplayName}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setDisplayName(next);
+                      if (!user) {
+                        updateDisplayName(next);
+                      }
+                    }}
+                    className={`w-full px-3.5 py-2.5 bg-transparent rounded-t-xl text-amber-50 placeholder:text-stone-300/80 font-serif italic tracking-wide text-base focus:outline-none ${
+                      user && !isEditingAlias ? "pr-16 cursor-default text-[#f5e6ca]" : ""
+                    }`}
+                  />
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isEditingAlias) {
+                          updateDisplayName(displayName);
+                          setIsEditingAlias(false);
+                        } else {
+                          setDisplayName(user.displayName);
+                          setIsEditingAlias(true);
+                        }
+                      }}
+                      className="absolute right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/60 border border-[#C8A96A]/35 hover:border-[#C8A96A] text-[10px] font-display tracking-wider uppercase text-[#C8A96A] hover:text-[#f5e6ca] transition"
+                    >
+                      <Pencil className="w-2.5 h-2.5" />
+                      <span>{isEditingAlias ? "Guardar" : "Editar"}</span>
+                    </button>
+                  )}
+                </div>
                 <button
                   type="button"
                   disabled={loading}
@@ -886,8 +947,18 @@ export const LobbyView: React.FC = () => {
                     type="button"
                     disabled={loading}
                     onClick={() => {
-                      setLastError(null);
-                      setLandingPanel("CREATE");
+                      const proceed = () => {
+                        setLastError(null);
+                        setLandingPanel("CREATE");
+                      };
+                      if (!user) {
+                        openAuthModal(
+                          "Iniciá sesión para abrir salas privadas con tu nombre y guardar tus estadísticas.",
+                          proceed
+                        );
+                        return;
+                      }
+                      proceed();
                     }}
                     className="py-2.5 px-3 rounded-lg border border-[#C8A96A]/20 bg-[#140e0a]/45 hover:border-[#C8A96A]/55 hover:bg-[#1e150f]/75 text-[#f3e6cc] font-display text-base tracking-wider uppercase transition flex items-center justify-center"
                   >
@@ -976,6 +1047,15 @@ export const LobbyView: React.FC = () => {
                 <div className="flex items-center justify-center gap-6 pt-1 text-sm text-stone-300">
                   <Link
                     href="/torneos"
+                    onClick={(e) => {
+                      if (!user) {
+                        e.preventDefault();
+                        openAuthModal(
+                          "Iniciá sesión para inscribirte en torneos de Pulpería y sumar puntos oficiales.",
+                          () => window.location.assign("/torneos")
+                        );
+                      }
+                    }}
                     className="inline-flex items-center font-display tracking-wider uppercase hover:text-[#C8A96A] transition"
                   >
                     <span>Torneos</span>
@@ -983,6 +1063,15 @@ export const LobbyView: React.FC = () => {
                   <span className="text-stone-600">·</span>
                   <Link
                     href="/ranking"
+                    onClick={(e) => {
+                      if (!user) {
+                        e.preventDefault();
+                        openAuthModal(
+                          "Iniciá sesión para guardar tu historial y aparecer en el Ranking de la Pulpería.",
+                          () => window.location.assign("/ranking")
+                        );
+                      }
+                    }}
                     className="inline-flex items-center font-display tracking-wider uppercase hover:text-[#C8A96A] transition"
                   >
                     <span>Ranking</span>

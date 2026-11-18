@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { AlertTriangle, CheckCircle2, Trophy, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ShieldCheck, Trophy, XCircle } from "lucide-react";
+import { useAuth } from "../../hooks/useAuth";
 import { useGameStore } from "../../store/game-store";
 import {
   clearPersistedSession,
@@ -11,6 +12,7 @@ import {
 import { trackEvent } from "../../lib/analytics";
 import { recordMatchOutcome } from "../../lib/player-stats";
 import { pickTrucoQuip } from "../../presentation/truco-quips";
+import { AuthModal } from "./AuthModal";
 
 const SUIT_LABELS: Record<string, string> = {
   ESPADA: "Espada",
@@ -23,6 +25,7 @@ export const RoundOutcomeBanner: React.FC = () => {
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
   const resetGame = useGameStore((s) => s.resetGame);
+  const { user, openAuthModal } = useAuth();
   const recordedMatchKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -308,6 +311,33 @@ export const RoundOutcomeBanner: React.FC = () => {
           </span>
         </div>
 
+        {isMatchEnd && !user && (
+          <div className="mt-3 rounded-xl bg-black/55 border border-[#C8A96A]/25 px-3 py-2.5 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShieldCheck className="w-4 h-4 text-[#C8A96A] shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-display tracking-wider uppercase text-[#f5e6ca] truncate">
+                  ¿Querés guardar esta partida?
+                </p>
+                <p className="text-[10px] text-stone-400 truncate">
+                  Migrá tus victorias y racha sin perder el progreso.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                openAuthModal(
+                  "Iniciá sesión para conservar tus victorias, rachas y puntos de esta partida."
+                )
+              }
+              className="px-2.5 py-1.5 rounded-lg bg-[#C8A96A]/20 hover:bg-[#C8A96A]/35 border border-[#C8A96A]/45 text-[#f5e6ca] font-display text-[11px] tracking-wider uppercase transition shrink-0"
+            >
+              Guardar progreso
+            </button>
+          </div>
+        )}
+
         {isMatchEnd && (
           <div className="mt-4 pt-3 border-t border-[#c59b4f]/25 flex flex-col gap-2">
             <button
@@ -329,6 +359,7 @@ export const RoundOutcomeBanner: React.FC = () => {
           </div>
         )}
       </div>
+      {isMatchEnd && <AuthModal />}
     </div>
   );
 };
