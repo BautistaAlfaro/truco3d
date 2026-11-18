@@ -131,8 +131,20 @@ export const GameTable: React.FC = () => {
         </Suspense>
       </TableErrorBoundary>
 
+      {/* Rich emerald baize felt surface at Y = 0.0008 so table cloth stays vibrant green under warm lamp */}
+      <mesh position={[0, 0.0008, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <circleGeometry args={[0.735, 64]} />
+        <meshStandardMaterial
+          color="#0f4c2f"
+          roughness={0.92}
+          metalness={0.0}
+          polygonOffset
+          polygonOffsetFactor={-1}
+        />
+      </mesh>
+
       {/* Controlled contact shadow on tabletop felt for played cards and props */}
-      <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, 0.0012, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[0.75, 48]} />
         <shadowMaterial opacity={0.34} />
       </mesh>
