@@ -77,11 +77,13 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
             transform = NORTH_SEAT;
             selectedCharId = resolveActiveCharacterId(seatCharacters.partner);
           } else if (relSeat === 1) {
-            transform = WEST_SEAT;
-            selectedCharId = resolveActiveCharacterId(seatCharacters.rivalLeft);
-          } else {
+            // Turn order rotates to the RIGHT (counter-clockwise): seat+1 is East (right)
             transform = EAST_SEAT;
             selectedCharId = resolveActiveCharacterId(seatCharacters.rivalRight);
+          } else {
+            // seat+3 is West (left)
+            transform = WEST_SEAT;
+            selectedCharId = resolveActiveCharacterId(seatCharacters.rivalLeft);
           }
         } else {
           transform = NORTH_SEAT;

@@ -55,16 +55,16 @@ export const TableDeck3D: React.FC = () => {
         targetPosRef.current.set(-0.36, 0.012, -0.46);
         targetRotRef.current.set(-Math.PI / 2, 0, Math.PI + 0.25);
       } else {
-        // Opponent dealer: West or East
+        // Opponent dealer: relSeat 1 is East (right), relSeat 3 is West (left)
         const relSeat = (dealerPlayer.seat - localSeat + 4) % 4;
         if (relSeat === 1) {
-          // West opponent dealer: facing East (+X), his right is South (+Z)
-          targetPosRef.current.set(-0.46, 0.012, 0.36);
-          targetRotRef.current.set(-Math.PI / 2, 0, Math.PI / 2 + 0.25);
-        } else {
           // East opponent dealer: facing West (-X), his right is North (-Z)
           targetPosRef.current.set(0.46, 0.012, -0.36);
           targetRotRef.current.set(-Math.PI / 2, 0, -Math.PI / 2 + 0.25);
+        } else {
+          // West opponent dealer: facing East (+X), his right is South (+Z)
+          targetPosRef.current.set(-0.46, 0.012, 0.36);
+          targetRotRef.current.set(-Math.PI / 2, 0, Math.PI / 2 + 0.25);
         }
       }
     }

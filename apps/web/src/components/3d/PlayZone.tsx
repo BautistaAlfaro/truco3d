@@ -14,9 +14,9 @@ export const PLAY_SECTOR_TRANSFORMS: Record<
   { pos: [number, number, number]; rotZ: number; label: string }
 > = {
   0: { pos: [0, 0.002, 0.155], rotZ: 0.04, label: "South" },
-  1: { pos: [-0.185, 0.002, 0], rotZ: -0.38, label: "West" },
+  1: { pos: [0.185, 0.002, 0], rotZ: 0.38, label: "East" },
   2: { pos: [0, 0.002, -0.155], rotZ: -0.04, label: "North" },
-  3: { pos: [0.185, 0.002, 0], rotZ: 0.38, label: "East" }
+  3: { pos: [-0.185, 0.002, 0], rotZ: -0.38, label: "West" }
 };
 
 export const PlayZone: React.FC<PlayZoneProps> = ({ isHighlight = false, is2v2 = false }) => {
@@ -66,9 +66,9 @@ export const PlayZone: React.FC<PlayZoneProps> = ({ isHighlight = false, is2v2 =
             <mesh>
               <planeGeometry args={[w, h]} />
               <meshBasicMaterial
-                color={isSouth && isHighlight ? "#fbbf24" : "#072116"}
+                color={isSouth && isHighlight ? "#fbbf24" : "#0d422a"}
                 transparent
-                opacity={isSouth && isHighlight ? 0.12 : 0.22}
+                opacity={isSouth && isHighlight ? 0.14 : 0.24}
                 depthWrite={false}
               />
             </mesh>

@@ -163,7 +163,7 @@ export const TableScoreNotebook: React.FC = () => {
   }, [pageTexture]);
 
   return (
-    <group position={[0.46, 0.003, 0.22]} rotation={[-Math.PI / 2, 0, -0.34]}>
+    <group position={[0.35, 0.018, 0.27]} rotation={[-Math.PI / 2 + 0.18, 0, -0.26]} scale={[1.22, 1.22, 1.22]}>
       {/* Leather/wood cover backing */}
       <mesh castShadow receiveShadow position={[0, 0, -0.003]}>
         <boxGeometry args={[0.155, 0.215, 0.005]} />

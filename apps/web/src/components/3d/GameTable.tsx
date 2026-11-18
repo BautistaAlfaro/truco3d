@@ -75,7 +75,7 @@ const FallbackPulperiaTable: React.FC = () => {
       {/* Emerald baize felt surface at Y = 0.0 */}
       <mesh position={[0, -0.004, 0]} receiveShadow>
         <cylinderGeometry args={[0.74, 0.74, 0.01, 36]} />
-        <meshStandardMaterial color="#0f3b28" roughness={0.82} metalness={0.0} />
+        <meshStandardMaterial color="#124e33" roughness={0.82} metalness={0.0} />
       </mesh>
       {/* Central turned pedestal + cross legs down to Y = -0.66 */}
       <mesh position={[0, -0.34, 0]} castShadow receiveShadow>
