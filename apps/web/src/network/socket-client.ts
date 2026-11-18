@@ -2,6 +2,7 @@ import { io, Socket } from "socket.io-client";
 import { createActionId } from "./action-id";
 import { buildResumeSession } from "./resume-session";
 import {
+  BotSkillTier,
   ChatMessageEvent,
   EnvidoCall,
   GameActionResponse,
@@ -431,14 +432,15 @@ class SocketClient {
   public async createRoomWithBot(
     displayName: string,
     targetScore: 15 | 30 = 15,
-    mode: "1V1" | "2V2" = "1V1"
+    mode: "1V1" | "2V2" = "1V1",
+    botTier: BotSkillTier | "RANDOM" = "RANDOM"
   ): Promise<RoomSessionResponse> {
     const s = this.connect();
     clearPersistedSession();
     return new Promise((resolve, reject) => {
       s.emit(
         "create_room_with_bot",
-        { displayName, targetScore, mode },
+        { displayName, targetScore, mode, botTier },
         (res: RoomSessionResponse) => {
           if (res.success) {
             trackEvent("room_created", { mode, target_score: targetScore, with_bots: true });

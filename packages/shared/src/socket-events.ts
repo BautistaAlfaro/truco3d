@@ -19,7 +19,8 @@ export type JoinRoomPayload = z.infer<typeof JoinRoomPayloadSchema>;
 export const CreateRoomPayloadSchema = z.object({
   displayName: z.string().trim().min(1).max(24),
   targetScore: z.union([z.literal(15), z.literal(30)]).default(15),
-  mode: z.union([z.literal("1V1"), z.literal("2V2")]).default("1V1")
+  mode: z.union([z.literal("1V1"), z.literal("2V2")]).default("1V1"),
+  botTier: z.enum(["RANDOM", "NOVATO", "ASTUTO", "TAIMADO", "LEYENDA"]).optional()
 });
 export type CreateRoomPayload = z.infer<typeof CreateRoomPayloadSchema>;
 

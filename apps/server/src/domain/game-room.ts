@@ -1,4 +1,5 @@
 import {
+  BotSkillProfile,
   Card,
   GameCommand,
   GameDomainEvent,
@@ -140,12 +141,16 @@ export class GameRoom {
     return newPlayer;
   }
 
-  public addBotPlayer(customId?: string, displayName?: string): ConnectedPlayer {
+  public addBotPlayer(
+    customId?: string,
+    displayName?: string,
+    skillProfile?: BotSkillProfile
+  ): ConnectedPlayer {
     const botId = customId || `bot_${this.players.length}`;
     const name = displayName || `Gaucho Bot ${this.players.length} 🤖`;
     const bot = this.addPlayer(botId, name, `socket_${botId}`, `session_${botId}`);
     bot.ready = true;
-    const botInstance = new BotPlayer(botId, name, this);
+    const botInstance = new BotPlayer(botId, name, this, skillProfile);
     this.botPlayers.push(botInstance);
     return bot;
   }

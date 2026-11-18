@@ -8,6 +8,7 @@ import {
   GameError,
   GameErrorCode,
   JoinRoomPayloadSchema,
+  pickRandomBotProfiles,
   PlayCardPayloadSchema,
   PlayerLookPayloadSchema,
   SendChatPayloadSchema,
@@ -108,15 +109,37 @@ export class SocketGateway {
         const human = room.addPlayer(playerId, parsed.displayName, socket.id, sessionToken);
         human.ready = true;
 
+        const assignedBots = pickRandomBotProfiles(is2v2 ? 3 : 1, parsed.botTier ?? "RANDOM");
+
         if (is2v2) {
           // Seat 1: Team B (Rival 1)
-          room.addBotPlayer(ORIGINAL_BOT_CAST.rivalLeft.id, ORIGINAL_BOT_CAST.rivalLeft.displayName);
+          const rival1 = assignedBots[0];
+          room.addBotPlayer(
+            ORIGINAL_BOT_CAST.rivalLeft.id,
+            `${rival1.displayName} [${rival1.tierLabel}]`,
+            rival1
+          );
           // Seat 2: Team A (Human's teammate)
-          room.addBotPlayer(ORIGINAL_BOT_CAST.ally.id, ORIGINAL_BOT_CAST.ally.displayName);
+          const ally = assignedBots[1];
+          room.addBotPlayer(
+            ORIGINAL_BOT_CAST.ally.id,
+            `${ally.displayName} [${ally.tierLabel}]`,
+            ally
+          );
           // Seat 3: Team B (Rival 2)
-          room.addBotPlayer(ORIGINAL_BOT_CAST.rivalRight.id, ORIGINAL_BOT_CAST.rivalRight.displayName);
+          const rival2 = assignedBots[2];
+          room.addBotPlayer(
+            ORIGINAL_BOT_CAST.rivalRight.id,
+            `${rival2.displayName} [${rival2.tierLabel}]`,
+            rival2
+          );
         } else {
-          room.addBotPlayer(ORIGINAL_BOT_CAST.solo.id, ORIGINAL_BOT_CAST.solo.displayName);
+          const solo = assignedBots[0];
+          room.addBotPlayer(
+            ORIGINAL_BOT_CAST.solo.id,
+            `${solo.displayName} [${solo.tierLabel}]`,
+            solo
+          );
         }
 
         this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
@@ -129,7 +152,14 @@ export class SocketGateway {
           playerId: human.id,
           sessionToken,
           teamId: human.teamId,
-          seat: human.seat
+          seat: human.seat,
+          botProfiles: assignedBots.map((b) => ({
+            id: b.id,
+            displayName: b.displayName,
+            tier: b.tier,
+            tierLabel: b.tierLabel,
+            tagline: b.tagline
+          }))
         };
 
         // Report success only after match setup is complete.

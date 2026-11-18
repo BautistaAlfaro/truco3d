@@ -1,4 +1,6 @@
 import {
+  BOT_SKILL_PROFILES,
+  BotSkillProfile,
   calculateEnvido,
   Card,
   GameDomainEvent,
@@ -10,13 +12,20 @@ import { GameRoom } from "./game-room.js";
 export class BotPlayer {
   public readonly id: string;
   public readonly displayName: string;
+  public readonly skillProfile: BotSkillProfile;
   private readonly room: GameRoom;
   private thinkTimer: NodeJS.Timeout | null = null;
 
-  constructor(id: string, displayName: string, room: GameRoom) {
+  constructor(
+    id: string,
+    displayName: string,
+    room: GameRoom,
+    skillProfile: BotSkillProfile = BOT_SKILL_PROFILES[1]
+  ) {
     this.id = id;
     this.displayName = displayName;
     this.room = room;
+    this.skillProfile = skillProfile;
   }
 
   public notifyStateChange(onEvents: (events: GameDomainEvent[]) => void): void {
@@ -87,8 +96,10 @@ export class BotPlayer {
 
     if (state.pendingCall.type === "ENVIDO") {
       const envidoScore = calculateEnvido(hand);
-      // AI Envido threshold
-      const willAccept = envidoScore >= 26 || (envidoScore >= 23 && Math.random() < 0.5);
+      const threshold = this.skillProfile.envidoAcceptThreshold;
+      const willAccept =
+        envidoScore >= threshold ||
+        (envidoScore >= threshold - 3 && Math.random() < 0.4 + this.skillProfile.bluffRate * 0.45);
 
       const commandType = willAccept ? "ACCEPT_CALL" : "REJECT_CALL";
       const { events } = this.room.executeGameCommand({
@@ -103,7 +114,8 @@ export class BotPlayer {
     if (state.pendingCall.type === "TRUCO") {
       const ranks = hand.map(c => getTrucoRank(c)).sort((a, b) => b - a);
       const hasStrongCard = ranks.some(r => r >= 8); // 2s or higher
-      const willAccept = hasStrongCard || Math.random() < 0.65;
+      const willAccept =
+        hasStrongCard || Math.random() < 0.4 + this.skillProfile.trucoAggression * 0.4;
 
       const commandType = willAccept ? "ACCEPT_CALL" : "REJECT_CALL";
       const { events } = this.room.executeGameCommand({
@@ -147,7 +159,7 @@ export class BotPlayer {
       trickCards.length === 0
     ) {
       const envidoScore = calculateEnvido(hand);
-      if (envidoScore >= 29 && Math.random() < 0.7) {
+      if (envidoScore >= 28 && Math.random() < 0.4 + this.skillProfile.trucoAggression * 0.45) {
         const { events } = this.room.executeGameCommand({
           type: "CALL_ENVIDO",
           playerId: this.id,
@@ -158,9 +170,12 @@ export class BotPlayer {
       }
     }
 
-    // Optional Truco call if holding a monster card
+    // Truco call based on hand strength + bot bluff/aggression profile
     const topRank = Math.max(...hand.map(c => getTrucoRank(c)));
-    if (state.truco.level === "NONE" && topRank >= 11 && Math.random() < 0.35) {
+    const shouldCallTruco =
+      (topRank >= 11 && Math.random() < 0.25 + this.skillProfile.trucoAggression * 0.6) ||
+      Math.random() < this.skillProfile.bluffRate * 0.4;
+    if (state.truco.level === "NONE" && shouldCallTruco) {
       const { events } = this.room.executeGameCommand({
         type: "CALL_TRUCO",
         playerId: this.id,

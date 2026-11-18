@@ -1,5 +1,6 @@
 ﻿export * from "@liars-truco/game-core";
 export * from "./socket-events.js";
+export * from "./bot-profiles.js";
 
 export interface RoomSummaryDto {
   readonly roomId: string;

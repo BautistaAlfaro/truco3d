@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { checkedAttrs, announce } from "@ui-sdk/core";
+import { BotSkillTier } from "@liars-truco/shared";
 import {
   Bot,
   Check,
@@ -43,6 +44,7 @@ export const LobbyView: React.FC = () => {
   const [targetCode, setTargetCode] = useState("");
   const [targetScore, setTargetScore] = useState<15 | 30>(15);
   const [mode, setMode] = useState<"1V1" | "2V2">("1V1");
+  const [botTier, setBotTier] = useState<BotSkillTier | "RANDOM">("RANDOM");
   const [loading, setLoading] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -71,7 +73,7 @@ export const LobbyView: React.FC = () => {
     setLoading(true);
     setLastError(null);
     try {
-      await socketClient.createRoomWithBot(resolvedName(), targetScore, botMode);
+      await socketClient.createRoomWithBot(resolvedName(), targetScore, botMode, botTier);
     } catch {
       // Error surfaced via store.lastError
     } finally {
@@ -652,6 +654,28 @@ export const LobbyView: React.FC = () => {
                     En parejas con señas
                   </span>
                 </button>
+              </div>
+
+              {/* Bot Difficulty Tier Selector */}
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#130d09]/90 border border-[#8d603b]/50">
+                <label
+                  htmlFor="pulperia-bot-tier"
+                  className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#ff9b54]"
+                >
+                  Nivel de Bots
+                </label>
+                <select
+                  id="pulperia-bot-tier"
+                  value={botTier}
+                  onChange={(e) => setBotTier(e.target.value as BotSkillTier | "RANDOM")}
+                  className="bg-[#18110d] border border-[#725238] rounded px-2 py-1 text-[11px] font-bold text-[#f5e6ca] focus:outline-none focus:border-[#ff9b54]"
+                >
+                  <option value="RANDOM">Aleatorio (Sorpresa)</option>
+                  <option value="NOVATO">Novato · El Paisano</option>
+                  <option value="ASTUTO">Astuto · El Carpincho</option>
+                  <option value="TAIMADO">Taimado · La Lechuza</option>
+                  <option value="LEYENDA">Leyenda · Don Renzo</option>
+                </select>
               </div>
 
               <div className="pulperia-bronze-divider my-2" />
