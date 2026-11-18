@@ -6,6 +6,12 @@ import * as THREE from "three";
 import { socketClient } from "../network/socket-client";
 import { useGameStore } from "../store/game-store";
 import { presentationBus } from "./presentation-bus";
+import {
+  CARD_PLAY_FOCUS_DURATION_MS,
+  cardPlayFocusStrength,
+  nextCardPlayFocus,
+  type CardPlayFocus
+} from "./card-play-camera-focus";
 
 export type CameraDirectorState =
   | "DEFAULT"
@@ -76,6 +82,7 @@ export const CameraController: React.FC = () => {
   const callerSeatRef = useRef<number>(2);
   const prevPovRef = useRef<number>(activePov);
   const povSwitchedRef = useRef<boolean>(false);
+  const cardFocusRef = useRef<CardPlayFocus | null>(null);
 
   const currentLookAt = useRef(new THREE.Vector3(0, -0.02, -0.44));
   const currentCamPos = useRef(new THREE.Vector3(0, 0.50, 0.98));
@@ -311,9 +318,25 @@ export const CameraController: React.FC = () => {
   }, [gameState]);
 
   useEffect(() => {
+    return presentationBus.on("CARD_PLAYED", (data) => {
+      const { gameState: latestGame, playerId: localId, activePov: pov, accessibilitySettings } = useGameStore.getState();
+      cardFocusRef.current = nextCardPlayFocus(
+        latestGame?.players ?? [],
+        localId,
+        data.playerId,
+        data.isLocalPlayer,
+        pov,
+        accessibilitySettings.reduceEffects,
+        performance.now()
+      );
+    });
+  }, []);
+
+  useEffect(() => {
     if (prevPovRef.current !== activePov) {
       prevPovRef.current = activePov;
       povSwitchedRef.current = true;
+      cardFocusRef.current = null;
       setCurrentScreen("GAME_TABLE");
     }
   }, [activePov, setCurrentScreen]);
@@ -325,6 +348,7 @@ export const CameraController: React.FC = () => {
     if (prevPovRef.current !== activePov) {
       prevPovRef.current = activePov;
       povSwitchedRef.current = true;
+      cardFocusRef.current = null;
     }
 
     if (stateTimerRef.current > 0 && now > stateTimerRef.current) {
@@ -446,6 +470,19 @@ export const CameraController: React.FC = () => {
       }
       default:
         break;
+    }
+
+    const cardFocus = cardFocusRef.current;
+    if (cardFocus) {
+      const elapsed = now - cardFocus.startedAt;
+      if (activePov === 3 || reduceEffects || elapsed >= CARD_PLAY_FOCUS_DURATION_MS) {
+        cardFocusRef.current = null;
+      } else if (state === "DEFAULT" || state === "LOCAL_TURN" || state === "OPPONENT_TURN") {
+        const strength = cardPlayFocusStrength(elapsed);
+        targetLook.x += (cardFocus.target.x - targetLook.x) * strength;
+        targetLook.y += (cardFocus.target.y - targetLook.y) * strength;
+        targetLook.z += (cardFocus.target.z - targetLook.z) * strength;
+      }
     }
 
     // Adapt FOV smoothly on narrow mobile portrait viewports so cards and table stay framed
