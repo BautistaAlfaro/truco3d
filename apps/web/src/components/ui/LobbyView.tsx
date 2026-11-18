@@ -30,6 +30,15 @@ import { trackEvent } from "../../lib/analytics";
 import { useGameStore } from "../../store/game-store";
 import { CHARACTER_REGISTRY } from "../../config/character-registry";
 
+const ALIAS_PLACEHOLDER_OPTIONS = [
+  "Tu apodo en la mesa...",
+  "El Zorro",
+  "Escribí tu apodo...",
+  "Don Renzo",
+  "La Lechuza",
+  "Tu nombre criollo..."
+] as const;
+
 type LandingPanel = "MAIN" | "CREATE" | "JOIN";
 type GuideModalId = "REGLAS" | "VALOR" | "SENAS" | "ENVIDO" | null;
 
@@ -147,6 +156,50 @@ export const LobbyView: React.FC = () => {
       }
     }
   }, [roomCode]);
+
+  const [aliasPlaceholder, setAliasPlaceholder] = useState<string>(ALIAS_PLACEHOLDER_OPTIONS[0]);
+
+  useEffect(() => {
+    if (displayName.trim().length > 0 || roomCode) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    let optionIdx = 0;
+    let charIdx = ALIAS_PLACEHOLDER_OPTIONS[0].length;
+    let deleting = true;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const tick = () => {
+      const current = ALIAS_PLACEHOLDER_OPTIONS[optionIdx];
+      if (!deleting) {
+        charIdx += 1;
+        setAliasPlaceholder(current.slice(0, charIdx));
+        if (charIdx >= current.length) {
+          deleting = true;
+          timer = setTimeout(tick, 1700);
+          return;
+        }
+        timer = setTimeout(tick, 75);
+      } else {
+        charIdx -= 1;
+        setAliasPlaceholder(current.slice(0, Math.max(0, charIdx)));
+        if (charIdx <= 0) {
+          deleting = false;
+          optionIdx = (optionIdx + 1) % ALIAS_PLACEHOLDER_OPTIONS.length;
+          timer = setTimeout(tick, 320);
+          return;
+        }
+        timer = setTimeout(tick, 42);
+      }
+    };
+
+    timer = setTimeout(tick, 1800);
+    return () => clearTimeout(timer);
+  }, [displayName, roomCode]);
 
   const resolvedName = () => displayName.trim() || "Jugador";
 
@@ -703,43 +756,38 @@ export const LobbyView: React.FC = () => {
 
       {/* Main Left Container: black fade from right (transparent) -> left (solid black blend) */}
       <div className="pointer-events-auto w-full lg:w-[460px] min-h-full bg-gradient-to-l from-transparent via-black/75 to-black/95 px-6 sm:px-10 pt-16 lg:pt-10 pb-14 flex flex-col justify-between gap-5 overflow-y-auto pulperia-scroll">
-        {/* Clean Minimal Title + Dynamic Espada <-> Basto Sweep Line */}
-        <div>
-          <div className="inline-block">
-            <h1 className="text-4xl sm:text-5xl font-display uppercase tracking-[0.03em] text-[#f5e6ca] drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)] leading-none">
+        {/* Title with Crossed X Espada & Basto Behind + Dynamic Sweep Line */}
+        <div className="pt-2">
+          <div className="relative inline-block">
+            {/* Crossed X Espada & Basto behind the title */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0 opacity-40"
+            >
+              <img
+                src="/images/espada-real.png"
+                alt=""
+                width={112}
+                height={112}
+                className="w-24 h-24 sm:w-28 sm:h-28 object-contain -rotate-45 -mr-10 drop-shadow-[0_0_16px_rgba(200,169,106,0.45)]"
+              />
+              <img
+                src="/images/basto-real.png"
+                alt=""
+                width={112}
+                height={112}
+                className="w-24 h-24 sm:w-28 sm:h-28 object-contain rotate-45 -ml-10 drop-shadow-[0_0_16px_rgba(52,211,153,0.35)]"
+              />
+            </div>
+
+            <h1 className="relative z-10 text-4xl sm:text-5xl font-display uppercase tracking-[0.03em] text-[#f5e6ca] drop-shadow-[0_4px_14px_rgba(0,0,0,0.95)] leading-none">
               LIAR&apos;S TRUCO
             </h1>
-            <div className="relative w-full h-7 mt-1.5 flex items-center" aria-hidden="true">
+            <div className="relative z-10 w-full h-3 mt-2 flex items-center" aria-hidden="true">
               {/* Base rail matching exact title width */}
               <div className="w-full h-[1.5px] bg-[#C8A96A]/20 rounded-full" />
               {/* Sweeping golden beam */}
               <div className="animate-pulperia-sweep absolute top-1/2 -translate-y-1/2 h-[2.5px] w-12 rounded-full bg-gradient-to-r from-transparent via-[#f5e6ca] to-[#C8A96A] shadow-[0_0_10px_rgba(200,169,106,0.85)]" />
-              {/* Left tip: Espada real */}
-              <span
-                title="Espada"
-                className="animate-pulperia-espada absolute -left-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center"
-              >
-                <img
-                  src="/images/espada-real.png"
-                  alt=""
-                  width={28}
-                  height={28}
-                  className="w-7 h-7 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
-                />
-              </span>
-              {/* Right tip: Basto real */}
-              <span
-                title="Basto"
-                className="animate-pulperia-basto absolute -right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center"
-              >
-                <img
-                  src="/images/basto-real.png"
-                  alt=""
-                  width={28}
-                  height={28}
-                  className="w-7 h-7 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
-                />
-              </span>
             </div>
           </div>
         </div>
@@ -771,18 +819,22 @@ export const LobbyView: React.FC = () => {
                   id="pulperia-alias"
                   type="text"
                   maxLength={20}
-                  placeholder="Tu apodo en la mesa..."
+                  placeholder={aliasPlaceholder}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-gradient-to-r from-black/80 via-black/55 to-black/30 rounded-t-xl text-amber-50 placeholder:text-stone-400 text-base focus:outline-none"
+                  className="w-full px-3.5 py-2.5 bg-gradient-to-r from-black/80 via-black/55 to-black/30 rounded-t-xl text-amber-50 placeholder:text-stone-300/80 font-serif italic tracking-wide text-base focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => handlePracticeBot(mode)}
-                  className="w-full py-3 px-4 bg-gradient-to-r from-[#195439] via-[#113b28]/90 to-[#113b28]/40 hover:from-[#1f6645] hover:via-[#164a32] hover:to-[#164a32]/60 rounded-b-xl active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-display text-xl tracking-[0.06em] uppercase transition flex items-center justify-center shadow-[0_0_24px_rgba(25,84,57,0.45)]"
+                  className="relative overflow-hidden w-full py-3 px-4 bg-gradient-to-r from-[#195439] via-[#113b28]/90 to-[#113b28]/40 hover:from-[#1f6645] hover:via-[#164a32] hover:to-[#164a32]/60 rounded-b-xl active:scale-[0.99] disabled:opacity-50 text-[#f3e6cc] font-display text-xl tracking-wider uppercase transition flex items-center justify-center shadow-[0_0_24px_rgba(25,84,57,0.45)]"
                 >
-                  <span>JUGAR AHORA</span>
+                  <span
+                    aria-hidden="true"
+                    className="animate-pulperia-cta-sweep pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-emerald-300/25 to-transparent"
+                  />
+                  <span className="relative z-10">JUGAR AHORA</span>
                 </button>
               </div>
 
@@ -941,15 +993,15 @@ export const LobbyView: React.FC = () => {
           )}
 
           {landingPanel === "CREATE" && (
-            <div className="pulperia-panel rounded-2xl p-4 space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-[#c59b4f]/25">
-                <span className="text-xs font-mono uppercase tracking-[0.2em] text-[#c59b4f] font-bold">
+            <div className="rounded-2xl bg-gradient-to-r from-black/85 via-black/65 to-black/35 backdrop-blur-xl border border-[#C8A96A]/25 p-4 space-y-4 shadow-[0_20px_50px_rgba(0,0,0,0.75)]">
+              <div className="flex items-center justify-between pb-2 border-b border-[#C8A96A]/20">
+                <span className="text-base font-display uppercase tracking-wider text-[#f5e6ca]">
                   Crear Sala Privada
                 </span>
                 <button
                   type="button"
                   onClick={() => setLandingPanel("MAIN")}
-                  className="inline-flex items-center gap-1 text-xs text-[#bfa984] hover:text-[#f3e6cc]"
+                  className="inline-flex items-center gap-1 text-xs font-display tracking-wider uppercase text-stone-400 hover:text-[#f5e6ca] transition"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   Volver
@@ -957,7 +1009,7 @@ export const LobbyView: React.FC = () => {
               </div>
 
               <div>
-                <span className="block text-[10px] font-mono uppercase tracking-widest text-[#bfa984] mb-1.5">
+                <span className="block text-[10px] font-mono uppercase tracking-widest text-stone-400 mb-1.5">
                   Modalidad
                 </span>
                 <div
@@ -975,13 +1027,12 @@ export const LobbyView: React.FC = () => {
                         aria-checked={active}
                         {...checkedAttrs(active)}
                         onClick={() => setMode(m)}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                        className={`py-2.5 px-3 rounded-lg font-display text-sm tracking-wider uppercase border transition flex items-center justify-center ${
                           active
-                            ? "bg-[#0f3b28] border-[#c59b4f] text-[#f3e6cc]"
-                            : "bg-[#120a06] border-[#c59b4f]/25 text-[#bfa984] hover:text-[#f3e6cc]"
+                            ? "bg-gradient-to-r from-[#C8A96A]/35 via-[#C8A96A]/15 to-transparent border-[#C8A96A]/60 text-[#f5e6ca]"
+                            : "bg-[#140e0a]/45 border-[#C8A96A]/20 text-stone-400 hover:text-[#f3e6cc] hover:border-[#C8A96A]/45"
                         }`}
                       >
-                        <Swords className="w-3.5 h-3.5 text-[#c59b4f]" />
                         <span>{m === "1V1" ? "1v1 Mano a Mano" : "2v2 En Parejas"}</span>
                       </button>
                     );
@@ -990,7 +1041,7 @@ export const LobbyView: React.FC = () => {
               </div>
 
               <div>
-                <span className="block text-[10px] font-mono uppercase tracking-widest text-[#bfa984] mb-1.5">
+                <span className="block text-[10px] font-mono uppercase tracking-widest text-stone-400 mb-1.5">
                   Puntos de Partida
                 </span>
                 <div
@@ -1008,10 +1059,10 @@ export const LobbyView: React.FC = () => {
                         aria-checked={active}
                         {...checkedAttrs(active)}
                         onClick={() => setTargetScore(pts)}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
+                        className={`py-2.5 px-3 rounded-lg font-display text-sm tracking-wider uppercase border transition ${
                           active
-                            ? "bg-[#0f3b28] border-[#c59b4f] text-[#f3e6cc]"
-                            : "bg-[#120a06] border-[#c59b4f]/25 text-[#bfa984] hover:text-[#f3e6cc]"
+                            ? "bg-gradient-to-r from-[#C8A96A]/35 via-[#C8A96A]/15 to-transparent border-[#C8A96A]/60 text-[#f5e6ca]"
+                            : "bg-[#140e0a]/45 border-[#C8A96A]/20 text-stone-400 hover:text-[#f3e6cc] hover:border-[#C8A96A]/45"
                         }`}
                       >
                         A {pts} Puntos
@@ -1025,23 +1076,32 @@ export const LobbyView: React.FC = () => {
                 type="button"
                 disabled={loading}
                 onClick={() => handleCreateRoom(mode, targetScore)}
-                className="w-full py-3 rounded-xl pulperia-baize-surface hover:brightness-110 disabled:opacity-50 text-[#f3e6cc] font-serif font-bold tracking-[0.14em] uppercase text-xs transition"
+                className="relative overflow-hidden w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#195439] via-[#113b28]/90 to-[#113b28]/40 hover:from-[#1f6645] hover:via-[#164a32] hover:to-[#164a32]/60 disabled:opacity-50 text-[#f3e6cc] font-display tracking-wider uppercase text-base transition shadow-[0_0_20px_rgba(25,84,57,0.4)]"
               >
-                {loading ? "Abriendo Mesa..." : "Abrir Sala Multijugador"}
+                <span
+                  aria-hidden="true"
+                  className="animate-pulperia-cta-sweep pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-emerald-300/25 to-transparent"
+                />
+                <span className="relative z-10">
+                  {loading ? "Abriendo Mesa..." : "Abrir Sala Multijugador"}
+                </span>
               </button>
             </div>
           )}
 
           {landingPanel === "JOIN" && (
-            <form onSubmit={handleJoinRoom} className="pulperia-panel rounded-2xl p-4 space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-[#c59b4f]/25">
-                <span className="text-xs font-mono uppercase tracking-[0.2em] text-[#c59b4f] font-bold">
+            <form
+              onSubmit={handleJoinRoom}
+              className="rounded-2xl bg-gradient-to-r from-black/85 via-black/65 to-black/35 backdrop-blur-xl border border-[#C8A96A]/25 p-4 space-y-4 shadow-[0_20px_50px_rgba(0,0,0,0.75)]"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-[#C8A96A]/20">
+                <span className="text-base font-display uppercase tracking-wider text-[#f5e6ca]">
                   Unirse a una Mesa
                 </span>
                 <button
                   type="button"
                   onClick={() => setLandingPanel("MAIN")}
-                  className="inline-flex items-center gap-1 text-xs text-[#bfa984] hover:text-[#f3e6cc]"
+                  className="inline-flex items-center gap-1 text-xs font-display tracking-wider uppercase text-stone-400 hover:text-[#f5e6ca] transition"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   Volver
@@ -1051,7 +1111,7 @@ export const LobbyView: React.FC = () => {
               <div>
                 <label
                   htmlFor="pulperia-room-code"
-                  className="block text-[10px] font-mono uppercase tracking-widest text-[#bfa984] mb-1.5"
+                  className="block text-[10px] font-mono uppercase tracking-widest text-stone-400 mb-1.5"
                 >
                   Código de Sala
                 </label>
@@ -1062,16 +1122,22 @@ export const LobbyView: React.FC = () => {
                   placeholder="EJ: K7PX2A"
                   value={targetCode}
                   onChange={(e) => setTargetCode(e.target.value.toUpperCase())}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#120a06] border border-[#c59b4f]/40 text-[#f3e6cc] placeholder-[#bfa984]/40 font-mono uppercase tracking-[0.25em] text-sm focus:outline-none focus:border-[#c59b4f]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/65 border border-[#C8A96A]/30 text-[#f3e6cc] placeholder-stone-500 font-mono uppercase tracking-[0.25em] text-sm focus:outline-none focus:border-[#C8A96A]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading || !targetCode.trim()}
-                className="w-full py-3 rounded-xl pulperia-baize-surface hover:brightness-110 disabled:opacity-45 text-[#f3e6cc] font-serif font-bold tracking-[0.14em] uppercase text-xs transition"
+                className="relative overflow-hidden w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#195439] via-[#113b28]/90 to-[#113b28]/40 hover:from-[#1f6645] hover:via-[#164a32] hover:to-[#164a32]/60 disabled:opacity-45 text-[#f3e6cc] font-display tracking-wider uppercase text-base transition shadow-[0_0_20px_rgba(25,84,57,0.4)]"
               >
-                {loading ? "Entrando..." : "Sentarse en la Mesa"}
+                <span
+                  aria-hidden="true"
+                  className="animate-pulperia-cta-sweep pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-emerald-300/25 to-transparent"
+                />
+                <span className="relative z-10">
+                  {loading ? "Entrando..." : "Sentarse en la Mesa"}
+                </span>
               </button>
             </form>
           )}
