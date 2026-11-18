@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { RankingClient } from "./RankingClient";
 
 export const metadata: Metadata = {
-  title: "Ranking y Estadísticas | Liar's Truco",
+  title: "Ranking y Estadísticas",
   description:
     "Consultá tus rachas de victorias, 33 de Envido y el ranking de la pulpería en Liar's Truco 3D."
 };

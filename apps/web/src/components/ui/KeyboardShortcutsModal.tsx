@@ -7,9 +7,10 @@ import { HelpCircle, Keyboard, X } from "lucide-react";
 const SHORTCUTS: Array<{ keys: string; desc: string }> = [
   { keys: "1 / 2 / 3", desc: "Cambiar cámara (POV Jugador / Saloon / Mesa)" },
   { keys: "C", desc: "Colapsar o expandir el selector de cámaras" },
-  { keys: "M", desc: "Abrir / cerrar menú de señas (2v2)" },
+  { keys: "T", desc: "Cantar Truco / Retruco / Vale Cuatro" },
+  { keys: "E", desc: "Cantar Envido" },
+  { keys: "M", desc: "Irse al Mazo" },
   { keys: "G", desc: "Abrir / cerrar rueda de gestos públicos" },
-  { keys: "T", desc: "Abrir / cerrar chat de la mesa" },
   { keys: "?", desc: "Mostrar u ocultar esta guía de atajos" },
   { keys: "Esc", desc: "Cerrar modal o menú activo" }
 ];
@@ -51,7 +52,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
         aria-label="Atajos de teclado"
         title="Atajos de teclado (?)"
         onClick={() => setOpen(true)}
-        className="fixed bottom-3 right-3 z-30 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#1a0f0a]/85 hover:bg-[#2a1810] border border-[#c59b4f]/35 hover:border-[#c59b4f] text-[#bfa984] hover:text-[#f3e6cc] text-[11px] font-mono shadow-lg backdrop-blur-md transition pointer-events-auto"
+        className="fixed bottom-20 right-3 z-30 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#1a0f0a]/85 hover:bg-[#2a1810] border border-[#c59b4f]/35 hover:border-[#c59b4f] text-[#bfa984] hover:text-[#f3e6cc] text-[11px] font-mono shadow-lg backdrop-blur-md transition pointer-events-auto"
       >
         <HelpCircle className="w-3.5 h-3.5 text-[#c59b4f]" />
         <span>Atajos [?]</span>
