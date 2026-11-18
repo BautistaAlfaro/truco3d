@@ -344,13 +344,13 @@ const GLBMeshRenderer: React.FC<{
         const clipAction = actions[clipName];
         if (clipAction) {
           if (activeOneShotRef.current && activeOneShotRef.current !== clipAction) {
-            activeOneShotRef.current.fadeOut(0.1);
+            activeOneShotRef.current.fadeOut(0.24);
           }
-          idleActionRef.current?.fadeOut(0.14);
+          idleActionRef.current?.fadeOut(0.26);
           clipAction.reset();
           clipAction.setLoop(THREE.LoopOnce, 1);
           clipAction.clampWhenFinished = false;
-          clipAction.setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.14).play();
+          clipAction.setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.26).play();
           activeOneShotRef.current = clipAction;
           return true;
         }

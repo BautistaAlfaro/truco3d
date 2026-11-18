@@ -74,6 +74,7 @@ export class CharacterAnimationController {
   private currentState: CharacterMotionState = CharacterMotionState.SIT_IDLE_HOLDING_CARDS;
   private stateStartTime: number = performance.now();
   private transientDuration: number = 0;
+  private lastUpdateTime: number = 0;
 
   // Procedural Look-At Overrides (e.g. Card landing on table, Turn shift, Truco shout)
   private proceduralLookTarget: { yaw: number; pitch: number } | null = null;
@@ -183,6 +184,11 @@ export class CharacterAnimationController {
       phaseOffset?: number;
     }
   ): void {
+    const frameDt =
+      this.lastUpdateTime > 0
+        ? Math.min(0.05, Math.max(0.001, time - this.lastUpdateTime))
+        : 0.016;
+    this.lastUpdateTime = time;
     const pt = time + (options?.phaseOffset ?? 0);
     const now = performance.now();
     const elapsedSinceTrigger = now - this.stateStartTime;
@@ -445,19 +451,20 @@ export class CharacterAnimationController {
           break;
       }
 
-      rig.leftUpperArm.rotation.z = THREE.MathUtils.lerp(rig.leftUpperArm.rotation.z, leftArmZ, 0.15);
-      rig.leftUpperArm.rotation.y = THREE.MathUtils.lerp(rig.leftUpperArm.rotation.y, leftArmY, 0.15);
-      rig.leftUpperArm.rotation.x = THREE.MathUtils.lerp(rig.leftUpperArm.rotation.x, leftArmX, 0.15);
+      const armLerp = Math.min(1, frameDt * 7.5);
+      rig.leftUpperArm.rotation.z = THREE.MathUtils.lerp(rig.leftUpperArm.rotation.z, leftArmZ, armLerp);
+      rig.leftUpperArm.rotation.y = THREE.MathUtils.lerp(rig.leftUpperArm.rotation.y, leftArmY, armLerp);
+      rig.leftUpperArm.rotation.x = THREE.MathUtils.lerp(rig.leftUpperArm.rotation.x, leftArmX, armLerp);
 
-      rig.rightUpperArm.rotation.z = THREE.MathUtils.lerp(rig.rightUpperArm.rotation.z, rightArmZ, 0.15);
-      rig.rightUpperArm.rotation.y = THREE.MathUtils.lerp(rig.rightUpperArm.rotation.y, rightArmY, 0.15);
-      rig.rightUpperArm.rotation.x = THREE.MathUtils.lerp(rig.rightUpperArm.rotation.x, rightArmX, 0.15);
+      rig.rightUpperArm.rotation.z = THREE.MathUtils.lerp(rig.rightUpperArm.rotation.z, rightArmZ, armLerp);
+      rig.rightUpperArm.rotation.y = THREE.MathUtils.lerp(rig.rightUpperArm.rotation.y, rightArmY, armLerp);
+      rig.rightUpperArm.rotation.x = THREE.MathUtils.lerp(rig.rightUpperArm.rotation.x, rightArmX, armLerp);
 
       if (rig.leftForearm) {
-        rig.leftForearm.rotation.y = THREE.MathUtils.lerp(rig.leftForearm.rotation.y, leftForearmY, 0.15);
+        rig.leftForearm.rotation.y = THREE.MathUtils.lerp(rig.leftForearm.rotation.y, leftForearmY, armLerp);
       }
       if (rig.rightForearm) {
-        rig.rightForearm.rotation.y = THREE.MathUtils.lerp(rig.rightForearm.rotation.y, rightForearmY, 0.15);
+        rig.rightForearm.rotation.y = THREE.MathUtils.lerp(rig.rightForearm.rotation.y, rightForearmY, armLerp);
       }
     }
   }

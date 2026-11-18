@@ -121,7 +121,7 @@ export const Card3D: React.FC<Card3DProps> = ({
     if (!meshRef.current) return;
     const elapsed = (performance.now() - mountTime.current) / 1000;
     const dropOffset = isTableCard && elapsed < 0.24 ? (0.24 - elapsed) * 0.45 : 0;
-    const alpha = Math.min(1, delta * 14);
+    const alpha = Math.min(1, delta * 9);
 
     meshRef.current.position.x = THREE.MathUtils.lerp(meshRef.current.position.x, position[0], alpha);
     meshRef.current.position.y = THREE.MathUtils.lerp(

@@ -1,6 +1,11 @@
 "use client";
 
 import { presentationBus } from "./presentation-bus";
+import {
+  classifyCardMemeSituation,
+  MemeSituation,
+  pickCasualMemeAudio
+} from "./meme-audio-bank";
 
 export type AudioBusType = "MASTER" | "MUSIC" | "AMBIENT" | "SFX" | "VOICE" | "UI";
 
@@ -274,10 +279,43 @@ export class AudioManager {
     }, randomDelay);
   }
 
+  public playSituationalMeme(situation: MemeSituation): void {
+    if (typeof window === "undefined") return;
+    if (this.isMemePlaying || this.memeVolume <= 0) return;
+    const now = performance.now();
+    const clipPath = pickCasualMemeAudio(situation, now, this.lastMemeTime);
+    if (!clipPath) return;
+
+    try {
+      if (this.currentMemeAudio) {
+        this.currentMemeAudio.pause();
+        this.currentMemeAudio = null;
+      }
+      const audio = new Audio(clipPath);
+      audio.volume = Math.max(0, Math.min(1, this.memeVolume));
+      this.isMemePlaying = true;
+      this.lastMemeTime = now;
+      this.currentMemeAudio = audio;
+      audio.onended = () => {
+        this.isMemePlaying = false;
+        this.currentMemeAudio = null;
+      };
+      audio.onerror = () => {
+        this.isMemePlaying = false;
+        this.currentMemeAudio = null;
+      };
+      audio.play().catch(() => {
+        this.isMemePlaying = false;
+        this.currentMemeAudio = null;
+      });
+    } catch (_) {
+      this.isMemePlaying = false;
+      this.currentMemeAudio = null;
+    }
+  }
+
   public startRandomMemeScheduler(): void {
-    if (this.isRandomMemeSchedulerRunning) return;
-    this.isRandomMemeSchedulerRunning = true;
-    this.scheduleNextRandomMeme();
+    // Casual situational triggers replace blind interval meme spam.
   }
 
   public stopRandomMemeScheduler(): void {
@@ -924,9 +962,12 @@ export class AudioManager {
 
     presentationBus.on("CARD_PLAYED", (data) => {
       this.playCardHit();
-      // On special cards or 20% of turns, trigger voice line
-      if (Math.random() < 0.20) {
-        setTimeout(() => this.playFernandoFile("10_mato_y_truco.mp3"), 350);
+      const cardId = (data as { cardId?: string }).cardId;
+      if (cardId) {
+        const sit = classifyCardMemeSituation(cardId);
+        if (sit) {
+          setTimeout(() => this.playSituationalMeme(sit), 380);
+        }
       }
     });
 
@@ -936,45 +977,27 @@ export class AudioManager {
 
     presentationBus.on("TRUCO_CALLED", (data) => {
       this.playTrucoStinger(data.level);
-      if (data.level === "vale_cuatro") {
-        setTimeout(() => this.playFernandoFile("11_quiero_vale_cuatro.mp3"), 400);
-      } else if (data.level === "retruco") {
-        setTimeout(() => this.playFernandoFile("10_mato_y_truco.mp3"), 400);
-      } else {
-        const rand = Math.random();
-        if (rand < 0.35) {
-          setTimeout(() => this.playFernandoFile("05_falta_envido_y_truco_full.mp3"), 400);
-        } else {
-          setTimeout(() => this.playFernandoFile("07_truco_aislado.mp3"), 400);
-        }
-      }
+      setTimeout(() => this.playSituationalMeme("TRUCO"), 420);
     });
 
     presentationBus.on("ENVIDO_CALLED", () => {
       this.playEnvidoStinger();
-      const rand = Math.random();
-      if (rand < 0.5) {
-        setTimeout(() => this.playFernandoFile("06_falta_envido_aislado.mp3"), 400);
-      } else {
-        setTimeout(() => this.playFernandoFile("05_falta_envido_y_truco_full.mp3"), 400);
-      }
+      setTimeout(() => this.playSituationalMeme("ENVIDO"), 420);
     });
 
     presentationBus.on("ROUND_OUTCOME", (data) => {
       if (data.winnerTeamId !== "TIE") {
-        setTimeout(() => this.playFernandoFile("12_ya_esta_ganamos.mp3"), 600);
+        setTimeout(() => this.playSituationalMeme("ROUND_END"), 650);
       }
     });
 
     presentationBus.on("PUNISHMENT_TRIGGERED", (data) => {
       if (data.stage === "AIMING" || data.stage === "TRIGGER_PULL") {
         this.playHeartbeat();
-      } else if (data.stage === "BLANK") {
-        this.playHammerClick();
-        setTimeout(() => this.playFernandoFile("04_no_me_puedo_ir.mp3"), 300);
-      } else if (data.stage === "BOOM") {
-        this.playGunBlast();
-        setTimeout(() => this.playFernandoFile("08_andate_fernando_remate.mp3"), 500);
+      } else if (data.stage === "BLANK" || data.stage === "BOOM") {
+        if (data.stage === "BLANK") this.playHammerClick();
+        else this.playGunBlast();
+        setTimeout(() => this.playSituationalMeme("ROULETTE"), 420);
       }
     });
 

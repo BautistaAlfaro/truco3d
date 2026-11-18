@@ -64,12 +64,12 @@ const AnimatedTrickCard: React.FC<AnimatedTrickCardProps> = ({
     }
 
     flightAgeRef.current += delta;
-    const alpha = Math.min(1, delta * 9.5);
+    const alpha = Math.min(1, delta * 6.5);
     currentPos.current.lerp(targetVec.current, alpha);
 
     // Subtle arc lift while card is mid-flight toward target
     const dist = currentPos.current.distanceTo(targetVec.current);
-    const arcLift = Math.min(0.055, dist * 0.14);
+    const arcLift = Math.min(0.065, dist * 0.16);
 
     groupRef.current.position.set(
       currentPos.current.x,
