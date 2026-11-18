@@ -7,6 +7,7 @@ export class RoomManager {
   private readonly cleanupTimers: Map<string, NodeJS.Timeout> = new Map();
 
   private static readonly ROOM_INACTIVITY_TTL_MS = 15 * 60 * 1000; // 15 mins
+  private static readonly MAX_MATCH_AGE_MS = 2 * 60 * 60 * 1000; // 2 hours
 
   public generateRoomCode(): string {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -48,6 +49,17 @@ export class RoomManager {
     }
 
     const timer = setTimeout(() => {
+      const room = this.rooms.get(roomId);
+      if (!room) return;
+      // A quiet human-only match may legitimately take >15 minutes. Keep
+      // it alive while at least one human remains connected. Disconnected
+      // matches, finished matches, and abandoned lobbies still expire.
+      const connectedHumanInMatch = room.status === "PLAYING" &&
+        room.players.some(player => player.connected && !player.id.startsWith("bot_"));
+      if (connectedHumanInMatch && Date.now() - room.createdAt < RoomManager.MAX_MATCH_AGE_MS) {
+        this.resetRoomInactivityTimer(roomId);
+        return;
+      }
       this.destroyRoom(roomId);
     }, RoomManager.ROOM_INACTIVITY_TTL_MS);
 
