@@ -294,7 +294,16 @@ export const RoundOutcomeBanner: React.FC = () => {
         </div>
 
         {isMatchEnd && (
-          <div className="mt-4 pt-3 border-t border-[#c59b4f]/25">
+          <div className="mt-4 pt-3 border-t border-[#c59b4f]/25 flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                void socketClient.requestRematch();
+              }}
+              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-b from-[#d97706] to-[#b45309] hover:brightness-110 text-[#fff8ea] font-serif font-black text-xs transition tracking-[0.16em] uppercase shadow-md border border-[#fcd34d]/40"
+            >
+              Revancha en esta Mesa
+            </button>
             <button
               type="button"
               onClick={handleReturnToLobby}

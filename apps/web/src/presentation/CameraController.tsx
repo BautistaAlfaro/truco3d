@@ -35,19 +35,19 @@ export const POV_PRESETS: Record<number, PovPreset> = {
     id: 1,
     name: "Ojo de Jugador",
     shortName: "Jugador",
-    description: "Primera persona sentada frente a la mesa con cartas abajo y paño despejado.",
-    baseCam: [0, 0.50, 0.98],
+    description: "Primera persona frente a la mesa; laterales fuera del encuadre base.",
+    baseCam: [0, 0.50, 1.00],
     baseLook: [0, -0.02, -0.44],
-    fov: 52
+    fov: 48
   },
   2: {
     id: 2,
     name: "Cinematográfica",
     shortName: "Cinemática",
-    description: "Plano amplio de la pulpería enmarcando todos los asientos y la barra.",
+    description: "Plano medio de la pulpería y la mesa central.",
     baseCam: [0, 0.72, 1.38],
     baseLook: [0, 0.06, -0.60],
-    fov: 58
+    fov: 52
   },
   3: {
     id: 3,

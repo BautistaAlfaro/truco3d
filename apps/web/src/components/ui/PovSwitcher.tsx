@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { checkedAttrs } from "@ui-sdk/core";
-import { Camera, Crosshair, Eye, Film } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Crosshair, Eye, Film } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
 import { POV_PRESETS } from "../../presentation/CameraController";
 
@@ -15,6 +15,7 @@ const POV_DISPLAY: Record<1 | 2 | 3, { label: string; icon: React.ReactNode }> =
 export const PovSwitcher: React.FC = () => {
   const activePov = useGameStore((s) => s.activePov);
   const setActivePov = useGameStore((s) => s.setActivePov);
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const isChatOpen = useGameStore((s) => s.isChatOpen);
   const isSettingsOpen = useGameStore((s) => s.isSettingsOpen);
   const isCharacterModalOpen = useGameStore((s) => s.isCharacterModalOpen);
@@ -37,6 +38,7 @@ export const PovSwitcher: React.FC = () => {
       if (e.key === "1" || e.code === "Digit1") setActivePov(1);
       else if (e.key === "2" || e.code === "Digit2") setActivePov(2);
       else if (e.key === "3" || e.code === "Digit3") setActivePov(3);
+      else if (e.key === "c" || e.key === "C") setIsCollapsed((v) => !v);
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -51,6 +53,27 @@ export const PovSwitcher: React.FC = () => {
 
   const activePreset = POV_PRESETS[activePov] || POV_PRESETS[1];
 
+  if (isCollapsed) {
+    return (
+      <aside
+        aria-label="Selector de Cámara POV"
+        className="fixed left-0 top-1/2 -translate-y-1/2 z-20 select-none pointer-events-auto"
+      >
+        <button
+          type="button"
+          onClick={() => setIsCollapsed(false)}
+          title="Abrir selector de cámaras [C]"
+          aria-label="Abrir selector de cámaras"
+          className="pulperia-panel border-l-0 rounded-r-xl pl-2.5 pr-3 py-2.5 flex items-center gap-1.5 text-xs text-[#f5e6ca] hover:border-[#ff9b54] transition active:scale-95"
+        >
+          <Camera className="w-4 h-4 text-[#ff9b54]" />
+          <span className="font-display text-sm text-[#ff9b54]">{activePov}</span>
+          <ChevronRight className="w-3.5 h-3.5 text-[#c1b7a5]" />
+        </button>
+      </aside>
+    );
+  }
+
   return (
     <aside
       aria-label="Selector de Cámara POV"
@@ -62,7 +85,18 @@ export const PovSwitcher: React.FC = () => {
             <Camera className="w-3.5 h-3.5 text-[#ff9b54]" />
             <span>Cámaras</span>
           </div>
-          <span className="text-[9px] text-[#c1b7a5] font-bold">[1-3]</span>
+          <div className="flex items-center gap-1">
+            <span className="text-[9px] text-[#c1b7a5] font-bold">[1-3]</span>
+            <button
+              type="button"
+              onClick={() => setIsCollapsed(true)}
+              aria-label="Esconder selector de cámaras"
+              title="Esconder cámaras [C]"
+              className="p-0.5 rounded text-[#c1b7a5] hover:text-[#f5e6ca] hover:bg-[#312015] transition"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         <div

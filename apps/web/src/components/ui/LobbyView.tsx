@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { checkedAttrs, announce } from "@ui-sdk/core";
-import { BotSkillTier } from "@liars-truco/shared";
+import { BotSkillTier, PublicRoomSummary } from "@liars-truco/shared";
 import {
   Bot,
   Check,
@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Play,
   PlusCircle,
+  RefreshCw,
   Settings,
   Share2,
   Swords,
@@ -20,7 +21,8 @@ import {
   Wifi,
   WifiOff,
   ArrowLeft,
-  X
+  X,
+  Zap
 } from "lucide-react";
 import { clearPersistedSession, socketClient } from "../../network/socket-client";
 import { trackEvent } from "../../lib/analytics";
@@ -48,6 +50,9 @@ export const LobbyView: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showOpenTables, setShowOpenTables] = useState(false);
+  const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
+  const [loadingRooms, setLoadingRooms] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -160,6 +165,42 @@ export const LobbyView: React.FC = () => {
     resetGame();
     socketClient.connect();
     setLandingPanel("MAIN");
+  };
+
+  const handleRefreshPublicRooms = async () => {
+    setLoadingRooms(true);
+    try {
+      const rooms = await socketClient.listPublicRooms();
+      setPublicRooms(rooms);
+    } catch {
+      // Error surfaced via store or silent fallback
+    } finally {
+      setLoadingRooms(false);
+    }
+  };
+
+  const handleQuickMatch = async () => {
+    setLoading(true);
+    setLastError(null);
+    try {
+      await socketClient.quickMatch(resolvedName(), targetScore, mode);
+    } catch {
+      // Error surfaced via store.lastError
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleJoinPublicRoom = async (code: string) => {
+    setLoading(true);
+    setLastError(null);
+    try {
+      await socketClient.joinRoom(code, resolvedName());
+    } catch {
+      // Error surfaced via store.lastError
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleReconfigureSoloRoom = async (
@@ -708,6 +749,84 @@ export const LobbyView: React.FC = () => {
                   <span>Unirse a Sala</span>
                 </button>
               </div>
+
+              {/* Quick Match & Open Tables (LT-075 / LT-076) */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleQuickMatch}
+                  className="py-2.5 px-3 rounded-xl bg-[#163022]/90 hover:bg-[#1e422e] border border-[#4ade80]/35 hover:border-[#4ade80]/70 text-[#ecfdf5] text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                >
+                  <Zap className="w-3.5 h-3.5 text-[#4ade80]" />
+                  <span>Partida Rápida</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    const next = !showOpenTables;
+                    setShowOpenTables(next);
+                    if (next) void handleRefreshPublicRooms();
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-[#1a0f0a]/90 hover:bg-[#271710] border border-[#c59b4f]/35 hover:border-[#c59b4f] text-[#f3e6cc] text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                >
+                  <Users className="w-3.5 h-3.5 text-[#c59b4f]" />
+                  <span>Mesas Abiertas</span>
+                </button>
+              </div>
+
+              {showOpenTables && (
+                <div className="rounded-xl bg-[#120b07]/95 border border-[#c59b4f]/30 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#c59b4f]">
+                      Mesas en Vivo ({publicRooms.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleRefreshPublicRooms()}
+                      disabled={loadingRooms}
+                      className="text-[10px] font-mono text-[#bfa984] hover:text-[#f3e6cc] flex items-center gap-1 transition"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${loadingRooms ? "animate-spin" : ""}`} />
+                      <span>Actualizar</span>
+                    </button>
+                  </div>
+
+                  {publicRooms.length === 0 ? (
+                    <p className="text-[11px] text-[#bfa984]/80 text-center py-2">
+                      No hay mesas abiertas ahora. Creá una o usá Partida Rápida.
+                    </p>
+                  ) : (
+                    <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                      {publicRooms.map((r) => (
+                        <div
+                          key={r.code}
+                          className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[#1c110b] border border-[#c59b4f]/20"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[#f3e6cc] truncate">
+                              {r.hostDisplayName} · <span className="font-mono text-[#c59b4f]">{r.code}</span>
+                            </div>
+                            <div className="text-[10px] font-mono text-[#bfa984]">
+                              {r.mode} · {r.targetScore} pts · {r.playerCount}/{r.maxPlayers} jug.
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={loading || r.playerCount >= r.maxPlayers}
+                            onClick={() => void handleJoinPublicRoom(r.code)}
+                            className="px-2.5 py-1 rounded-md bg-[#c59b4f] hover:bg-[#d4af37] text-[#1a0f0a] text-[10px] font-black uppercase tracking-wider shrink-0 disabled:opacity-40"
+                          >
+                            Entrar
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <button
                 type="button"

@@ -11,6 +11,7 @@ import {
   pickRandomBotProfiles,
   PlayCardPayloadSchema,
   PlayerLookPayloadSchema,
+  QuickMatchPayloadSchema,
   SendChatPayloadSchema,
   SendEmotePayloadSchema,
   SetReadyPayloadSchema,
@@ -223,6 +224,79 @@ export class SocketGateway {
         });
         this.io.to(room.roomId).emit("game_started", { events });
         this.broadcastGameState(room);
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    // 1.3 List Public Open Rooms (LT-074)
+    socket.on("list_public_rooms", (ack?: (res: any) => void) => {
+      if (ack) {
+        ack({ success: true, rooms: this.roomManager.listPublicRooms() });
+      }
+    });
+
+    // 1.4 Quick Matchmaking (LT-076)
+    socket.on("quick_match", async (payload: unknown, ack?: (res: any) => void) => {
+      if (this.socketSessions.has(socket.id)) {
+        if (ack) ack({ success: false, message: "Ya estás conectado a una sala. Desconectate para cambiar de mesa." });
+        return;
+      }
+      try {
+        const parsed = QuickMatchPayloadSchema.parse(payload);
+        let room = this.roomManager.findQuickMatchRoom(parsed.mode, parsed.targetScore);
+        let isNewRoom = false;
+        if (!room) {
+          room = this.roomManager.createRoom({
+            targetScore: parsed.targetScore,
+            mode: parsed.mode
+          });
+          isNewRoom = true;
+        }
+
+        const playerId = `p_${crypto.randomUUID().substring(0, 8)}`;
+        const sessionToken = crypto.randomUUID();
+        const player = room.addPlayer(playerId, parsed.displayName, socket.id, sessionToken);
+
+        this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
+        socket.join(room.roomId);
+        this.roomManager.resetRoomInactivityTimer(room.roomId);
+
+        if (ack) {
+          ack({
+            success: true,
+            roomId: room.roomId,
+            code: room.code,
+            playerId: player.id,
+            sessionToken,
+            teamId: player.teamId,
+            seat: player.seat,
+            created: isNewRoom
+          });
+        }
+        this.broadcastLobbyUpdate(room);
+      } catch (err: any) {
+        if (ack) ack({ success: false, message: err.message });
+      }
+    });
+
+    // 1.5 Instant Rematch in Same Room (LT-077)
+    socket.on("request_rematch", async (ack?: (res: any) => void) => {
+      const session = this.socketSessions.get(socket.id);
+      if (!session) {
+        if (ack) ack({ success: false, message: "No hay sesión activa en una sala." });
+        return;
+      }
+      const room = this.roomManager.findRoom(session.roomId);
+      if (!room) {
+        if (ack) ack({ success: false, message: "La sala ya no existe." });
+        return;
+      }
+      try {
+        const { events } = await room.enqueueCommand(() => room.restartRematch());
+        this.io.to(room.roomId).emit("game_started", { events });
+        this.broadcastGameState(room);
+        if (ack) ack({ success: true });
       } catch (err: any) {
         if (ack) ack({ success: false, message: err.message });
       }

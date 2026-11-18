@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { MatchConfig, RoomKind } from "@liars-truco/shared";
+import { MatchConfig, PublicRoomSummary, RoomKind } from "@liars-truco/shared";
 import { GameRoom } from "./game-room.js";
 
 export class RoomManager {
@@ -105,5 +105,37 @@ export class RoomManager {
 
   public getActiveRoomCount(): number {
     return this.rooms.size;
+  }
+
+  public listPublicRooms(): PublicRoomSummary[] {
+    const open: PublicRoomSummary[] = [];
+    for (const room of this.rooms.values()) {
+      if (room.roomKind !== "STANDARD") continue;
+      if (room.status !== "LOBBY") continue;
+      const maxPlayers = room.getMaxPlayers();
+      if (room.players.length >= maxPlayers) continue;
+      open.push({
+        roomId: room.roomId,
+        code: room.code,
+        mode: room.config.mode,
+        targetScore: room.config.targetScore,
+        playerCount: room.players.length,
+        maxPlayers,
+        hostDisplayName: room.players[0]?.displayName ?? "Parroquiano",
+        createdAt: room.createdAt
+      });
+    }
+    return open.sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  public findQuickMatchRoom(mode: "1V1" | "2V2", targetScore: 15 | 30): GameRoom | null {
+    for (const room of this.rooms.values()) {
+      if (room.roomKind !== "STANDARD" || room.status !== "LOBBY") continue;
+      if (room.config.mode !== mode || room.config.targetScore !== targetScore) continue;
+      if (room.players.length < room.getMaxPlayers()) {
+        return room;
+      }
+    }
+    return null;
   }
 }

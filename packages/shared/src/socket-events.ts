@@ -121,4 +121,22 @@ export const CreateDemoRoomPayloadSchema = z.object({
 });
 export type CreateDemoRoomPayload = z.infer<typeof CreateDemoRoomPayloadSchema>;
 
+export const QuickMatchPayloadSchema = z.object({
+  displayName: z.string().trim().min(1).max(24),
+  targetScore: z.union([z.literal(15), z.literal(30)]).default(15),
+  mode: z.union([z.literal("1V1"), z.literal("2V2")]).default("1V1")
+});
+export type QuickMatchPayload = z.infer<typeof QuickMatchPayloadSchema>;
+
+export interface PublicRoomSummary {
+  readonly roomId: string;
+  readonly code: string;
+  readonly mode: "1V1" | "2V2";
+  readonly targetScore: 15 | 30;
+  readonly playerCount: number;
+  readonly maxPlayers: number;
+  readonly hostDisplayName: string;
+  readonly createdAt: number;
+}
+
 

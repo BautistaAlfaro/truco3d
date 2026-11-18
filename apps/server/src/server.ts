@@ -50,6 +50,11 @@ export function createServer(): ServerInstance {
     res.status(200).json({ ready: true, service: "liars-truco-server" });
   });
 
+  app.get("/rooms", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ rooms: roomManager.listPublicRooms() });
+  });
+
   const httpServer = http.createServer(app);
 
   const io = new SocketIOServer(httpServer, {

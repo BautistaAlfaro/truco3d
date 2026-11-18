@@ -314,6 +314,27 @@ export class GameRoom {
     }
   }
 
+  public restartRematch(): { events: GameDomainEvent[] } {
+    if (this.status !== "FINISHED") {
+      throw new GameError(
+        GameErrorCode.INVALID_GAME_PHASE,
+        "La revancha solo está disponible al finalizar la partida."
+      );
+    }
+    this.clearTimers();
+    this.processedActionIds.clear();
+    this.teams = this.teams.map((t) => ({ ...t, score: 0 }));
+    this.status = "PLAYING";
+    this.engine = TrucoEngine.createMatch(
+      this.roomId,
+      this.players,
+      this.teams,
+      this.config
+    );
+    const { events } = this.engine.startNewRound();
+    return { events };
+  }
+
   public scheduleRoundAdvanceIfNeeded(onEvents: (events: GameDomainEvent[]) => void): void {
     if (!this.engine || this.status !== "PLAYING") {
       this.clearTimers();

@@ -11,6 +11,7 @@ import {
   PlayerGameView,
   PublicEmoteEvent,
   PublicEmoteType,
+  PublicRoomSummary,
   SignalType,
   TeammateSignalEvent,
   TrucoCall
@@ -493,6 +494,57 @@ class SocketClient {
           }
         }
       );
+    });
+  }
+
+  public async listPublicRooms(): Promise<PublicRoomSummary[]> {
+    const s = this.connect();
+    return new Promise((resolve) => {
+      s.emit("list_public_rooms", (res: { success?: boolean; rooms?: PublicRoomSummary[] }) => {
+        resolve(res?.success && Array.isArray(res.rooms) ? res.rooms : []);
+      });
+    });
+  }
+
+  public async quickMatch(
+    displayName: string,
+    targetScore: 15 | 30 = 15,
+    mode: "1V1" | "2V2" = "1V1"
+  ): Promise<RoomSessionResponse> {
+    const s = this.connect();
+    clearPersistedSession();
+    return new Promise((resolve, reject) => {
+      s.emit(
+        "quick_match",
+        { displayName, targetScore, mode },
+        (res: RoomSessionResponse) => {
+          if (res.success) {
+            useGameStore.getState().setSession({
+              sessionToken: res.sessionToken,
+              playerId: res.playerId,
+              displayName,
+              roomId: res.roomId,
+              roomCode: res.code,
+              teamId: res.teamId,
+              seat: res.seat
+            });
+            resolve(res);
+          } else {
+            useGameStore.getState().setLastError(res.message);
+            reject(new Error(res.message));
+          }
+        }
+      );
+    });
+  }
+
+  public async requestRematch(): Promise<boolean> {
+    const s = this.connect();
+    return new Promise((resolve, reject) => {
+      s.emit("request_rematch", (res: { success: boolean; message?: string }) => {
+        if (res?.success) resolve(true);
+        else reject(new Error(res?.message || "No se pudo iniciar la revancha"));
+      });
     });
   }
 
