@@ -43,9 +43,9 @@
 .fl-play-link{color:#e9c38c;font-size:10px;letter-spacing:.11em;padding:12px 0;border-bottom:1px solid rgba(197,155,79,.45)}
 .fl-play-link:hover{color:#fff;border-bottom-color:#ff9b54}
 .fl-share-status{color:#e7c79e;font-size:12px;flex-basis:100%}
-.fl-countdown{display:flex;flex-direction:column;gap:12px;align-items:center;min-width:406px}
+.fl-countdown{display:flex;flex-direction:column;gap:12px;align-items:center;width:100%}
 .fl-countdown-title{color:#dec69f;font-size:11px;font-weight:600;letter-spacing:.14em}
-.fl-clock{display:grid;grid-template-columns:repeat(4,94px);gap:10px}
+.fl-clock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%}
 .fl-clock-unit{height:94px;position:relative;background:linear-gradient(180deg,rgba(18,13,10,.88) 0%,rgba(0,0,0,.92) 100%);backdrop-filter:blur(14px);border:1px solid rgba(200,169,106,.28);box-shadow:inset 0 1px 0 rgba(200,169,106,.14),0 14px 30px rgba(0,0,0,.65);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 0 9px}
 .fl-clock-unit::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#050605}
 .fl-clock-unit::after{content:"";position:absolute;left:2px;top:45%;height:10px;width:4px;border-radius:1px;background:#ad7948;box-shadow:85px 0 #ad7948}
