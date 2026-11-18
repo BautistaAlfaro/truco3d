@@ -88,6 +88,40 @@ def refine_body_and_clothing():
     # 1. Apply Mirror/Subsurf/Solidify on body & hat objects so everything is clean single-mesh for rigging
     for o in list(bpy.data.objects):
         if o.name.startswith("Zorro_") and o.type == "MESH":
+            if o.name == "Zorro_Arms":
+                # Extend only the three finger roots into each palm. Keep their
+                # tips and separate articulated islands unchanged.
+                bm_digits = bmesh.new()
+                bm_digits.from_mesh(o.data)
+                unseen = set(bm_digits.verts)
+                while unseen:
+                    stack = [unseen.pop()]
+                    island = []
+                    while stack:
+                        v = stack.pop()
+                        island.append(v)
+                        for edge in v.link_edges:
+                            neighbor = edge.other_vert(v)
+                            if neighbor in unseen:
+                                unseen.remove(neighbor)
+                                stack.append(neighbor)
+                    if len(island) != 32 or sum(v.co.x for v in island) / 32 <= 0.41:
+                        continue
+                    root_x = min(v.co.x for v in island)
+                    tip_x = max(v.co.x for v in island)
+                    outer_finger = sum(v.co.y for v in island) / 32 < -0.04
+                    for v in island:
+                        along_finger = (v.co.x - root_x) / (tip_x - root_x)
+                        root_falloff = 1.0 - smoothstep(0.1, 0.6, along_finger)
+                        v.co.x -= 0.012 * root_falloff
+                        if outer_finger:
+                            v.co.z += 0.010 * root_falloff
+                bm_digits.to_mesh(o.data)
+                bm_digits.free()
+            if o.name == "Zorro_Buttons":
+                # Seat the raised ornaments against the shirt, not in midair.
+                for v in o.data.vertices:
+                    v.co.y += 0.012
             if o.name == "Zorro_Pants":
                 # A crotch vertex crosses the mirror plane and doubles the seam.
                 for v in o.data.vertices:
