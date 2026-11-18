@@ -33,6 +33,33 @@ import { CHARACTER_REGISTRY } from "../../config/character-registry";
 type LandingPanel = "MAIN" | "CREATE" | "JOIN";
 type GuideModalId = "REGLAS" | "VALOR" | "SENAS" | "ENVIDO" | null;
 
+const FOOTER_SEO_MARQUEE_ITEMS: readonly { label: string; href: string }[] = [
+  { label: "REGLAS DEL TRUCO", href: "/reglas-del-truco" },
+  { label: "VALOR DE LAS CARTAS", href: "/valor-de-las-cartas" },
+  { label: "SEÑAS OFICIALES", href: "/senas-del-truco" },
+  { label: "CALCULADORA DE ENVIDO", href: "/calculadora-envido" },
+  { label: "JERARQUÍA DE NAIPES", href: "/jerarquia-cartas-truco" },
+  { label: "TRUCO ARGENTINO", href: "/reglas-truco-argentino" },
+  { label: "ANCHO DE ESPADA", href: "/valor-de-las-cartas#ancho-espada" },
+  { label: "ANCHO DE BASTO", href: "/valor-de-las-cartas#ancho-basto" },
+  { label: "SIETE DE ESPADA", href: "/valor-de-las-cartas#siete-espada" },
+  { label: "SIETE DE ORO", href: "/valor-de-las-cartas#siete-oro" },
+  { label: "ENVIDO Y REAL ENVIDO", href: "/calcular-envido" },
+  { label: "FALTA ENVIDO", href: "/calculadora-envido#falta-envido" },
+  { label: "TRUCO RETRUCO VALE CUATRO", href: "/reglas-del-truco#escalada" },
+  { label: "REGLAS DE PARDAS", href: "/reglas-truco-argentino#pardas" },
+  { label: "SEÑA DE MACHO Y HEMBRA", href: "/senas-del-truco#anchos" },
+  { label: "SEÑA DE SIETE BRAVO", href: "/senas-del-truco#sietes" },
+  { label: "SEÑA DE CIEGO O TRES", href: "/senas-del-truco#tres" },
+  { label: "CANTAR FLOR", href: "/reglas-del-truco#flor" },
+  { label: "TORNEOS EN VIVO", href: "/torneos" },
+  { label: "RANKING DE PULPERÍA", href: "/ranking" },
+  { label: "ACADEMIA Y REPLAYS", href: "/academia/replays" },
+  { label: "MANO PERFECTA 33", href: "/demo" },
+  { label: "MODO 2V2 EN PAREJAS", href: "/reglas-truco-argentino#parejas" },
+  { label: "ESTRATEGIA Y MENTIRA", href: "/reglas-del-truco#estrategia" }
+];
+
 const GUIDE_NOTEBOOK_CONTENT: Record<
   Exclude<GuideModalId, null>,
   { title: string; href: string; bullets: readonly string[] }
@@ -329,16 +356,6 @@ export const LobbyView: React.FC = () => {
         <span className="hidden sm:inline">
           {copiedQuickTableLink ? "¡Copiado!" : "Copiar Link"}
         </span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => setCharacterModalOpen(true)}
-        className="flex items-center gap-1.5 px-2 py-1 text-stone-300 hover:text-[#f5e6ca] text-xs font-medium transition"
-        title="Elenco: Don Renzo V3"
-      >
-        <Users className="w-3.5 h-3.5 text-[#C8A96A] shrink-0" />
-        <span className="hidden md:inline">Don Renzo</span>
       </button>
 
       <button
@@ -697,21 +714,49 @@ export const LobbyView: React.FC = () => {
               <div className="w-full h-[1.5px] bg-[#C8A96A]/20 rounded-full" />
               {/* Sweeping golden beam */}
               <div className="animate-pulperia-sweep absolute top-1/2 -translate-y-1/2 h-[2.5px] w-12 rounded-full bg-gradient-to-r from-transparent via-[#f5e6ca] to-[#C8A96A] shadow-[0_0_10px_rgba(200,169,106,0.85)]" />
-              {/* Left tip: Ancho de Espada */}
+              {/* Left tip: Espada SVG */}
               <span
-                title="Ancho de Espada"
-                className="animate-pulperia-espada absolute -left-0.5 -top-0.5 inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-black/80 border border-[#C8A96A]/50 text-[10px] font-display leading-none text-[#f5e6ca]"
+                title="Espada"
+                className="animate-pulperia-espada absolute -left-0.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-[#f5e6ca]"
               >
-                <span>1</span>
-                <span className="text-[#C8A96A]">♠</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M14.5 17.5L3 6V3h3l11.5 11.5" stroke="#f5e6ca" />
+                  <path d="M13 19l6-6" stroke="#C8A96A" />
+                  <path d="M16 16l4 4" stroke="#C8A96A" />
+                  <path d="M19 21l2-2" stroke="#C8A96A" />
+                </svg>
               </span>
-              {/* Right tip: Ancho de Basto */}
+              {/* Right tip: Basto (Garrote) SVG */}
               <span
-                title="Ancho de Basto"
-                className="animate-pulperia-basto absolute -right-0.5 -top-0.5 inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-black/80 border border-emerald-400/50 text-[10px] font-display leading-none text-emerald-200"
+                title="Basto"
+                className="animate-pulperia-basto absolute -right-0.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-emerald-300"
               >
-                <span>1</span>
-                <span className="text-emerald-400">♣</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 19l3.5-3.5" stroke="#a7f3d0" />
+                  <path
+                    d="M8.5 15.5C11 13 16 4.5 19.5 4.5c1 0 1 1 0 2.5-1.5 2.5-6.5 8-9 10.5l-2-2z"
+                    fill="#34d399"
+                    fillOpacity="0.28"
+                    stroke="#34d399"
+                  />
+                  <path d="M13 9l1.5 1.5" stroke="#a7f3d0" />
+                </svg>
               </span>
             </div>
           </div>
@@ -759,8 +804,8 @@ export const LobbyView: React.FC = () => {
                 </button>
               </div>
 
-              {/* NIVEL 2: Configuración de Partida — Segmented Control + Nivel de Bots */}
-              <div className="space-y-2">
+              {/* NIVEL 2: Configuración de Partida — Segmented Control */}
+              <div>
                 <div
                   role="radiogroup"
                   aria-label="Modo de partida"
@@ -773,7 +818,7 @@ export const LobbyView: React.FC = () => {
                     onMouseEnter={() => setLobbyCameraFocus("TABLE_PROPS")}
                     onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
                     onClick={() => setMode("1V1")}
-                    className={`py-2 px-2.5 rounded-lg font-display text-base tracking-[0.05em] uppercase transition flex items-center justify-center ${
+                    className={`py-2 px-2.5 rounded-lg font-display text-base tracking-wider uppercase transition flex items-center justify-center ${
                       mode === "1V1"
                         ? "bg-gradient-to-r from-[#C8A96A]/35 via-[#C8A96A]/15 to-transparent text-[#f5e6ca] shadow-sm"
                         : "text-stone-400 hover:text-stone-200 hover:bg-gradient-to-r hover:from-white/10 hover:to-transparent"
@@ -789,7 +834,7 @@ export const LobbyView: React.FC = () => {
                     onMouseEnter={() => setLobbyCameraFocus("CHAIR")}
                     onMouseLeave={() => setLobbyCameraFocus("DEFAULT")}
                     onClick={() => setMode("2V2")}
-                    className={`py-2 px-2.5 rounded-lg font-display text-base tracking-[0.05em] uppercase transition flex items-center justify-center ${
+                    className={`py-2 px-2.5 rounded-lg font-display text-base tracking-wider uppercase transition flex items-center justify-center ${
                       mode === "2V2"
                         ? "bg-gradient-to-r from-[#C8A96A]/35 via-[#C8A96A]/15 to-transparent text-[#f5e6ca] shadow-sm"
                         : "text-stone-400 hover:text-stone-200 hover:bg-gradient-to-r hover:from-white/10 hover:to-transparent"
@@ -798,30 +843,9 @@ export const LobbyView: React.FC = () => {
                     <span>2v2 Señas</span>
                   </button>
                 </div>
-
-                <div className="flex items-center justify-between px-1 text-xs">
-                  <label
-                    htmlFor="pulperia-bot-tier"
-                    className="text-xs font-mono text-stone-400"
-                  >
-                    Nivel de bots:
-                  </label>
-                  <select
-                    id="pulperia-bot-tier"
-                    value={botTier}
-                    onChange={(e) => setBotTier(e.target.value as BotSkillTier | "RANDOM")}
-                    className="bg-transparent text-xs font-semibold text-[#e3be74] focus:outline-none cursor-pointer"
-                  >
-                    <option value="RANDOM" className="bg-[#140e0a]">Aleatorio</option>
-                    <option value="NOVATO" className="bg-[#140e0a]">Novato · El Paisano</option>
-                    <option value="ASTUTO" className="bg-[#140e0a]">Astuto · El Carpincho</option>
-                    <option value="TAIMADO" className="bg-[#140e0a]">Taimado · La Lechuza</option>
-                    <option value="LEYENDA" className="bg-[#140e0a]">Leyenda · Don Renzo</option>
-                  </select>
-                </div>
               </div>
 
-              {/* NIVEL 3: Salas Online — Fade Reverso Izquierda-a-Derecha sin Bordes */}
+              {/* NIVEL 3: Salas Online — Bordes Sutiles + Alineación Full Width */}
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -831,7 +855,7 @@ export const LobbyView: React.FC = () => {
                       setLastError(null);
                       setLandingPanel("CREATE");
                     }}
-                    className="py-2.5 px-3 rounded-lg bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#C8A96A]/25 hover:via-black/60 hover:to-transparent text-[#f3e6cc] font-display text-base tracking-[0.05em] uppercase transition flex items-center justify-center"
+                    className="py-2.5 px-3 rounded-lg border border-[#C8A96A]/20 bg-[#140e0a]/45 hover:border-[#C8A96A]/55 hover:bg-[#1e150f]/75 text-[#f3e6cc] font-display text-base tracking-wider uppercase transition flex items-center justify-center"
                   >
                     <span>Crear Sala</span>
                   </button>
@@ -843,7 +867,7 @@ export const LobbyView: React.FC = () => {
                       setLastError(null);
                       setLandingPanel("JOIN");
                     }}
-                    className="py-2.5 px-3 rounded-lg bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#C8A96A]/25 hover:via-black/60 hover:to-transparent text-[#f3e6cc] font-display text-base tracking-[0.05em] uppercase transition flex items-center justify-center"
+                    className="py-2.5 px-3 rounded-lg border border-[#C8A96A]/20 bg-[#140e0a]/45 hover:border-[#C8A96A]/55 hover:bg-[#1e150f]/75 text-[#f3e6cc] font-display text-base tracking-wider uppercase transition flex items-center justify-center"
                   >
                     <span>Unirse</span>
                   </button>
@@ -857,7 +881,7 @@ export const LobbyView: React.FC = () => {
                     setShowOpenTables(next);
                     if (next) void handleRefreshPublicRooms();
                   }}
-                  className="w-full py-2.5 px-3 rounded-lg bg-gradient-to-r from-black/80 via-black/50 to-transparent hover:from-[#C8A96A]/25 hover:via-black/60 hover:to-transparent text-[#f3e6cc] font-display text-base tracking-[0.05em] uppercase transition flex items-center justify-center"
+                  className="w-full py-2.5 px-3 rounded-lg border border-[#C8A96A]/20 bg-[#140e0a]/45 hover:border-[#C8A96A]/55 hover:bg-[#1e150f]/75 text-[#f3e6cc] font-display text-base tracking-wider uppercase transition flex items-center justify-center"
                 >
                   <span>Explorar Mesas Abiertas</span>
                 </button>
@@ -913,48 +937,19 @@ export const LobbyView: React.FC = () => {
                 )}
               </div>
 
-              {/* NIVEL 4: Personalización & Meta-juego (Ghost / Sutil) */}
-              <div className="pt-2 border-t border-[#C8A96A]/15 space-y-2.5">
-                {(() => {
-                  const activeChar =
-                    CHARACTER_REGISTRY.find((c) => c.id === previewCharacterId) ??
-                    CHARACTER_REGISTRY[0];
-                  return (
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gradient-to-r from-black/75 via-black/40 to-transparent text-sm">
-                      <div className="min-w-0 truncate">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-stone-400">
-                          Parroquiano:{" "}
-                        </span>
-                        <span className="font-display tracking-[0.04em] text-sm text-[#f3e6cc]">
-                          {activeChar?.name ?? "Don Renzo"}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewCharacterId(activeChar?.id ?? "el_zorro");
-                          setLobbyCameraFocus("PARROQUIANO");
-                          setCharacterModalOpen(true);
-                        }}
-                        className="text-sm font-display tracking-[0.06em] uppercase text-[#C8A96A] hover:text-[#f5e6ca] shrink-0 transition"
-                      >
-                        Cambiar
-                      </button>
-                    </div>
-                  );
-                })()}
-
+              {/* NIVEL 4: Meta-juego (Ghost / Sutil) */}
+              <div className="pt-2 border-t border-[#C8A96A]/15">
                 <div className="flex items-center justify-center gap-6 pt-1 text-sm text-stone-300">
                   <Link
                     href="/torneos"
-                    className="inline-flex items-center font-display tracking-[0.06em] uppercase hover:text-[#C8A96A] transition"
+                    className="inline-flex items-center font-display tracking-wider uppercase hover:text-[#C8A96A] transition"
                   >
                     <span>Torneos</span>
                   </Link>
                   <span className="text-stone-600">·</span>
                   <Link
                     href="/ranking"
-                    className="inline-flex items-center font-display tracking-[0.06em] uppercase hover:text-[#C8A96A] transition"
+                    className="inline-flex items-center font-display tracking-wider uppercase hover:text-[#C8A96A] transition"
                   >
                     <span>Ranking</span>
                   </Link>
@@ -1100,36 +1095,33 @@ export const LobbyView: React.FC = () => {
           )}
         </div>
 
-        {/* Footer Guides (Clean, no extra texts) */}
-        <nav aria-label="Guías del Truco Argentino" className="pt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-serif text-stone-400">
-          <button
-            type="button"
-            onClick={() => setActiveGuideModal("REGLAS")}
-            className="hover:text-[#C8A96A] underline-offset-4 hover:underline transition"
-          >
-            Reglas del Truco
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveGuideModal("VALOR")}
-            className="hover:text-[#C8A96A] underline-offset-4 hover:underline transition"
-          >
-            Valor de Cartas
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveGuideModal("SENAS")}
-            className="hover:text-[#C8A96A] underline-offset-4 hover:underline transition"
-          >
-            Señas Oficiales
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveGuideModal("ENVIDO")}
-            className="hover:text-[#C8A96A] underline-offset-4 hover:underline transition"
-          >
-            Calculadora de Envido
-          </button>
+        {/* Footer SEO Infinite Uppercase Carousel */}
+        <nav
+          aria-label="Guías e índice del Truco Argentino"
+          className="pulperia-marquee-wrap relative w-full overflow-hidden pt-2 border-t border-[#C8A96A]/10"
+        >
+          <div className="animate-pulperia-marquee items-center gap-5 text-[11px] font-display tracking-wider uppercase text-stone-400 whitespace-nowrap">
+            {FOOTER_SEO_MARQUEE_ITEMS.map((item) => (
+              <Link
+                key={`seo-a-${item.label}`}
+                href={item.href}
+                className="hover:text-[#C8A96A] transition shrink-0"
+              >
+                {item.label}
+              </Link>
+            ))}
+            {FOOTER_SEO_MARQUEE_ITEMS.map((item) => (
+              <Link
+                key={`seo-b-${item.label}`}
+                href={item.href}
+                aria-hidden="true"
+                tabIndex={-1}
+                className="hover:text-[#C8A96A] transition shrink-0"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </nav>
       </div>
 

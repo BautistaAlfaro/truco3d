@@ -416,7 +416,27 @@ body { overflow-x: hidden; overflow-y: auto; user-select: auto; }
   animation: pulperia-basto-pop 7s ease-in-out infinite;
 }
 
+@keyframes pulperia-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-pulperia-marquee {
+  display: flex;
+  width: max-content;
+  animation: pulperia-marquee 55s linear infinite;
+}
+
+.pulperia-marquee-wrap:hover .animate-pulperia-marquee,
+.pulperia-marquee-wrap:focus-within .animate-pulperia-marquee {
+  animation-play-state: paused;
+}
+
 @media(prefers-reduced-motion:reduce){
   .lt-skip-link{transition:none}
-  .animate-pulperia-sweep,.animate-pulperia-espada,.animate-pulperia-basto{animation:none}
+  .animate-pulperia-sweep,.animate-pulperia-espada,.animate-pulperia-basto,.animate-pulperia-marquee{animation:none}
 }
