@@ -824,11 +824,11 @@ function drawCardFrontCanvas(card: Card): HTMLCanvasElement {
       ctx.rotate(Math.PI);
     }
     ctx.fillStyle = meta.dark;
-    ctx.font = "900 66px Georgia, serif";
+    ctx.font = "900 86px Georgia, serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    ctx.fillText(valStr, 72, 46);
-    drawSuitIcon(ctx, card.suit, 72, 140, 44);
+    ctx.fillText(valStr, 78, 42);
+    drawSuitIcon(ctx, card.suit, 78, 148, 52);
     ctx.restore();
   };
   drawCornerIndex(false);

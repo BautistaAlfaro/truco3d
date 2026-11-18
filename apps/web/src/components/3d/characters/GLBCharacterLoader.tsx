@@ -306,7 +306,7 @@ const GLBMeshRenderer: React.FC<{
       idleAction
         .reset()
         .setLoop(THREE.LoopRepeat, Infinity)
-        .setEffectiveTimeScale(1)
+        .setEffectiveTimeScale(0.55)
         .setEffectiveWeight(1)
         .play();
       // Desynchronize initial Sitting phase across seats so 2v2 avatars never breathe in lockstep
@@ -511,15 +511,15 @@ const GLBMeshRenderer: React.FC<{
 
     if (groupRef.current) {
       groupRef.current.position.y = isCurrentTurn
-        ? position[1] + Math.sin(pt * 3.8) * 0.012
+        ? position[1] + Math.sin(pt * 1.4) * 0.004
         : position[1];
     }
 
     if (!activeOneShotRef.current) {
       if (hasEmbeddedSitting) {
-        const targetYaw = look ? (look.col - 1) * -0.32 : Math.sin(pt * 0.55) * 0.07;
-        const targetPitch = look ? (look.row - 1) * 0.22 : 0.04 + Math.cos(pt * 0.9) * 0.015;
-        const lookAlpha = Math.min(1, delta * 6);
+        const targetYaw = look ? (look.col - 1) * -0.28 : Math.sin(pt * 0.35) * 0.04;
+        const targetPitch = look ? (look.row - 1) * 0.18 : 0.04 + Math.cos(pt * 0.45) * 0.01;
+        const lookAlpha = Math.min(1, delta * 2.5);
         headYawOffsetRef.current = THREE.MathUtils.lerp(headYawOffsetRef.current, targetYaw, lookAlpha);
         headPitchOffsetRef.current = THREE.MathUtils.lerp(headPitchOffsetRef.current, targetPitch, lookAlpha);
 
@@ -542,15 +542,15 @@ const GLBMeshRenderer: React.FC<{
             rigRefs.current.rightForearm.rotation.x += additivePose.rightForearmX;
           }
         }
-        // Subtle desynced ear & tail twitch over Sitting idle
+        // Subtle calm ear & tail sway over Sitting idle
         if (extraRigRefs.current.earL) {
-          extraRigRefs.current.earL.rotation.z += Math.sin(pt * 1.9) * 0.045;
+          extraRigRefs.current.earL.rotation.z += Math.sin(pt * 0.75) * 0.022;
         }
         if (extraRigRefs.current.earR) {
-          extraRigRefs.current.earR.rotation.z -= Math.sin(pt * 1.9 + 0.4) * 0.045;
+          extraRigRefs.current.earR.rotation.z -= Math.sin(pt * 0.75 + 0.4) * 0.022;
         }
         if (extraRigRefs.current.tailTip) {
-          extraRigRefs.current.tailTip.rotation.y += Math.sin(pt * 1.3) * 0.06;
+          extraRigRefs.current.tailTip.rotation.y += Math.sin(pt * 0.6) * 0.03;
         }
       } else {
         animController.update(t, rigRefs.current, look, activeSignal, cardCount, kinematicsOptionsRef.current);
@@ -572,12 +572,12 @@ const GLBMeshRenderer: React.FC<{
 
     if (morphMeshesRef.current.length > 0) {
       const hasActiveReaction = now < reactionMorphUntilRef.current.expiresAt;
-      const blinkCycle = pt % 4.1;
+      const blinkCycle = pt % 5.8;
       const naturalBlink =
         activeSignal === SignalType.WINK
           ? 0
-          : blinkCycle < 0.14
-          ? Math.sin((blinkCycle / 0.14) * Math.PI)
+          : blinkCycle < 0.26
+          ? Math.sin((blinkCycle / 0.26) * Math.PI) * 0.78
           : 0;
 
       const winkTarget = activeSignal === SignalType.WINK ? 1.0 : 0.0;
@@ -598,7 +598,7 @@ const GLBMeshRenderer: React.FC<{
           ? 0.18
           : 0.0;
 
-      const morphLerp = Math.min(1, delta * 14);
+      const morphLerp = Math.min(1, delta * 6);
       const meshes = morphMeshesRef.current;
 
       for (let m = 0; m < meshes.length; m++) {
