@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { createPortal, useFrame } from "@react-three/fiber";
 import { useGLTF, useAnimations } from "@react-three/drei";
 import * as THREE from "three";
 import { PublicEmoteType, SignalType, Suit } from "@liars-truco/shared";
@@ -18,8 +18,12 @@ import {
 import { presentationBus } from "../../../presentation/presentation-bus";
 import { useGameStore } from "../../../store/game-store";
 import { CHARACTER_REGISTRY } from "../../../config/character-registry";
+import { getHandCardAnchor } from "./hand-card-anchor";
 
 useGLTF.preload("/models/el_zorro_v3.glb");
+
+const ZORRO_HELD_CARDS_POSITION: [number, number, number] = [0.10, 0.76, 0.075];
+const ZORRO_HELD_CARDS_ROTATION: [number, number, number] = [-0.14, -0.22, 0.08];
 
 interface GLBCharacterLoaderProps {
   character: CharacterType;
@@ -67,6 +71,7 @@ const GLBMeshRenderer: React.FC<{
 }) => {
   const { scene, animations } = useGLTF(modelUrl);
   const groupRef = useRef<THREE.Group>(null);
+  const handCardGroupRef = useRef<THREE.Group>(null);
   const robotScale = useGameStore((s) => s.robotScale) || 0.85;
   const phaseOffset = seat * 1.73;
 
@@ -126,7 +131,7 @@ const GLBMeshRenderer: React.FC<{
     kinematicsOptionsRef.current.phaseOffset = phaseOffset;
   }, [hasEmbeddedSitting, phaseOffset]);
 
-  const { normalizedScene, detectedRigRefs, detectedExtraRefs, detectedMorphMeshes } = useMemo(() => {
+  const { normalizedScene, detectedRigRefs, detectedExtraRefs, detectedMorphMeshes, detectedLeftHand } = useMemo(() => {
     scene.updateMatrixWorld(true);
     const clone = skeletonClone(scene);
 
@@ -148,6 +153,7 @@ const GLBMeshRenderer: React.FC<{
       tailTip: null
     };
     const morphMeshes: THREE.Mesh[] = [];
+    let leftHand: THREE.Bone | null = null;
 
     clone.traverse((obj) => {
       obj.frustumCulled = false;
@@ -181,6 +187,7 @@ const GLBMeshRenderer: React.FC<{
       }
 
       const n = obj.name.toLowerCase();
+      if (isBone && n === "hand.l") leftHand = obj as THREE.Bone;
       if (isBone || !detected.head) {
         if (n === "head" || n.includes("head") || n.includes("cabeza")) {
           if (isBone || !detected.head) detected.head = obj;
@@ -225,7 +232,8 @@ const GLBMeshRenderer: React.FC<{
         normalizedScene: clone,
         detectedRigRefs: detected,
         detectedExtraRefs: detectedExtra,
-        detectedMorphMeshes: morphMeshes
+        detectedMorphMeshes: morphMeshes,
+        detectedLeftHand: leftHand
       };
     }
 
@@ -246,7 +254,8 @@ const GLBMeshRenderer: React.FC<{
         normalizedScene: clone,
         detectedRigRefs: detected,
         detectedExtraRefs: detectedExtra,
-        detectedMorphMeshes: morphMeshes
+        detectedMorphMeshes: morphMeshes,
+        detectedLeftHand: leftHand
       };
     }
 
@@ -267,7 +276,8 @@ const GLBMeshRenderer: React.FC<{
       normalizedScene: clone,
       detectedRigRefs: detected,
       detectedExtraRefs: detectedExtra,
-      detectedMorphMeshes: morphMeshes
+      detectedMorphMeshes: morphMeshes,
+      detectedLeftHand: leftHand
     };
   }, [scene, robotScale, modelUrl, hasEmbeddedSitting, isZorroV3]);
 
@@ -337,6 +347,20 @@ const GLBMeshRenderer: React.FC<{
       mixer.stopAllAction();
     };
   }, [actions, names, mixer, normalizedScene, hasEmbeddedSitting, detectedRigRefs, phaseOffset]);
+
+  useLayoutEffect(() => {
+    if (!isZorroV3 || !detectedLeftHand || !groupRef.current || !handCardGroupRef.current) return;
+
+    const anchor = getHandCardAnchor(
+      groupRef.current,
+      detectedLeftHand,
+      ZORRO_HELD_CARDS_POSITION,
+      ZORRO_HELD_CARDS_ROTATION
+    );
+    handCardGroupRef.current.position.fromArray(anchor.position);
+    handCardGroupRef.current.quaternion.fromArray(anchor.quaternion);
+    handCardGroupRef.current.scale.fromArray(anchor.scale);
+  }, [isZorroV3, detectedLeftHand, normalizedScene, phaseOffset]);
 
   const triggerEmbeddedClip = useMemo(() => {
     return (clipCandidates: string[]): boolean => {
@@ -606,32 +630,34 @@ const GLBMeshRenderer: React.FC<{
     }
   });
 
-  // Aligned directly with Don Renzo V3's curled left hand (handL [0.13, 0.71, 0.004], index03L [0.085, 0.757, 0.057])
-  const heldCardsPos: [number, number, number] = isZorroV3 ? [0.10, 0.76, 0.075] : [0, 0.76, 0.42];
-  const heldCardsRot: [number, number, number] = isZorroV3 ? [-0.14, -0.22, 0.08] : [-0.16, 0, 0];
+  const cardFan = cardCount > 0 && Array.from({ length: cardCount }).map((_, cIdx) => {
+    const center = (cardCount - 1) / 2;
+    const offset = cIdx - center;
+    const cardX = offset * 0.052;
+    const cardY = -Math.abs(offset) * 0.01;
+    const cardZ = -Math.abs(offset) * 0.012;
+    const rotZ = -offset * 0.18;
+
+    return (
+      <group key={cIdx} position={[cardX, cardY, cardZ]} rotation={[0, 0, rotZ]} scale={[0.92, 0.92, 0.92]}>
+        <Card3D position={[0, 0, 0]} rotation={[0, 0, 0]} isFaceDown={true} isPlayable={false} />
+      </group>
+    );
+  });
 
   return (
     <group ref={groupRef} position={position} rotation={rotation}>
       <primitive object={normalizedScene} />
-
-      {cardCount > 0 && (
-        <group position={heldCardsPos} rotation={heldCardsRot}>
-          {Array.from({ length: cardCount }).map((_, cIdx) => {
-            const center = (cardCount - 1) / 2;
-            const offset = cIdx - center;
-            const cardX = offset * 0.052;
-            const cardY = -Math.abs(offset) * 0.01;
-            const cardZ = -Math.abs(offset) * 0.012;
-            const rotZ = -offset * 0.18;
-
-            return (
-              <group key={cIdx} position={[cardX, cardY, cardZ]} rotation={[0, 0, rotZ]} scale={[0.92, 0.92, 0.92]}>
-                <Card3D position={[0, 0, 0]} rotation={[0, 0, 0]} isFaceDown={true} isPlayable={false} />
-              </group>
-            );
-          })}
-        </group>
-      )}
+      {isZorroV3 && detectedLeftHand
+        ? createPortal(<group ref={handCardGroupRef}>{cardFan}</group>, detectedLeftHand)
+        : cardCount > 0 && (
+            <group
+              position={isZorroV3 ? ZORRO_HELD_CARDS_POSITION : [0, 0.76, 0.42]}
+              rotation={isZorroV3 ? ZORRO_HELD_CARDS_ROTATION : [-0.16, 0, 0]}
+            >
+              {cardFan}
+            </group>
+          )}
     </group>
   );
 };
