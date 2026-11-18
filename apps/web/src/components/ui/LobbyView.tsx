@@ -702,61 +702,43 @@ export const LobbyView: React.FC = () => {
       {renderTopUtilityBar()}
 
       {/* Main Left Container: black fade from right (transparent) -> left (solid black blend) */}
-      <div className="pointer-events-auto w-full lg:w-[460px] min-h-full bg-gradient-to-l from-transparent via-black/75 to-black/95 px-6 sm:px-10 pt-16 lg:pt-10 pb-8 flex flex-col justify-between gap-5 overflow-y-auto pulperia-scroll">
+      <div className="pointer-events-auto w-full lg:w-[460px] min-h-full bg-gradient-to-l from-transparent via-black/75 to-black/95 px-6 sm:px-10 pt-16 lg:pt-10 pb-14 flex flex-col justify-between gap-5 overflow-y-auto pulperia-scroll">
         {/* Clean Minimal Title + Dynamic Espada <-> Basto Sweep Line */}
         <div>
           <div className="inline-block">
             <h1 className="text-4xl sm:text-5xl font-display uppercase tracking-[0.03em] text-[#f5e6ca] drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)] leading-none">
               LIAR&apos;S TRUCO
             </h1>
-            <div className="relative w-full h-5 mt-2 flex items-center" aria-hidden="true">
+            <div className="relative w-full h-7 mt-1.5 flex items-center" aria-hidden="true">
               {/* Base rail matching exact title width */}
               <div className="w-full h-[1.5px] bg-[#C8A96A]/20 rounded-full" />
               {/* Sweeping golden beam */}
               <div className="animate-pulperia-sweep absolute top-1/2 -translate-y-1/2 h-[2.5px] w-12 rounded-full bg-gradient-to-r from-transparent via-[#f5e6ca] to-[#C8A96A] shadow-[0_0_10px_rgba(200,169,106,0.85)]" />
-              {/* Left tip: Espada SVG */}
+              {/* Left tip: Espada real */}
               <span
                 title="Espada"
-                className="animate-pulperia-espada absolute -left-0.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-[#f5e6ca]"
+                className="animate-pulperia-espada absolute -left-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center"
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M14.5 17.5L3 6V3h3l11.5 11.5" stroke="#f5e6ca" />
-                  <path d="M13 19l6-6" stroke="#C8A96A" />
-                  <path d="M16 16l4 4" stroke="#C8A96A" />
-                  <path d="M19 21l2-2" stroke="#C8A96A" />
-                </svg>
+                <img
+                  src="/images/espada-real.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                  className="w-7 h-7 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
+                />
               </span>
-              {/* Right tip: Basto (Garrote) SVG */}
+              {/* Right tip: Basto real */}
               <span
                 title="Basto"
-                className="animate-pulperia-basto absolute -right-0.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-emerald-300"
+                className="animate-pulperia-basto absolute -right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center"
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M5 19l3.5-3.5" stroke="#a7f3d0" />
-                  <path
-                    d="M8.5 15.5C11 13 16 4.5 19.5 4.5c1 0 1 1 0 2.5-1.5 2.5-6.5 8-9 10.5l-2-2z"
-                    fill="#34d399"
-                    fillOpacity="0.28"
-                    stroke="#34d399"
-                  />
-                  <path d="M13 9l1.5 1.5" stroke="#a7f3d0" />
-                </svg>
+                <img
+                  src="/images/basto-real.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                  className="w-7 h-7 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
+                />
               </span>
             </div>
           </div>
@@ -1094,36 +1076,36 @@ export const LobbyView: React.FC = () => {
             </form>
           )}
         </div>
-
-        {/* Footer SEO Infinite Uppercase Carousel */}
-        <nav
-          aria-label="Guías e índice del Truco Argentino"
-          className="pulperia-marquee-wrap relative w-full overflow-hidden pt-2 border-t border-[#C8A96A]/10"
-        >
-          <div className="animate-pulperia-marquee items-center gap-5 text-[11px] font-display tracking-wider uppercase text-stone-400 whitespace-nowrap">
-            {FOOTER_SEO_MARQUEE_ITEMS.map((item) => (
-              <Link
-                key={`seo-a-${item.label}`}
-                href={item.href}
-                className="hover:text-[#C8A96A] transition shrink-0"
-              >
-                {item.label}
-              </Link>
-            ))}
-            {FOOTER_SEO_MARQUEE_ITEMS.map((item) => (
-              <Link
-                key={`seo-b-${item.label}`}
-                href={item.href}
-                aria-hidden="true"
-                tabIndex={-1}
-                className="hover:text-[#C8A96A] transition shrink-0"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </div>
-        </nav>
       </div>
+
+      {/* Full-Width Bottom SEO Infinite Uppercase Carousel */}
+      <nav
+        aria-label="Guías e índice del Truco Argentino"
+        className="pulperia-marquee-wrap fixed bottom-0 inset-x-0 z-40 pointer-events-auto w-full overflow-hidden bg-gradient-to-t from-black/95 via-black/70 to-transparent py-2.5 border-t border-[#C8A96A]/10"
+      >
+        <div className="animate-pulperia-marquee items-center gap-7 text-xs font-display tracking-wider uppercase text-stone-400 whitespace-nowrap">
+          {FOOTER_SEO_MARQUEE_ITEMS.map((item) => (
+            <Link
+              key={`seo-a-${item.label}`}
+              href={item.href}
+              className="hover:text-[#C8A96A] transition shrink-0"
+            >
+              {item.label}
+            </Link>
+          ))}
+          {FOOTER_SEO_MARQUEE_ITEMS.map((item) => (
+            <Link
+              key={`seo-b-${item.label}`}
+              href={item.href}
+              aria-hidden="true"
+              tabIndex={-1}
+              className="hover:text-[#C8A96A] transition shrink-0"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
 
       {/* Pulpería Notebook Guide Modal (LT-117) */}
       {activeGuideModal && (
