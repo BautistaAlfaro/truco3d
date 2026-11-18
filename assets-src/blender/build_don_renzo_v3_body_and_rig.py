@@ -88,11 +88,30 @@ def refine_body_and_clothing():
     # 1. Apply Mirror/Subsurf/Solidify on body & hat objects so everything is clean single-mesh for rigging
     for o in list(bpy.data.objects):
         if o.name.startswith("Zorro_") and o.type == "MESH":
+            if o.name == "Zorro_Pants":
+                # A crotch vertex crosses the mirror plane and doubles the seam.
+                for v in o.data.vertices:
+                    if v.co.x < 0:
+                        v.co.x = 0.0
             apply_all_geo_modifiers(o)
             # Clean duplicate verts & ensure normals
             bm = bmesh.new()
             bm.from_mesh(o.data)
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+            if o.name in {"Zorro_Pants", "Zorro_Vest"}:
+                # The mirrored half retains invisible center caps after welding.
+                center_caps = [
+                    face for face in bm.faces
+                    if all(abs(v.co.x) < 1e-5 for v in face.verts)
+                ]
+                bmesh.ops.delete(bm, geom=center_caps, context="FACES")
+            if o.name == "Zorro_Vest":
+                # Keep the layered shoulder clear of the torso without a hard edge.
+                for v in bm.verts:
+                    x, _, z = v.co
+                    if abs(x) > 0.07 and z > 1.10:
+                        fade = min(1.0, (abs(x) - 0.07) / 0.025, (z - 1.10) / 0.06)
+                        v.co.x += math.copysign(0.003 * fade, x)
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             for f in bm.faces:
                 f.smooth = True
