@@ -15,6 +15,7 @@ import {
   SignalType
 } from "@liars-truco/shared";
 import { GameRoom } from "../domain/game-room.js";
+import { ORIGINAL_BOT_CAST } from "../domain/original-bot-cast.js";
 import { RoomManager } from "../domain/room-manager.js";
 
 interface SocketSession {
@@ -92,13 +93,13 @@ export class SocketGateway {
 
         if (is2v2) {
           // Seat 1: Team B (Rival 1)
-          room.addBotPlayer("bot_bills", "Bills");
+          room.addBotPlayer(ORIGINAL_BOT_CAST.rivalLeft.id, ORIGINAL_BOT_CAST.rivalLeft.displayName);
           // Seat 2: Team A (Human's teammate)
-          room.addBotPlayer("bot_goku", "Goku");
+          room.addBotPlayer(ORIGINAL_BOT_CAST.ally.id, ORIGINAL_BOT_CAST.ally.displayName);
           // Seat 3: Team B (Rival 2)
-          room.addBotPlayer("bot_mario", "Super Mario");
+          room.addBotPlayer(ORIGINAL_BOT_CAST.rivalRight.id, ORIGINAL_BOT_CAST.rivalRight.displayName);
         } else {
-          room.addBotPlayer("bot_gaucho", "Freezer");
+          room.addBotPlayer(ORIGINAL_BOT_CAST.solo.id, ORIGINAL_BOT_CAST.solo.displayName);
         }
 
         this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
