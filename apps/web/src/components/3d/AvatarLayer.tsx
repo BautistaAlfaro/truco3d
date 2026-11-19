@@ -130,7 +130,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
                 rotation={transform.rot}
                 modelUrl={
                   CHARACTER_REGISTRY.find((c) => c.id === selectedCharId)?.modelUrl ??
-                  "/models/el_zorro_v3.glb"
+                  "/models/el_zorro_v4.glb"
                 }
                 playerId={opp.id}
                 seat={opp.seat}

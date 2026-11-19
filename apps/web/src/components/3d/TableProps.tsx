@@ -1,9 +1,42 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useGameStore } from "../../store/game-store";
+
+const SMOKE_PUFF_INDICES = [0, 1, 2, 3, 4, 5, 6] as const;
+const EMBER_ORIGIN_X = -0.016;
+const EMBER_ORIGIN_Y = 0.052;
+const EMBER_ORIGIN_Z = 0.005;
+
+let cachedSmokePuffTexture: THREE.CanvasTexture | null = null;
+
+function getSmokePuffTexture(): THREE.CanvasTexture | null {
+  if (cachedSmokePuffTexture) return cachedSmokePuffTexture;
+  if (typeof document === "undefined") return null;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  gradient.addColorStop(0.0, "rgba(232, 238, 245, 0.92)");
+  gradient.addColorStop(0.35, "rgba(208, 218, 230, 0.52)");
+  gradient.addColorStop(0.7, "rgba(182, 194, 210, 0.16)");
+  gradient.addColorStop(1.0, "rgba(182, 194, 210, 0.0)");
+
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  cachedSmokePuffTexture = texture;
+  return texture;
+}
 
 // A 3D Liar's Bar .38 Heavy Caliber Revolver
 export const Revolver3D: React.FC<{
@@ -87,6 +120,7 @@ export const WhiskeyGlass: React.FC<{
           metalness={0.05}
           transparent
           opacity={0.38}
+          depthWrite={false}
         />
       </mesh>
       {/* Thick Solid Glass Bottom */}
@@ -174,78 +208,161 @@ export const Matchbox3D: React.FC<{
   );
 };
 
-// Vintage Cast Iron Ashtray with Smoldering Cigar and Procedural Rising Smoke Trail
+// Vintage Cast Iron Ashtray with Smoldering Cigar, Cigarette & Procedural Rising Smoke Trail
 export const AshtrayWithSmoke: React.FC<{
   position: [number, number, number];
 }> = ({ position }) => {
   const smokeRef = useRef<THREE.Group>(null);
+  const cigarEmberMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const smokeTimeRef = useRef(0);
   const reduceEffects = useGameStore((s) => s.accessibilitySettings.reduceEffects);
+  const smokeTexture = useMemo(() => getSmokePuffTexture(), []);
 
-  useFrame((state) => {
+  useFrame((_, delta) => {
     if (reduceEffects) return;
-    const t = state.clock.getElapsedTime();
-    if (smokeRef.current) {
-      smokeRef.current.children.forEach((child, i) => {
-        // Individual puff rising and fading
-        const mesh = child as THREE.Mesh;
-        const phase = (t * 0.6 + i * 0.45) % 2.0;
-        mesh.position.y = 0.04 + phase * 0.16;
-        mesh.position.x = 0.11 + Math.sin(t * 1.5 + i) * 0.02 * phase;
-        mesh.position.z = 0.02 + Math.cos(t * 1.2 + i) * 0.02 * phase;
-        const mat = mesh.material as THREE.MeshBasicMaterial;
-        mat.opacity = Math.max(0, (1 - phase / 2.0) * 0.22);
-        mesh.scale.setScalar(0.015 + phase * 0.035);
-      });
+    const dt = Math.min(delta, 0.05);
+    smokeTimeRef.current += dt;
+    const t = smokeTimeRef.current;
+
+    if (cigarEmberMatRef.current) {
+      cigarEmberMatRef.current.emissiveIntensity =
+        1.45 + Math.sin(t * 2.1) * 0.35 + Math.sin(t * 5.3) * 0.15;
+    }
+
+    const smokeGroup = smokeRef.current;
+    if (smokeGroup) {
+      const children = smokeGroup.children;
+      const count = children.length;
+      for (let i = 0; i < count; i++) {
+        const sprite = children[i] as THREE.Sprite;
+        const u = ((t * 0.24 + i / count) % 1 + 1) % 1;
+        const spread = u * u * 0.085 + u * 0.025;
+        sprite.position.set(
+          EMBER_ORIGIN_X + Math.sin(t * 1.15 + i * 1.3) * spread,
+          EMBER_ORIGIN_Y + u * 0.44,
+          EMBER_ORIGIN_Z + Math.cos(t * 0.95 + i * 1.7) * spread
+        );
+        const size = 0.045 + u * 0.145;
+        sprite.scale.set(size, size, 1);
+        const fadeIn = Math.min(1, u * 4.5);
+        const fadeOut = (1 - u) * (1 - u * 0.35);
+        const mat = sprite.material as THREE.SpriteMaterial;
+        mat.opacity = fadeIn * fadeOut * 0.26;
+      }
     }
   });
 
   return (
     <group position={position}>
-      {/* Heavy 4-Notch Cast Iron Ashtray */}
-      <mesh position={[0, 0.02, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.22, 0.20, 0.04, 24]} />
-        <meshStandardMaterial color="#2d3748" roughness={0.5} metalness={0.65} />
+      {/* Heavy 4-Notch Cast Iron Ashtray Body */}
+      <mesh position={[0, 0.018, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.195, 0.175, 0.036, 28]} />
+        <meshStandardMaterial color="#232931" roughness={0.58} metalness={0.72} />
       </mesh>
+      {/* Rolled Cast-Iron Upper Rim Lip */}
+      <mesh position={[0, 0.036, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+        <torusGeometry args={[0.184, 0.013, 10, 28]} />
+        <meshStandardMaterial color="#2d3540" roughness={0.5} metalness={0.76} />
+      </mesh>
+      {/* 4 Brass-Worn Rest Grooves Around Rim */}
+      {[0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2].map((ang, idx) => (
+        <mesh
+          key={idx}
+          position={[Math.cos(ang) * 0.184, 0.043, Math.sin(ang) * 0.184]}
+          rotation={[0, -ang, 0]}
+        >
+          <boxGeometry args={[0.032, 0.012, 0.024]} />
+          <meshStandardMaterial color="#181c22" roughness={0.78} metalness={0.6} />
+        </mesh>
+      ))}
       {/* Inner Ash Well */}
-      <mesh position={[0, 0.035, 0]}>
-        <cylinderGeometry args={[0.18, 0.18, 0.015, 24]} />
-        <meshStandardMaterial color="#1a202c" roughness={0.8} metalness={0.4} />
+      <mesh position={[0, 0.029, 0]} receiveShadow>
+        <cylinderGeometry args={[0.168, 0.155, 0.018, 24]} />
+        <meshStandardMaterial color="#181c22" roughness={0.85} metalness={0.45} />
       </mesh>
-      {/* Gray Ash Residue */}
-      <mesh position={[0, 0.043, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.16, 16]} />
-        <meshStandardMaterial color="#94a3b8" roughness={0.95} />
+      {/* Gray Ash Residue Bed */}
+      <mesh position={[0, 0.0385, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <circleGeometry args={[0.156, 20]} />
+        <meshStandardMaterial color="#788291" roughness={0.96} />
       </mesh>
-
-      {/* Half-Smoked Cigar resting on notch */}
-      <mesh position={[0.05, 0.046, 0]} rotation={[0, 0.35, 0.08]} castShadow>
-        <cylinderGeometry args={[0.02, 0.02, 0.16, 10]} />
-        <meshStandardMaterial color="#451a03" roughness={0.85} />
-      </mesh>
-      {/* Gold Cigar Band */}
-      <mesh position={[0.01, 0.048, -0.01]} rotation={[0, 0.35, 0.08]}>
-        <cylinderGeometry args={[0.021, 0.021, 0.025, 10]} />
-        <meshStandardMaterial color="#d97706" metalness={0.85} roughness={0.2} />
+      {/* Soft Central Ash Mound */}
+      <mesh position={[-0.015, 0.039, 0.01]} scale={[1.0, 0.24, 0.85]}>
+        <sphereGeometry args={[0.065, 12, 8]} />
+        <meshStandardMaterial color="#94a3b8" roughness={0.98} />
       </mesh>
 
-      {/* Glowing Orange Ember Tip */}
-      <mesh position={[0.11, 0.054, 0.02]}>
-        <sphereGeometry args={[0.014, 8, 8]} />
-        <meshStandardMaterial
-          color="#ea580c"
-          emissive="#f97316"
-          emissiveIntensity={1.8}
-        />
-      </mesh>
+      {/* Half-Smoked Cigar Resting Horizontally Across East Notch */}
+      <group position={[0.065, 0.052, -0.022]} rotation={[0, 0.32, 0.07]}>
+        {/* Dark Tobacco Wrapper */}
+        <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.016, 0.017, 0.155, 12]} />
+          <meshStandardMaterial color="#4a2008" roughness={0.88} />
+        </mesh>
+        {/* Embossed Gold Cigar Band */}
+        <mesh position={[0.042, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.0174, 0.0174, 0.022, 12]} />
+          <meshStandardMaterial color="#d49b24" metalness={0.82} roughness={0.26} />
+        </mesh>
+        {/* Charred Ash Collar */}
+        <mesh position={[-0.076, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.015, 0.016, 0.018, 10]} />
+          <meshStandardMaterial color="#64748b" roughness={0.98} />
+        </mesh>
+        {/* Glowing Orange Ember Tip */}
+        <mesh position={[-0.085, 0, 0]}>
+          <sphereGeometry args={[0.013, 10, 10]} />
+          <meshStandardMaterial
+            ref={cigarEmberMatRef}
+            color="#ea580c"
+            emissive="#ff5a1f"
+            emissiveIntensity={1.6}
+            roughness={0.7}
+          />
+        </mesh>
+      </group>
 
-      {/* Animated Rising Smoke Wisps (respects reduceEffects) */}
+      {/* Smoldering Cigarette Resting on Opposite Rim Notch */}
+      <group position={[-0.078, 0.05, 0.055]} rotation={[0, -2.55, 0.06]}>
+        {/* Cork Filter */}
+        <mesh position={[0.05, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.0072, 0.0072, 0.036, 10]} />
+          <meshStandardMaterial color="#c28246" roughness={0.85} />
+        </mesh>
+        {/* Paper Shaft */}
+        <mesh position={[-0.008, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.007, 0.007, 0.082, 10]} />
+          <meshStandardMaterial color="#ebe5d8" roughness={0.92} />
+        </mesh>
+        {/* Burnt Ash Tip */}
+        <mesh position={[-0.054, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.0066, 0.0068, 0.012, 8]} />
+          <meshStandardMaterial color="#71717a" roughness={0.98} />
+        </mesh>
+        {/* Subtle Warm Ember */}
+        <mesh position={[-0.06, 0, 0]}>
+          <sphereGeometry args={[0.0058, 8, 8]} />
+          <meshStandardMaterial
+            color="#ea580c"
+            emissive="#f97316"
+            emissiveIntensity={1.15}
+            roughness={0.75}
+          />
+        </mesh>
+      </group>
+
+      {/* Animated Soft-Billboard Rising Smoke Wisps (respects reduceEffects) */}
       {!reduceEffects && (
         <group ref={smokeRef}>
-          {[0, 1, 2, 3].map((idx) => (
-            <mesh key={idx} position={[0.11, 0.06, 0.02]}>
-              <sphereGeometry args={[1, 8, 8]} />
-              <meshBasicMaterial color="#cbd5e1" transparent opacity={0.2} />
-            </mesh>
+          {SMOKE_PUFF_INDICES.map((idx) => (
+            <sprite key={idx} position={[EMBER_ORIGIN_X, EMBER_ORIGIN_Y, EMBER_ORIGIN_Z]}>
+              <spriteMaterial
+                map={smokeTexture ?? undefined}
+                color="#d6dde6"
+                transparent
+                opacity={0.18}
+                depthWrite={false}
+              />
+            </sprite>
           ))}
         </group>
       )}
@@ -263,7 +380,14 @@ export const FernetGlass: React.FC<{ position: [number, number, number] }> = ({ 
       </mesh>
       <mesh position={[0, 0.14, 0]} castShadow>
         <cylinderGeometry args={[0.095, 0.075, 0.26, 16, 1, true]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.08} metalness={0.05} transparent opacity={0.35} />
+        <meshStandardMaterial
+          color="#e2e8f0"
+          roughness={0.08}
+          metalness={0.05}
+          transparent
+          opacity={0.35}
+          depthWrite={false}
+        />
       </mesh>
       <mesh position={[0, 0.10, 0]}>
         <cylinderGeometry args={[0.086, 0.07, 0.17, 16]} />
@@ -285,43 +409,47 @@ export const FernetGlass: React.FC<{ position: [number, number, number] }> = ({ 
 export const TableProps: React.FC = () => {
   return (
     <group name="TableRimProps">
-      {/* All props placed strictly on the outer mahogany rim (R ~ 0.745m, Y >= 0.022m), leaving the emerald center felt completely clear for cards */}
+      {/*
+        All R3F props sit flush on the outer mahogany rim flat (R = 0.695..0.802m, top Y = 0.013m),
+        leaving both the emerald felt and all baked pulperia_table.glb rim props completely clear:
+        - Baked Bottle (NW):          (-0.525, 0.011, -0.525)
+        - Baked Tumbler 1 (NNW):      (-0.445, 0.011, -0.595)
+        - Baked Brass Coin Dish (NE): (+0.525, 0.011, -0.520)
+        - Baked Tumbler 2 (SE):       (+0.535, 0.011, +0.510)
+      */}
 
       {/* Revolver 1: Local Player (South-East rim) */}
       <Revolver3D
-        position={[0.28, 0.036, 0.69]}
+        position={[0.28, 0.035, 0.69]}
         rotation={[-Math.PI / 2, 0, -0.35]}
         scale={0.30}
       />
 
       {/* Revolver 2: South-West rim */}
       <Revolver3D
-        position={[-0.52, 0.036, 0.53]}
+        position={[-0.52, 0.035, 0.53]}
         rotation={[-Math.PI / 2, 0, 0.75]}
         scale={0.30}
       />
 
-      {/* Whiskey Glass on Brass Coaster (North-East rim, clear of North-West bottle) */}
-      <group scale={[0.52, 0.52, 0.52]}>
-        <WhiskeyGlass position={[1.26, 0.042, -0.65]} />
+      {/* Whiskey Glass on Brass Coaster (ENE rim, clear of NE brass coin dish) */}
+      <group position={[0.655, 0.013, -0.34]} scale={0.52}>
+        <WhiskeyGlass position={[0, 0, 0]} />
       </group>
 
-      {/* Fernet & Cola Tall Glass with Ice (North-West rim, LT-085) */}
-      <group scale={[0.48, 0.48, 0.48]}>
-        <FernetGlass position={[-1.24, 0.042, -0.62]} />
+      {/* Fernet & Cola Tall Glass with Ice (WNW rim, clear of NW bottle, LT-085) */}
+      <group position={[-0.655, 0.013, -0.345]} scale={0.48}>
+        <FernetGlass position={[0, 0, 0]} />
       </group>
 
-      {/* Argentine Matchbox with Loose Matches on South-West rim */}
-      <group scale={[0.52, 0.52, 0.52]}>
-        <Matchbox3D
-          position={[-0.54, 0.042, 1.32]}
-          rotation={[0, 0.35, 0]}
-        />
+      {/* Argentine Matchbox with Loose Matches (SSW rim) */}
+      <group position={[-0.28, 0.013, 0.686]} scale={0.52}>
+        <Matchbox3D position={[0, 0, 0]} rotation={[0, 0.35, 0]} />
       </group>
 
-      {/* Cast Iron Ashtray with Smoldering Cigar on North-East rim */}
-      <group scale={[0.48, 0.48, 0.48]}>
-        <AshtrayWithSmoke position={[1.10, 0.046, -1.08]} />
+      {/* Cast Iron Ashtray with Cigar, Cigarette & Smoke (NNE rim, 28cm clear of NE coin dish) */}
+      <group position={[0.30, 0.013, -0.685]} scale={0.45}>
+        <AshtrayWithSmoke position={[0, 0, 0]} />
       </group>
     </group>
   );

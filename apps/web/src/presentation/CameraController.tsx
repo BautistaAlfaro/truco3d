@@ -1,11 +1,20 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { socketClient } from "../network/socket-client";
 import { useGameStore } from "../store/game-store";
 import { presentationBus } from "./presentation-bus";
+
+// Pre-allocated scratch vectors for zero-allocation useFrame camera evaluation
+const _targetPos = new THREE.Vector3();
+const _targetLook = new THREE.Vector3();
+
+const CAMERA_POS_LAMBDA = 6.0;
+const CAMERA_LOOK_LAMBDA = 7.5;
+const CAMERA_FOV_LAMBDA = 6.0;
+const FOV_SETTLE_EPSILON = 0.01;
 
 export type CameraDirectorState =
   | "DEFAULT"
@@ -78,10 +87,8 @@ export const CameraController: React.FC = () => {
   const prevPovRef = useRef<number>(activePov);
   const povSwitchedRef = useRef<boolean>(false);
 
-  const currentLookAt = useRef(new THREE.Vector3(0, -0.02, -0.44));
-  const currentCamPos = useRef(new THREE.Vector3(0, 0.50, 0.98));
-  const targetPosRef = useRef(new THREE.Vector3());
-  const targetLookRef = useRef(new THREE.Vector3());
+  const [currentLookAt] = useState(() => new THREE.Vector3(0, -0.02, -0.44));
+  const [currentCamPos] = useState(() => new THREE.Vector3(0, 0.50, 0.98));
   const targetFov = useRef<number>(52);
   const lastEmittedLook = useRef<string>("1,1");
   const throttleTimer = useRef<number>(0);
@@ -321,8 +328,9 @@ export const CameraController: React.FC = () => {
     }
   }, [activePov, setCurrentScreen]);
 
-  // 5. Per-Frame Camera Lerp (Zero allocations inside useFrame)
+  // 5. Per-Frame Camera Damping (Zero allocations, frame-rate independent)
   useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
     const now = performance.now();
 
     if (prevPovRef.current !== activePov) {
@@ -337,8 +345,8 @@ export const CameraController: React.FC = () => {
     }
 
     const activePreset = POV_PRESETS[activePov] || POV_PRESETS[1];
-    const targetPos = targetPosRef.current;
-    const targetLook = targetLookRef.current;
+    const targetPos = _targetPos;
+    const targetLook = _targetLook;
     let targetCameraFov = activePreset.fov;
 
     const isAtTable = Boolean(gameState && gameState.phase !== "LOBBY");
@@ -373,8 +381,10 @@ export const CameraController: React.FC = () => {
       targetLook.set(-0.10, 0.0, -1.20);
       targetCameraFov = 54;
     } else {
-      targetPos.set(...activePreset.baseCam);
-      targetLook.set(...activePreset.baseLook);
+      const baseCam = activePreset.baseCam;
+      const baseLook = activePreset.baseLook;
+      targetPos.set(baseCam[0], baseCam[1], baseCam[2]);
+      targetLook.set(baseLook[0], baseLook[1], baseLook[2]);
       targetCameraFov = activePreset.fov;
 
       const { row, col } = currentLook;
@@ -437,9 +447,9 @@ export const CameraController: React.FC = () => {
         targetLook.y += 0.06;
         targetCameraFov = Math.max(40, activePreset.fov - (reduceEffects ? 2 : 7));
         if (!reduceEffects) {
-          const shake = (Math.random() - 0.5) * 0.012;
-          targetPos.x += shake;
-          targetPos.y += shake * 0.5;
+          const t = now * 0.001;
+          targetPos.x += Math.sin(t * 42) * 0.006;
+          targetPos.y += Math.cos(t * 37) * 0.003;
         }
         break;
       }
@@ -474,18 +484,25 @@ export const CameraController: React.FC = () => {
       targetCameraFov = Math.min(64, targetCameraFov + (0.85 - aspect) * 14);
     }
 
-    const lerpRate = Math.min(1, delta * 5.5);
-    currentCamPos.current.lerp(targetPos, lerpRate);
-    currentLookAt.current.lerp(targetLook, lerpRate);
+    const posAlpha = 1 - Math.exp(-CAMERA_POS_LAMBDA * dt);
+    const lookAlpha = 1 - Math.exp(-CAMERA_LOOK_LAMBDA * dt);
+    const fovAlpha = 1 - Math.exp(-CAMERA_FOV_LAMBDA * dt);
 
-    if ((camera as THREE.PerspectiveCamera).fov !== targetCameraFov) {
-      targetFov.current = THREE.MathUtils.lerp(targetFov.current, targetCameraFov, lerpRate);
-      (camera as THREE.PerspectiveCamera).fov = targetFov.current;
-      camera.updateProjectionMatrix();
+    currentCamPos.lerp(targetPos, posAlpha);
+    currentLookAt.lerp(targetLook, lookAlpha);
+
+    const perspectiveCam = camera as THREE.PerspectiveCamera;
+    if (Math.abs(perspectiveCam.fov - targetCameraFov) > FOV_SETTLE_EPSILON) {
+      targetFov.current = THREE.MathUtils.lerp(targetFov.current, targetCameraFov, fovAlpha);
+      if (Math.abs(targetFov.current - targetCameraFov) <= FOV_SETTLE_EPSILON) {
+        targetFov.current = targetCameraFov;
+      }
+      perspectiveCam.fov = targetFov.current;
+      perspectiveCam.updateProjectionMatrix();
     }
 
-    camera.position.copy(currentCamPos.current);
-    camera.lookAt(currentLookAt.current);
+    camera.position.copy(currentCamPos);
+    camera.lookAt(currentLookAt);
   });
 
   return null;

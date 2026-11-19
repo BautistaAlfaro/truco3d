@@ -55,6 +55,8 @@ export interface SkeletonRigRefs {
   rightUpperArm: THREE.Object3D | null;
   leftForearm: THREE.Object3D | null;
   rightForearm: THREE.Object3D | null;
+  leftHand: THREE.Object3D | null;
+  rightHand: THREE.Object3D | null;
   leftUpperLeg: THREE.Object3D | null;
   rightUpperLeg: THREE.Object3D | null;
   leftLowerLeg: THREE.Object3D | null;
@@ -65,10 +67,56 @@ export interface AdditiveEmotePose {
   headPitch: number;
   headYaw: number;
   chestPitch: number;
+  leftArmX: number;
+  leftForearmY: number;
+  leftHandPitch: number;
   rightArmX: number;
   rightArmZ: number;
   rightForearmX: number;
+  rightHandPitch: number;
 }
+
+const clamp01 = (v: number): number => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+
+const smoothstep = (edge0: number, edge1: number, x: number): number => {
+  const t = clamp01(edge1 !== edge0 ? (x - edge0) / (edge1 - edge0) : 0);
+  return t * t * (3 - 2 * t);
+};
+
+const smootherstep = (edge0: number, edge1: number, x: number): number => {
+  const t = clamp01(edge1 !== edge0 ? (x - edge0) / (edge1 - edge0) : 0);
+  return t * t * t * (t * (t * 6 - 15) + 10);
+};
+
+/** Smooth C2 attack -> sustain -> release envelope in [0, 1]. */
+const bellEnvelope = (progress: number, attackEnd: number, releaseStart: number): number => {
+  if (progress <= 0 || progress >= 1) return 0;
+  if (progress < attackEnd) return smootherstep(0, attackEnd, progress);
+  if (progress <= releaseStart) return 1;
+  return 1 - smootherstep(releaseStart, 1, progress);
+};
+
+/** Wind-up bell peaking right before a strike/slam. */
+const windupEnvelope = (progress: number, peakTime: number, endTime: number): number => {
+  if (progress <= 0 || progress >= endTime) return 0;
+  if (progress < peakTime) return smootherstep(0, peakTime, progress);
+  return 1 - smootherstep(peakTime, endTime, progress);
+};
+
+/** Anticipation dip -> snappy strike -> damped follow-through settle. */
+const strikeEnvelope = (progress: number, anticEnd: number, peakTime: number): number => {
+  if (progress <= 0 || progress >= 1) return 0;
+  if (progress < anticEnd) {
+    return -0.22 * Math.sin((progress / anticEnd) * Math.PI);
+  }
+  if (progress < peakTime) {
+    return smoothstep(anticEnd, peakTime, progress);
+  }
+  const tail = (progress - peakTime) / Math.max(0.001, 1 - peakTime);
+  const decay = 1 - smootherstep(0, 1, tail);
+  const rebound = -0.07 * Math.sin(tail * Math.PI * 2) * (1 - tail);
+  return decay + rebound;
+};
 
 export class CharacterAnimationController {
   private currentState: CharacterMotionState = CharacterMotionState.SIT_IDLE_HOLDING_CARDS;
@@ -90,69 +138,346 @@ export class CharacterAnimationController {
     return this.transientDuration > 0 && performance.now() - this.stateStartTime < this.transientDuration;
   }
 
+  public getActiveMotionState(now: number = performance.now()): CharacterMotionState {
+    if (this.transientDuration > 0 && now - this.stateStartTime < this.transientDuration) {
+      return this.currentState;
+    }
+    return CharacterMotionState.SIT_IDLE_HOLDING_CARDS;
+  }
+
+  public getProceduralLookTarget(now: number, out: { yaw: number; pitch: number }): boolean {
+    if (this.proceduralLookTarget && now < this.proceduralLookExpiry) {
+      out.yaw = this.proceduralLookTarget.yaw;
+      out.pitch = this.proceduralLookTarget.pitch;
+      return true;
+    }
+    return false;
+  }
+
   /**
-   * Computes smooth additive bone offsets over an embedded Sitting AnimationClip
-   * without overwriting Rigify base Euler orientations or the left-hand card grip.
+   * Computes continuous living idle micro-motion plus smooth additive bone offsets
+   * over an embedded Sitting AnimationClip (applied via quaternion multiply in GLBCharacterLoader).
+   * Returns true when an active transient gameplay/emote pose is layered on top of idle.
    */
-  public populateEmbeddedAdditivePose(pt: number, out: AdditiveEmotePose): boolean {
-    out.headPitch = 0;
-    out.headYaw = 0;
-    out.chestPitch = 0;
-    out.rightArmX = 0;
-    out.rightArmZ = 0;
-    out.rightForearmX = 0;
+  public populateEmbeddedAdditivePose(
+    pt: number,
+    out: AdditiveEmotePose,
+    cardCount: number = 3
+  ): boolean {
+    const now = performance.now();
+    const elapsed = now - this.stateStartTime;
+    const hasTransient =
+      this.transientDuration > 0 && elapsed >= 0 && elapsed < this.transientDuration;
+    const progress = hasTransient ? clamp01(elapsed / this.transientDuration) : 0;
 
-    if (this.transientDuration <= 0) return false;
-    const elapsed = performance.now() - this.stateStartTime;
-    if (elapsed < 0 || elapsed >= this.transientDuration) return false;
+    // 1. Continuous living idle micro-motion (desynchronized multi-harmonic organics)
+    // Attenuate slightly during strong transient gestures so poses stay crisp.
+    const idleScale = hasTransient ? 0.35 : 1.0;
+    const cardScale = cardCount > 0 ? 1.0 : 0.45;
 
-    const progress = elapsed / this.transientDuration;
-    const env = Math.sin(progress * Math.PI);
+    // Natural chest/head breathing phase-offset from Sitting clip to break loop predictability
+    const breathPrimary = Math.sin(pt * 1.18);
+    const breathSlow = Math.sin(pt * 0.43 + 1.2);
+    const chestBreath = (breathPrimary * 0.018 + breathSlow * 0.009) * idleScale;
+    const headBreathPitch = (-Math.sin(pt * 1.18 - 0.55) * 0.014 + Math.cos(pt * 0.67) * 0.011) * idleScale;
+    const headIdleYaw = (Math.sin(pt * 0.51) * 0.026 + Math.sin(pt * 0.21 + 0.7) * 0.018) * idleScale;
 
+    // Subtle left-hand card-peek / fan-tilt micro-sway
+    const peekPhase = pt % 7.4;
+    const subtlePeek = peekPhase < 1.6 ? bellEnvelope(peekPhase / 1.6, 0.3, 0.65) * cardScale : 0;
+    const leftArmIdle = (Math.sin(pt * 0.86 + 0.6) * 0.016 + subtlePeek * 0.028) * idleScale * cardScale;
+    const leftForearmIdle =
+      (Math.sin(pt * 0.62 + 1.1) * 0.042 + Math.sin(pt * 1.38) * 0.014 - subtlePeek * 0.055) *
+      idleScale *
+      cardScale;
+    const leftHandIdle = (Math.cos(pt * 0.78 + 0.4) * 0.030 - subtlePeek * 0.042) * idleScale * cardScale;
+
+    // Subtle right-hand table restlessness & occasional soft double-tap cadence
+    const tapCycle = pt % 5.6;
+    const tapGate = tapCycle < 0.75 ? bellEnvelope(tapCycle / 0.75, 0.18, 0.78) : 0;
+    const tableTap = tapGate * Math.sin(tapCycle * 17.0) * 0.055;
+    const rightArmXIdle = (Math.sin(pt * 0.92 + 2.0) * 0.020 + tapGate * 0.018) * idleScale;
+    const rightArmZIdle = Math.sin(pt * 0.56 + 0.8) * 0.020 * idleScale;
+    const rightForearmIdle = (Math.sin(pt * 1.12 + 1.7) * 0.024 + tableTap * 0.35) * idleScale;
+    const rightHandIdle = (Math.cos(pt * 1.24) * 0.024 + tableTap) * idleScale;
+
+    out.chestPitch = chestBreath;
+    out.headPitch = headBreathPitch + subtlePeek * 0.032 * idleScale;
+    out.headYaw = headIdleYaw + subtlePeek * 0.024 * idleScale;
+    out.leftArmX = leftArmIdle;
+    out.leftForearmY = leftForearmIdle;
+    out.leftHandPitch = leftHandIdle;
+    out.rightArmX = rightArmXIdle;
+    out.rightArmZ = rightArmZIdle;
+    out.rightForearmX = rightForearmIdle;
+    out.rightHandPitch = rightHandIdle;
+
+    if (!hasTransient) return false;
+
+    // 2. Smooth gameplay & emote additive envelopes layered over living idle
     switch (this.currentState) {
-      case CharacterMotionState.EMOTE_LAUGH:
-        out.headPitch = (-0.14 - Math.abs(Math.sin(pt * 14)) * 0.12) * env;
-        out.chestPitch = (0.14 + Math.sin(pt * 14) * 0.05) * env;
-        out.rightArmX = 0.22 * env;
-        out.rightForearmX = -0.32 * env;
-        return true;
-
-      case CharacterMotionState.EMOTE_TABLE_SLAM: {
-        const tSlam = progress < 0.35 ? progress / 0.35 : Math.max(0, 1 - (progress - 0.35) / 0.65);
-        out.chestPitch = -0.25 * tSlam;
-        out.rightArmX = -0.42 * tSlam;
-        out.rightForearmX = 0.26 * tSlam;
+      case CharacterMotionState.THINKING_CHIN: {
+        const env = bellEnvelope(progress, 0.24, 0.72);
+        const stroke = Math.sin(pt * 4.4) * 0.035 * env;
+        out.chestPitch += 0.08 * env;
+        out.headPitch += 0.10 * env;
+        out.headYaw += (0.11 + Math.sin(pt * 2.1) * 0.025) * env;
+        out.leftArmX += 0.055 * env;
+        out.leftForearmY += -0.09 * env;
+        out.leftHandPitch += -0.075 * env;
+        out.rightArmX += 0.32 * env;
+        out.rightArmZ += -0.24 * env;
+        out.rightForearmX += 0.46 * env + stroke * 0.6;
+        out.rightHandPitch += 0.12 * env + stroke;
         return true;
       }
 
-      case CharacterMotionState.EMOTE_IRONIC_APPLAUSE:
-        out.headYaw = 0.12 * env;
-        out.rightArmX = -0.35 * env;
-        out.rightArmZ = Math.sin(pt * 16) * 0.16 * env;
-        out.rightForearmX = -0.34 * env;
+      case CharacterMotionState.CALL_TRUCO_CHALLENGE: {
+        const bell = bellEnvelope(progress, 0.18, 0.74);
+        const wind = windupEnvelope(progress, 0.14, 0.30);
+        const strike = strikeEnvelope(progress, 0.16, 0.38);
+        out.chestPitch += 0.18 * strike;
+        out.headPitch += -0.07 * strike;
+        out.headYaw += Math.sin(progress * Math.PI * 2) * 0.045 * bell;
+        out.leftArmX += -0.045 * bell;
+        out.leftForearmY += 0.06 * bell;
+        out.leftHandPitch += 0.04 * bell;
+        out.rightArmX += 0.34 * strike;
+        out.rightArmZ += -0.14 * strike;
+        out.rightForearmX += 0.24 * wind - 0.14 * strike;
+        out.rightHandPitch += 0.18 * wind - 0.16 * strike;
         return true;
+      }
 
-      case CharacterMotionState.EMOTE_RAISE_GLASS:
-        out.headPitch = -0.12 * env;
-        out.rightArmX = -0.45 * env;
-        out.rightArmZ = -0.14 * env;
-        out.rightForearmX = -0.4 * env;
+      case CharacterMotionState.CALL_RETRUCO_INTENSE: {
+        const bell = bellEnvelope(progress, 0.15, 0.76);
+        const wind = windupEnvelope(progress, 0.12, 0.26);
+        const strike = strikeEnvelope(progress, 0.14, 0.34);
+        const tremor = Math.sin(pt * 18) * 0.014 * bell;
+        out.chestPitch += 0.25 * strike;
+        out.headPitch += -0.10 * strike;
+        out.headYaw += -0.06 * strike + tremor;
+        out.leftArmX += -0.065 * bell;
+        out.leftForearmY += 0.085 * bell;
+        out.leftHandPitch += 0.055 * bell;
+        out.rightArmX += 0.44 * strike;
+        out.rightArmZ += -0.18 * strike;
+        out.rightForearmX += 0.30 * wind - 0.22 * strike;
+        out.rightHandPitch += 0.24 * wind - 0.26 * strike;
         return true;
+      }
 
-      case CharacterMotionState.EMOTE_TIP_HAT:
-        out.headPitch = 0.12 * env;
-        out.headYaw = 0.1 * env;
-        out.rightArmX = -0.42 * env;
-        out.rightForearmX = -0.48 * env;
+      case CharacterMotionState.CALL_ENVIDO_CASUAL: {
+        const env = bellEnvelope(progress, 0.24, 0.72);
+        out.chestPitch += -0.07 * env;
+        out.headPitch += -0.05 * env;
+        out.headYaw += 0.095 * env;
+        out.leftArmX += 0.04 * env;
+        out.leftForearmY += -0.06 * env;
+        out.leftHandPitch += -0.04 * env;
+        out.rightArmX += 0.22 * env;
+        out.rightArmZ += 0.22 * env;
+        out.rightForearmX += 0.18 * env;
+        out.rightHandPitch += 0.22 * env;
         return true;
+      }
 
-      case CharacterMotionState.EMOTE_POINT_RIVAL:
-        out.chestPitch = -0.18 * env;
-        out.headPitch = -0.06 * env;
-        out.rightArmX = -0.5 * env;
-        out.rightArmZ = 0.12 * env;
-        out.rightForearmX = 0.3 * env;
+      case CharacterMotionState.CALL_NO_QUIERO: {
+        const env = bellEnvelope(progress, 0.18, 0.76);
+        const wave = Math.sin(progress * Math.PI * 3.5) * env;
+        out.chestPitch += -0.085 * env;
+        out.headPitch += 0.05 * env;
+        out.headYaw += Math.sin(progress * Math.PI * 4.0) * 0.23 * env;
+        out.leftArmX += -0.05 * env;
+        out.leftForearmY += 0.06 * env;
+        out.leftHandPitch += 0.05 * env;
+        out.rightArmX += 0.18 * env;
+        out.rightArmZ += 0.16 * env + wave * 0.12;
+        out.rightForearmX += 0.22 * env;
+        out.rightHandPitch += 0.16 * env + Math.cos(progress * Math.PI * 4.0) * 0.14 * env;
         return true;
+      }
+
+      case CharacterMotionState.PLAY_CARD_FORWARD: {
+        const bell = bellEnvelope(progress, 0.18, 0.72);
+        const wind = windupEnvelope(progress, 0.18, 0.36);
+        const strike = strikeEnvelope(progress, 0.20, 0.50);
+        out.chestPitch += 0.14 * strike;
+        out.headPitch += 0.14 * bell;
+        out.leftArmX += 0.05 * wind - 0.03 * strike;
+        out.leftForearmY += -0.08 * wind;
+        out.leftHandPitch += -0.06 * wind;
+        out.rightArmX += 0.38 * strike - 0.10 * wind;
+        out.rightArmZ += -0.16 * strike;
+        out.rightForearmX += 0.24 * wind - 0.18 * strike;
+        out.rightHandPitch += 0.24 * wind - 0.28 * strike;
+        return true;
+      }
+
+      case CharacterMotionState.PLAY_CARD_SLAM: {
+        const wind = windupEnvelope(progress, 0.22, 0.36);
+        const slam = strikeEnvelope(progress, 0.26, 0.44);
+        out.chestPitch += -0.08 * wind + 0.24 * slam;
+        out.headPitch += -0.06 * wind + 0.18 * slam;
+        out.leftArmX += 0.04 * wind - 0.06 * slam;
+        out.leftForearmY += 0.05 * slam;
+        out.leftHandPitch += 0.04 * slam;
+        out.rightArmX += 0.48 * wind + 0.24 * slam;
+        out.rightArmZ += -0.14 * slam;
+        out.rightForearmX += 0.52 * wind - 0.34 * slam;
+        out.rightHandPitch += 0.30 * wind - 0.36 * slam;
+        return true;
+      }
+
+      case CharacterMotionState.REORGANIZE_FAN: {
+        const env = bellEnvelope(progress, 0.20, 0.76);
+        const fiddle = Math.sin(pt * 7.8) * env;
+        out.chestPitch += 0.055 * env;
+        out.headPitch += 0.16 * env;
+        out.headYaw += 0.085 * env;
+        out.leftArmX += 0.10 * env;
+        out.leftForearmY += -0.12 * env + fiddle * 0.085;
+        out.leftHandPitch += -0.10 * env + Math.cos(pt * 7.8) * 0.065 * env;
+        out.rightArmX += 0.26 * env;
+        out.rightArmZ += -0.30 * env;
+        out.rightForearmX += 0.30 * env;
+        out.rightHandPitch += Math.sin(pt * 9.2) * 0.12 * env;
+        return true;
+      }
+
+      case CharacterMotionState.LOOK_OWN_CARDS: {
+        const env = bellEnvelope(progress, 0.22, 0.74);
+        out.chestPitch += 0.06 * env;
+        out.headPitch += 0.21 * env;
+        out.headYaw += 0.10 * env;
+        out.leftArmX += 0.11 * env;
+        out.leftForearmY += -0.18 * env;
+        out.leftHandPitch += -0.14 * env;
+        out.rightArmX += 0.06 * env;
+        out.rightHandPitch += 0.05 * env;
+        return true;
+      }
+
+      case CharacterMotionState.DISCARD_FOLD: {
+        const env = bellEnvelope(progress, 0.20, 0.70);
+        out.chestPitch += 0.12 * env;
+        out.headPitch += 0.14 * env;
+        out.leftArmX += -0.08 * env;
+        out.leftForearmY += 0.12 * env;
+        out.leftHandPitch += 0.10 * env;
+        out.rightArmX += 0.28 * env;
+        out.rightArmZ += -0.14 * env;
+        out.rightForearmX += -0.18 * env;
+        out.rightHandPitch += -0.18 * env;
+        return true;
+      }
+
+      case CharacterMotionState.WIN_CELEBRATE: {
+        const env = bellEnvelope(progress, 0.20, 0.74);
+        out.chestPitch += -0.12 * env;
+        out.headPitch += (-0.10 + Math.sin(pt * 6.5) * 0.08) * env;
+        out.leftArmX += 0.06 * env;
+        out.rightArmX += 0.42 * env;
+        out.rightArmZ += 0.10 * env;
+        out.rightForearmX += 0.44 * env;
+        out.rightHandPitch += 0.16 * env;
+        return true;
+      }
+
+      case CharacterMotionState.LOSE_DISAPPOINT: {
+        const env = bellEnvelope(progress, 0.24, 0.74);
+        out.chestPitch += 0.14 * env;
+        out.headPitch += 0.18 * env;
+        out.headYaw += Math.sin(pt * 4.2) * 0.14 * env;
+        out.leftArmX += -0.07 * env;
+        out.leftHandPitch += 0.08 * env;
+        out.rightArmX += -0.08 * env;
+        out.rightForearmX += -0.12 * env;
+        out.rightHandPitch += -0.10 * env;
+        return true;
+      }
+
+      case CharacterMotionState.EMOTE_LAUGH: {
+        const env = bellEnvelope(progress, 0.18, 0.78);
+        const chuckle = Math.sin(pt * 14.0);
+        out.headPitch += (-0.15 - Math.abs(chuckle) * 0.11) * env;
+        out.chestPitch += (-0.13 - chuckle * 0.05) * env;
+        out.leftArmX += (0.04 + chuckle * 0.025) * env;
+        out.leftForearmY += chuckle * 0.045 * env;
+        out.leftHandPitch += -0.04 * env;
+        out.rightArmX += (0.24 + chuckle * 0.06) * env;
+        out.rightArmZ += 0.08 * env;
+        out.rightForearmX += (0.30 + chuckle * 0.08) * env;
+        out.rightHandPitch += 0.12 * env;
+        return true;
+      }
+
+      case CharacterMotionState.EMOTE_TABLE_SLAM: {
+        const wind = windupEnvelope(progress, 0.22, 0.36);
+        const slam = strikeEnvelope(progress, 0.26, 0.42);
+        out.chestPitch += -0.08 * wind + 0.25 * slam;
+        out.headPitch += -0.05 * wind + 0.14 * slam;
+        out.leftArmX += -0.06 * slam;
+        out.leftHandPitch += 0.05 * slam;
+        out.rightArmX += 0.46 * wind + 0.22 * slam;
+        out.rightArmZ += -0.10 * slam;
+        out.rightForearmX += 0.50 * wind - 0.34 * slam;
+        out.rightHandPitch += 0.26 * wind - 0.34 * slam;
+        return true;
+      }
+
+      case CharacterMotionState.EMOTE_IRONIC_APPLAUSE: {
+        const env = bellEnvelope(progress, 0.18, 0.80);
+        const clap = Math.sin(pt * 15.0) * env;
+        out.chestPitch += -0.05 * env;
+        out.headYaw += 0.12 * env;
+        out.leftArmX += 0.07 * env;
+        out.leftForearmY += clap * 0.06;
+        out.leftHandPitch += -0.05 * env;
+        out.rightArmX += 0.34 * env;
+        out.rightArmZ += -0.28 * env + clap * 0.14;
+        out.rightForearmX += 0.36 * env;
+        out.rightHandPitch += clap * 0.16;
+        return true;
+      }
+
+      case CharacterMotionState.EMOTE_RAISE_GLASS: {
+        const env = bellEnvelope(progress, 0.22, 0.74);
+        out.chestPitch += -0.08 * env;
+        out.headPitch += -0.12 * env;
+        out.headYaw += -0.05 * env;
+        out.leftArmX += 0.03 * env;
+        out.rightArmX += 0.46 * env;
+        out.rightArmZ += 0.12 * env;
+        out.rightForearmX += 0.42 * env;
+        out.rightHandPitch += 0.18 * env;
+        return true;
+      }
+
+      case CharacterMotionState.EMOTE_TIP_HAT: {
+        const env = bellEnvelope(progress, 0.22, 0.74);
+        out.headPitch += 0.12 * env;
+        out.headYaw += 0.10 * env;
+        out.leftArmX += -0.03 * env;
+        out.rightArmX += 0.54 * env;
+        out.rightArmZ += -0.10 * env;
+        out.rightForearmX += 0.56 * env;
+        out.rightHandPitch += -0.16 * env;
+        return true;
+      }
+
+      case CharacterMotionState.EMOTE_POINT_RIVAL: {
+        const env = bellEnvelope(progress, 0.18, 0.76);
+        const jab = Math.sin(pt * 10.0) * 0.04 * env;
+        out.chestPitch += 0.18 * env;
+        out.headPitch += -0.06 * env;
+        out.leftArmX += -0.04 * env;
+        out.rightArmX += 0.46 * env + jab;
+        out.rightArmZ += -0.14 * env;
+        out.rightForearmX += -0.14 * env;
+        out.rightHandPitch += -0.08 * env + jab * 1.4;
+        return true;
+      }
 
       default:
         return false;
