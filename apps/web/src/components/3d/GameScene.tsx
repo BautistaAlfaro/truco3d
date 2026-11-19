@@ -122,6 +122,9 @@ export const GameScene: React.FC = () => {
 
       <Canvas
         shadows
+        // On high-DPI phones DPR 3 would render 9x the device's CSS pixels.
+        // Cap to 1.5 while retaining native DPR on standard-density screens.
+        dpr={[1, 1.5]}
         camera={{ position: [0, 0.42, 1.06], fov: 54 }}
         className="w-full h-full"
       >
