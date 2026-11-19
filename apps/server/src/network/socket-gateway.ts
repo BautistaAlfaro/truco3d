@@ -16,6 +16,7 @@ import {
 } from "@liars-truco/shared";
 import { GameRoom } from "../domain/game-room.js";
 import { RoomManager } from "../domain/room-manager.js";
+import { GazeThrottle } from "../domain/gaze-throttle.js";
 
 interface SocketSession {
   roomId: string;
@@ -27,6 +28,7 @@ export class SocketGateway {
   private readonly io: SocketIOServer;
   private readonly roomManager: RoomManager;
   private readonly socketSessions: Map<string, SocketSession> = new Map();
+  private readonly gazeThrottle = new GazeThrottle();
 
   constructor(io: SocketIOServer, roomManager: RoomManager) {
     this.io = io;
@@ -398,6 +400,7 @@ export class SocketGateway {
         if (!session) return;
 
         const parsed = PlayerLookPayloadSchema.parse(payload);
+        if (!this.gazeThrottle.allow(session.playerId)) return;
         // Broadcast to all other players in the room so their avatars rotate heads
         socket.to(session.roomId).emit("player_look_changed", {
           playerId: session.playerId,
