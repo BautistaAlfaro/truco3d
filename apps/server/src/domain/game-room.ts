@@ -215,7 +215,8 @@ export class GameRoom {
     if (now - lastSignal < GameRoom.SIGNAL_COOLDOWN_MS) {
       throw new GameError(GameErrorCode.INVALID_SIGNAL, "Signal cooldown is active. Wait a few seconds.");
     }
-    this.signalTimestamps.set(senderPlayerId, now);
+    // Record the cooldown only once the signal can actually be delivered.
+    // A disconnected teammate must not consume the sender's 3-second window.
 
     // Find teammate (same team, different id)
     const teammate = this.players.find(
@@ -224,6 +225,7 @@ export class GameRoom {
     if (!teammate) {
       throw new GameError(GameErrorCode.INVALID_SIGNAL, "No active teammate connected to receive signal");
     }
+    this.signalTimestamps.set(senderPlayerId, now);
 
     return {
       teammateSocketId: teammate.socketId,
