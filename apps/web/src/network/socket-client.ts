@@ -1,7 +1,10 @@
+import { HapticGate } from "../lib/touch-gameplay";
 import { io, Socket } from "socket.io-client";
+import { getConfirmActiveLeave, requestLeaveConfirmation } from "../lib/leave-confirmation";
 import { createActionId } from "./action-id";
 import { buildResumeSession } from "./resume-session";
 import {
+  InvitedSpectatorSeat,
   BotSkillTier,
   ChatMessageEvent,
   EnvidoCall,
@@ -15,6 +18,7 @@ import {
   RematchVoteSnapshot,
   SpectatorRosterSnapshot,
   RematchVoteResponse,
+  LeaveRoomResponse,
   SignalType,
   TeammateSignalEvent,
   TournamentBracket,
@@ -88,6 +92,7 @@ export type SignalResponse =
 
 type GameActionEventName =
   | "play_card"
+  | "call_flor" | "pass_flor" | "call_contraflor" | "call_contraflor_al_resto"
   | "call_envido"
   | "call_real_envido"
   | "call_falta_envido"
@@ -129,6 +134,9 @@ export const formatTrucoCall = (call?: TrucoCall | string): string => {
 
 class SocketClient {
   private socket: Socket | null = null;
+  private readonly hapticGate = new HapticGate();
+  private matchmakingToken: string | undefined;
+  private pendingSearch: { searchId: string; finish: (session?: RoomSessionResponse, error?: string) => void } | null = null;
   private readonly serverUrl: string;
   private readonly signalTimers: Set<ReturnType<typeof setTimeout>> = new Set();
   private readonly emoteTimers: Set<ReturnType<typeof setTimeout>> = new Set();
@@ -173,6 +181,20 @@ class SocketClient {
 
   private handleDomainEvent(event: GameDomainEvent): void {
     const store = useGameStore.getState();
+    if (event.type === "TRUCO_CALLED" || event.type === "ENVIDO_CALLED") {
+      const state = store.gameState;
+      const key = `${store.roomId}:${store.rematchVote?.matchGeneration ?? 0}:${state?.roundNumber}:${event.type}:${event.callerPlayerId}:${event.call}`;
+      const nav = typeof navigator === "undefined" ? null : navigator;
+      this.hapticGate.deliver(key, {
+        enabled: store.accessibilitySettings.touchHaptics,
+        reduced: store.accessibilitySettings.reduceEffects,
+        coarse: typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
+        visible: typeof document !== "undefined" && document.visibilityState === "visible",
+        activated: nav?.userActivation?.hasBeenActive ?? false,
+        seated: !!state?.players.some(player => player.id === store.playerId),
+        vibrate: typeof nav?.vibrate === "function" ? duration => nav.vibrate(duration) : undefined
+      });
+    }
     const gamePlayers = store.gameState?.players || [];
     const lobbyPlayers = store.lobbyInfo?.players || [];
 
@@ -185,6 +207,10 @@ class SocketClient {
 
     let logText: string | null = null;
     switch (event.type) {
+      case "FLOR_DECLARED": logText=`[FLOR] ${getPlayerName(event.playerId)}: ${event.hasFlor?"Flor":"sin Flor"}.`;break;
+      case "FLOR_CALLED": logText=`[FLOR] ${getPlayerName(event.callerPlayerId)}: ${event.call.replaceAll("_"," ")}.`;break;
+      case "FLOR_RESOLVED": logText=`[FLOR] ${event.points} puntos para ${store.gameState?.teams.find(team=>team.id===event.winnerTeamId)?.name ?? event.winnerTeamId}${event.declined?" (achico)":""}.`;break;
+
       case "CARD_PLAYED": {
         const pName = getPlayerName(event.playerId);
         logText = `[MESA] ${pName} jugó ${event.card.value} de ${event.card.suit.toLowerCase()}.`;
@@ -438,13 +464,14 @@ class SocketClient {
   public async createRoom(
     displayName: string,
     targetScore: 15 | 30 = 15,
-    mode: "1V1" | "2V2" = "1V1"
+    mode: "1V1" | "2V2" = "1V1",
+    withFlor = false
   ): Promise<RoomSessionResponse> {
     const s = this.connect();
     return new Promise((resolve, reject) => {
       s.emit(
         "create_room",
-        { displayName, targetScore, mode },
+        { displayName, targetScore, mode, ...(withFlor?{withFlor:true}:{}) },
         (res: RoomSessionResponse) => {
           if (res.success) {
             savePersistedSession({
@@ -555,30 +582,55 @@ class SocketClient {
     targetScore: 15 | 30 = 15,
     mode: "1V1" | "2V2" = "1V1"
   ): Promise<RoomSessionResponse> {
+    if (this.pendingSearch) throw new Error("Ya hay una búsqueda activa.");
     const s = this.connect();
+    const searchId = createActionId();
     clearPersistedSession();
     return new Promise((resolve, reject) => {
-      s.emit(
-        "quick_match",
-        { displayName, targetScore, mode },
-        (res: RoomSessionResponse) => {
-          if (res.success) {
-            useGameStore.getState().setSession({
-              sessionToken: res.sessionToken,
-              playerId: res.playerId,
-              displayName,
-              roomId: res.roomId,
-              roomCode: res.code,
-              teamId: res.teamId,
-              seat: res.seat
-            });
-            resolve(res);
-          } else {
-            useGameStore.getState().setLastError(res.message);
-            reject(new Error(res.message));
-          }
-        }
-      );
+      const onFound = (event: { searchId: string; session: RoomSessionResponse }) => {
+        if (event.searchId === searchId) finish(event.session);
+      };
+      const onCancelled = (event: { searchId: string; message?: string }) => {
+        if (event.searchId === searchId) finish(undefined, event.message ?? "Búsqueda cancelada.");
+      };
+      const onDisconnect = () => finish(undefined, "La conexión se interrumpió durante la búsqueda.");
+      const finish = (session?: RoomSessionResponse, error?: string) => {
+        if (this.pendingSearch?.searchId !== searchId) return;
+        this.pendingSearch = null;
+        s.off("match_found", onFound); s.off("match_search_cancelled", onCancelled); s.off("disconnect", onDisconnect);
+        if (session?.success) {
+          this.matchmakingToken = session.sessionToken;
+          useGameStore.getState().setSession({ sessionToken: session.sessionToken, playerId: session.playerId, displayName, roomId: session.roomId, roomCode: session.code, teamId: session.teamId, seat: session.seat });
+          resolve(session);
+        } else reject(new Error(error ?? "No se pudo encontrar mesa."));
+      };
+      this.pendingSearch = { searchId, finish };
+      s.on("match_found", onFound); s.on("match_search_cancelled", onCancelled); s.on("disconnect", onDisconnect);
+      s.timeout(5000).emit("quick_match", { searchId, displayName, targetScore, mode, sessionToken: this.matchmakingToken ?? useGameStore.getState().sessionToken ?? undefined }, (error: Error | null, response: { success: boolean; status?: string; sessionToken?: string; session?: RoomSessionResponse; message?: string }) => {
+        if (this.pendingSearch?.searchId !== searchId) return;
+        if (error) { s.disconnect(); finish(undefined, "No se pudo confirmar la búsqueda."); return; }
+        if (!response?.success) { finish(undefined, response?.message); return; }
+        if (response.status === "matched") { finish(response.session); return; }
+        if (response.status === "cancelled") { finish(undefined, "Búsqueda cancelada."); return; }
+        this.matchmakingToken = response.sessionToken;
+      });
+    });
+  }
+
+  public async cancelQuickMatch(): Promise<void> {
+    const pending = this.pendingSearch;
+    if (!pending || !this.socket) return;
+    const socket = this.socket;
+    await new Promise<void>(resolve => {
+      socket.timeout(5000).emit("cancel_match_search", { searchId: pending.searchId }, (error: Error | null, response: { success: boolean; status?: string; session?: RoomSessionResponse; message?: string }) => {
+        if (this.pendingSearch?.searchId !== pending.searchId) { resolve(); return; }
+        if (error || !response?.success) {
+          // Unknown settlement must not leave a live socket that can silently acquire a seat.
+          socket.disconnect(); pending.finish(undefined, response?.message ?? "No se pudo confirmar la cancelación.");
+        } else if (response.status === "matched") pending.finish(response.session);
+        else pending.finish(undefined, "Búsqueda cancelada.");
+        resolve();
+      });
     });
   }
 
@@ -723,7 +775,8 @@ class SocketClient {
 
   public async sendAction(
     eventName:
-      | "call_envido"
+      | "call_flor" | "pass_flor" | "call_contraflor" | "call_contraflor_al_resto"
+  | "call_envido"
       | "call_real_envido"
       | "call_falta_envido"
       | "call_truco"
@@ -829,15 +882,24 @@ class SocketClient {
     });
   }
 
-  public async joinAsSpectator(roomId: string, displayName: string, isResume = false): Promise<void> {
+  public async createSpectatorInvitation(): Promise<{roomId:string;invitationToken:string;expiresAt:number;seat:InvitedSpectatorSeat}> {
+    const snapshot=useGameStore.getState().rematchVote;
+    if(!snapshot)throw new Error("La partida aún no está sincronizada.");
+    const socket=this.connect();
+    return new Promise((resolve,reject)=>socket.timeout(COMMAND_ACK_TIMEOUT_MS).emit("create_spectator_invite",{actionId:createActionId(),matchGeneration:snapshot.matchGeneration},(error:Error|null,result:{success:boolean;roomId:string;invitationToken:string;expiresAt:number;seat:InvitedSpectatorSeat;message?:string})=>{
+      if(error || !result?.success)reject(new Error(result?.message ?? "No se recibió la invitación."));else resolve(result);
+    }));
+  }
+
+  public async joinAsSpectator(roomId: string, displayName: string, isResume = false, invitationToken?: string): Promise<void> {
     const expectedResume = isResume ? useGameStore.getState().spectatorSession : null;
     if (!isResume) clearPersistedSession();
     const s = this.connect();
     return new Promise((resolve, reject) => {
       s.timeout(COMMAND_ACK_TIMEOUT_MS).emit(
         "join_as_spectator",
-        { roomId, displayName },
-        (error: Error | null, res: { success: boolean; roomId?: string; code?: string; spectatorId?: string; message?: string }) => {
+        { roomId, displayName, invitationToken, spectatorSessionToken: expectedResume?.sessionToken },
+        (error: Error | null, res: { success: boolean; roomId?: string; code?: string; spectatorId?: string; invitedSeat?: InvitedSpectatorSeat; spectatorSessionToken?: string; message?: string }) => {
           if (isResume && useGameStore.getState().spectatorSession !== expectedResume) { resolve(); return; }
           if (error) { reject(new Error("No se recibió la confirmación para mirar la mesa.")); return; }
           if (res?.success && res.code) {
@@ -851,7 +913,7 @@ class SocketClient {
               teamId: "team_a",
               seat: 0
             });
-            useGameStore.getState().setSpectatorSession({ roomId: res.roomId || roomId, displayName });
+            useGameStore.getState().setSpectatorSession({ roomId: res.roomId || roomId, displayName, seat: res.invitedSeat, sessionToken: res.spectatorSessionToken });
             resolve();
           } else {
             reject(new Error(res?.message || "No se pudo entrar como espectador"));
@@ -861,18 +923,31 @@ class SocketClient {
     });
   }
 
-  public async leaveRoom(): Promise<void> {
-    useGameStore.getState().setSpectatorSession(null);
-    clearPersistedSession();
-    if (this.socket && this.socket.connected) {
-      await new Promise<void>((resolve) => {
-        this.socket!.timeout(2500).emit("leave_room", () => resolve());
-      });
+  public async leaveRoom(): Promise<boolean> {
+    const initial = useGameStore.getState();
+    if (!initial.roomId) return true;
+    const isSeated = !!initial.playerId && !!initial.gameState?.players.some(player => player.id === initial.playerId);
+    if (isSeated && initial.gameState?.phase === "PLAYING_HAND" && getConfirmActiveLeave()) {
+      if (!await requestLeaveConfirmation()) return false;
     }
+    const current = useGameStore.getState();
+    if (current.roomId !== initial.roomId || current.playerId !== initial.playerId) return false;
+    if (!this.socket?.connected) throw new Error("Esperá a reconectar antes de salir de la mesa.");
+    const payload = { actionId: createActionId(), roomId: current.roomId, matchGeneration: current.rematchVote?.matchGeneration };
+    await new Promise<void>((resolve, reject) => {
+      this.socket!.timeout(8000).emit("leave_room", payload, (error: Error | null, response: LeaveRoomResponse) => {
+        if (error) reject(new Error("No se recibió la confirmación de salida. Intentá nuevamente."));
+        else if (!response?.success) reject(new Error(response?.message || "No se pudo salir de la mesa."));
+        else resolve();
+      });
+    });
+    clearPersistedSession();
     useGameStore.getState().resetGame();
+    return true;
   }
 
   public disconnect(): void {
+    this.pendingSearch?.finish(undefined, "La búsqueda se interrumpió al desconectar.");
     this.clearActiveTimers();
     useGameStore.getState().setPendingActionId(null);
     if (this.socket) {

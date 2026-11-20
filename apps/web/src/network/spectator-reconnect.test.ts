@@ -32,16 +32,36 @@ describe("LT103 spectator transport recovery", () => {
     const removed = new Promise<void>(resolve => raw.on("spectators_updated", snapshot => { if (snapshot.spectators.length === 0) resolve(); }));
     transport.io.engine.close();
     await removed;
-    await vi.waitFor(() => expect(room.spectators).toHaveLength(1), { timeout: 6000 });
-    expect(useGameStore.getState().playerId).not.toBe(oldId);
-    expect(useGameStore.getState().spectatorRoster?.spectators).toHaveLength(1);
-    expect(useGameStore.getState().gameState?.myHand).toEqual([]);
+    // Server registration precedes delivery of the rejoin ACK and snapshots.
+    await vi.waitFor(() => {
+      expect(room.spectators).toHaveLength(1);
+      const recovered = useGameStore.getState();
+      expect(recovered.playerId).not.toBe(oldId);
+      expect(recovered.playerId).toBe(room.spectators[0].id);
+      expect(recovered.spectatorRoster?.spectators).toEqual([{ id: recovered.playerId, displayName: "Observer" }]);
+      expect(recovered.gameState?.roomId).toBe(created.roomId);
+      expect(recovered.gameState?.myHand).toEqual([]);
+    }, { timeout: 6000 });
     room.status = "FINISHED";
     transport.io.engine.close();
     await vi.waitFor(() => expect(useGameStore.getState().roomId).toBeNull(), { timeout: 6000 });
     expect(useGameStore.getState().gameState).toBeNull();
     expect(useGameStore.getState().lastError).toContain("no está en partida");
   }, 16000);
+  it("restores invited fixed-seat metadata through genuine transport loss and locks player look/POV setters", async () => {
+    const room=server.roomManager.createRoom({mode:"2V2",targetScore:15});
+    for(let index=0;index<4;index++)room.addPlayer(`guest-p${index}`,`P${index}`,`fake-${index}`,`token-${index}`);
+    room.startGame();const invitation=room.createSpectatorInvitation("guest-p2","fake-2",globalThis.crypto.randomUUID(),0);
+    await client.joinAsSpectator(room.roomId,"Invited",false,invitation.invitationToken);
+    await vi.waitFor(()=>expect(useGameStore.getState().spectatorSession?.seat).toEqual(invitation.seat));
+    const previous=useGameStore.getState().spectatorSession!;const oldId=useGameStore.getState().playerId;
+    const originalPov=useGameStore.getState().activePov;const originalLook=useGameStore.getState().currentLook;
+    useGameStore.getState().setActivePov(originalPov===1?3:1);useGameStore.getState().setCurrentLook({row:2,col:0});
+    expect(useGameStore.getState().activePov).toBe(originalPov);expect(useGameStore.getState().currentLook).toEqual(originalLook);
+    const transport=client.connect();transport.io.engine.close();
+    await vi.waitFor(()=>{expect(useGameStore.getState().playerId).not.toBe(oldId);expect(useGameStore.getState().spectatorSession).toEqual(previous);expect(room.spectators).toHaveLength(1);expect(useGameStore.getState().gameState?.myHand).toEqual([]);},{timeout:6000});
+    await client.leaveRoom();expect(room.invitedSpectatorSeats.size).toBe(0);
+  },12000);
   it("clears stale spectator state when a deleted table rejects recovery", async () => {
     const room = server.roomManager.createRoom({ mode: "1V1", targetScore: 15 });
     room.addPlayer("a", "A", "fake-a", "token-a");

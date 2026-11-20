@@ -1,5 +1,7 @@
 "use client";
 
+import { shouldIgnoreGameShortcut } from "../../lib/game-shortcuts";
+
 import React, { useEffect, useCallback, useRef, useState } from "react";
 import { Check, Eye, Flag, Smile, X } from "lucide-react";
 import {
@@ -67,7 +69,7 @@ export const ActionPanel: React.FC = () => {
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat) return;
+      if (shouldIgnoreGameShortcut(e)) return;
 
       if (
         document.activeElement instanceof HTMLInputElement ||

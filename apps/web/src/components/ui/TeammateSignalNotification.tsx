@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { SignalType } from "@liars-truco/shared";
 import { useGameStore } from "../../store/game-store";
+import { canShowPrivateSignal } from "../../lib/card-accessibility";
 import { audioManager } from "../../presentation/AudioManager";
 
 interface SignalMeta {
@@ -111,14 +112,18 @@ const SIGNAL_META: Record<SignalType, SignalMeta> = {
 
 export const TeammateSignalNotification: React.FC = () => {
   const signal = useGameStore((s) => s.activeTeammateSignal);
+  const gameState = useGameStore(state => state.gameState);
+  const playerId = useGameStore(state => state.playerId);
+  const settings = useGameStore(state => state.accessibilitySettings);
+  const eligible = canShowPrivateSignal(gameState, playerId, signal);
 
   useEffect(() => {
-    if (signal) {
+    if (signal && eligible) {
       audioManager.playSignalReceived();
     }
-  }, [signal]);
+  }, [signal, eligible]);
 
-  if (!signal) return null;
+  if (!signal || !eligible) return null;
 
   const meta = SIGNAL_META[signal.signal];
 
@@ -126,9 +131,13 @@ export const TeammateSignalNotification: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-4 right-[308px] z-40 pointer-events-none transition-all duration-300"
+      className={`fixed top-16 right-3 md:top-4 md:right-[308px] z-40 max-w-[calc(100vw-1.5rem)] pointer-events-none ${settings.reduceEffects ? "" : "transition-opacity duration-300"}`}
     >
-      <div className="pulperia-baize-surface rounded-xl px-4 py-3 flex items-center gap-3 text-[#f3e6cc]">
+      <div className={settings.highContrastCards ? "rounded-xl border-2 border-white bg-black px-3 py-2 text-white" : "pulperia-baize-surface rounded-xl px-4 py-3 flex items-center gap-3 text-[#f3e6cc]"}>
+        {settings.highContrastCards ? <div className="text-sm leading-snug">
+          <p className="font-bold">Seña privada · {signal.senderDisplayName}</p>
+          <p>{meta?.cardMeaning ?? signal.signal}</p>
+        </div> : <>
         <div className="w-10 h-10 rounded-lg bg-[#1a0f0a] border border-[#c59b4f]/60 flex items-center justify-center shrink-0 shadow-inner">
           {meta ? meta.renderIcon() : null}
         </div>
@@ -154,6 +163,7 @@ export const TeammateSignalNotification: React.FC = () => {
             )}
           </div>
         </div>
+        </>}
       </div>
     </div>
   );

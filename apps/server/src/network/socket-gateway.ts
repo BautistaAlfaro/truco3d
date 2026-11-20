@@ -2,7 +2,9 @@ import crypto from "node:crypto";
 import { Server as SocketIOServer, Socket } from "socket.io";
 import {
   BaseActionPayloadSchema,
+  CancelMatchSearchPayloadSchema,
   CreateDemoRoomPayloadSchema,
+  CreateSpectatorInvitePayloadSchema,
   CreateRoomPayloadSchema,
   CreateTournamentPayloadSchema,
   GameActionResponse,
@@ -10,6 +12,8 @@ import {
   GameErrorCode,
   JoinAsSpectatorPayloadSchema,
   JoinRoomPayloadSchema,
+  LeaveRoomPayloadSchema,
+  LeaveRoomResponse,
   JoinTournamentPayloadSchema,
   pickRandomBotProfiles,
   PlayCardPayloadSchema,
@@ -23,9 +27,10 @@ import {
   SendSignalPayloadSchema,
   SignalType
 } from "@liars-truco/shared";
-import { createPerfectDemoHand } from "../domain/demo-bot-policy.js";
+import { createPerfectDemoDeal } from "../domain/demo-bot-policy.js";
 import { GameRoom } from "../domain/game-room.js";
 import { ORIGINAL_BOT_CAST } from "../domain/original-bot-cast.js";
+import { MatchQueue, SessionRatings, SearchTicket } from "../domain/matchmaking.js";
 import { RoomManager } from "../domain/room-manager.js";
 import { TournamentManager } from "../domain/tournament-manager.js";
 import { ChatCooldown } from "../domain/chat-cooldown.js";
@@ -38,6 +43,10 @@ interface SocketSession {
 }
 
 export class SocketGateway {
+  private readonly searches = new MatchQueue();
+  private readonly sessionRatings: SessionRatings;
+  private readonly searchResults = new Map<string, Map<string, { status: "cancelled" | "matched"; session?: Record<string, unknown> }>>();
+  private searchTimer: NodeJS.Timeout | null = null;
   private readonly io: SocketIOServer;
   private readonly roomManager: RoomManager;
   private readonly tournamentManager = new TournamentManager();
@@ -49,7 +58,72 @@ export class SocketGateway {
   constructor(io: SocketIOServer, roomManager: RoomManager) {
     this.io = io;
     this.roomManager = roomManager;
+    this.sessionRatings = new SessionRatings({ protectedTokens: () => new Set([...this.roomManager.retainedSessionTokens(), ...this.searches.values().map(ticket => ticket.token)]) });
+    this.roomManager.onRoomDestroyed(room => this.sessionRatings.disposeRoom(room));
     this.registerHandlers();
+  }
+
+  private rememberSearch(socketId: string, searchId: string, result: { status: "cancelled" | "matched"; session?: Record<string, unknown> }): void {
+    let results = this.searchResults.get(socketId);
+    if (!results) { results = new Map(); this.searchResults.set(socketId, results); }
+    results.set(searchId, result);
+    while (results.size > 16) results.delete(results.keys().next().value!);
+  }
+
+  private stopEmptySearchTimer(): void {
+    if (this.searches.size === 0 && this.searchTimer) { clearTimeout(this.searchTimer); this.searchTimer = null; }
+  }
+
+  private cancelQueuedSearch(socketId: string): void {
+    const ticket = this.searches.values().find(t => t.socketId === socketId);
+    if (!ticket) return;
+    this.searches.cancel(socketId);
+    this.rememberSearch(socketId, ticket.searchId, { status: "cancelled" });
+    this.io.to(socketId).emit("match_search_cancelled", { searchId: ticket.searchId });
+    this.stopEmptySearchTimer();
+  }
+
+  private scheduleSearch(): void {
+    if (this.searchTimer || this.searches.size === 0) return;
+    this.searchTimer = setTimeout(() => {
+      this.searchTimer = null;
+      for (const ticket of this.searches.values()) {
+        if (Date.now() - ticket.startedAt >= 120000 || !this.io.sockets.sockets.get(ticket.socketId)?.connected || this.socketSessions.has(ticket.socketId) || this.spectatorRooms.has(ticket.socketId)) this.cancelQueuedSearch(ticket.socketId);
+      }
+      let group: SearchTicket[] | null;
+      while ((group = this.searches.next(Date.now()))) this.seatSearchGroup(group);
+      this.scheduleSearch();
+    }, 250);
+    this.searchTimer.unref();
+  }
+
+  private seatSearchGroup(group: SearchTicket[]): void {
+    // No await between membership validation and all seat allocations: one event-loop transaction.
+    if (group.some(t => !this.io.sockets.sockets.get(t.socketId)?.connected || this.socketSessions.has(t.socketId) || this.spectatorRooms.has(t.socketId))) return;
+    let room: GameRoom | null = null;
+    try {
+      room = this.roomManager.createRoom({ mode: group[0].mode, targetScore: group[0].targetScore });
+      const sessions = group.map(ticket => {
+        const socket = this.io.sockets.sockets.get(ticket.socketId)!;
+        const player = room!.addPlayer(`p_${crypto.randomUUID().substring(0, 8)}`, ticket.displayName, socket.id, ticket.token);
+        const session = { success: true, roomId: room!.roomId, code: room!.code, playerId: player.id, sessionToken: ticket.token, teamId: player.teamId, seat: player.seat, created: true };
+        return { ticket, socket, player, session };
+      });
+      for (const { ticket, socket, player, session } of sessions) {
+        this.cancelQueuedSearch(socket.id);
+        this.socketSessions.set(socket.id, { roomId: room.roomId, playerId: player.id, sessionToken: ticket.token });
+        socket.join(room.roomId);
+        this.rememberSearch(socket.id, ticket.searchId, { status: "matched", session });
+        socket.emit("match_found", { searchId: ticket.searchId, session });
+      }
+      this.broadcastLobbyUpdate(room);
+    } catch (error) {
+      if (room) this.roomManager.destroyRoom(room.roomId);
+      for (const ticket of group) {
+        this.rememberSearch(ticket.socketId, ticket.searchId, { status: "cancelled" });
+        this.io.to(ticket.socketId).emit("match_search_cancelled", { searchId: ticket.searchId, message: error instanceof Error ? error.message : "No se pudo encontrar mesa." });
+      }
+    }
   }
 
   private registerHandlers(): void {
@@ -70,7 +144,8 @@ export class SocketGateway {
         const room = this.roomManager.createRoom(
           {
             targetScore: parsed.targetScore,
-            mode: parsed.mode
+            mode: parsed.mode,
+            ...(parsed.withFlor ? {withFlor:true} : {})
           },
           "STANDARD",
           parsed.turnTimeoutMs ?? 0
@@ -80,6 +155,7 @@ export class SocketGateway {
         const sessionToken = crypto.randomUUID();
 
         const player = room.addPlayer(playerId, parsed.displayName, socket.id, sessionToken);
+        this.cancelQueuedSearch(socket.id);
         this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
         socket.join(room.roomId);
 
@@ -112,7 +188,8 @@ export class SocketGateway {
         const is2v2 = parsed.mode === "2V2";
         const room = this.roomManager.createRoom({
           targetScore: parsed.targetScore,
-          mode: is2v2 ? "2V2" : "1V1"
+          mode: is2v2 ? "2V2" : "1V1",
+          ...(parsed.withFlor ? {withFlor:true} : {})
         });
 
         createdRoomId = room.roomId;
@@ -155,6 +232,7 @@ export class SocketGateway {
           );
         }
 
+        this.cancelQueuedSearch(socket.id);
         this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
         socket.join(room.roomId);
 
@@ -177,10 +255,10 @@ export class SocketGateway {
 
         // Report success only after match setup is complete.
         const { events } = room.startGame();
-        this.io.to(room.roomId).emit("game_started", { events });
-        this.broadcastGameState(room);
         createdRoomId = null;
         if (ack) ack(response);
+        this.io.to(room.roomId).emit("game_started", { events });
+        this.broadcastGameState(room);
       } catch (err: any) {
         if (createdRoomId) {
           this.roomManager.destroyRoom(createdRoomId);
@@ -213,6 +291,7 @@ export class SocketGateway {
         // Seat 3: Team B (Rival 2)
         room.addBotPlayer("bot_demo_turca", "La Turca");
 
+        this.cancelQueuedSearch(socket.id);
         this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
         socket.join(room.roomId);
 
@@ -230,9 +309,7 @@ export class SocketGateway {
         if (ack) ack(response);
 
         const { events } = room.startGame({
-          seededHands: {
-            [human.id]: createPerfectDemoHand()
-          }
+          seededHands: createPerfectDemoDeal(human.id, room.botPlayers.map(bot => bot.id))
         });
         this.io.to(room.roomId).emit("game_started", { events });
         this.broadcastGameState(room);
@@ -250,12 +327,27 @@ export class SocketGateway {
 
     // 1.4 Quick Matchmaking (LT-076)
     socket.on("quick_match", async (payload: unknown, ack?: (res: any) => void) => {
-      if (this.socketSessions.has(socket.id)) {
-        if (ack) ack({ success: false, message: "Ya estás conectado a una sala. Desconectate para cambiar de mesa." });
-        return;
-      }
       try {
         const parsed = QuickMatchPayloadSchema.parse(payload);
+        const previous = parsed.searchId ? this.searchResults.get(socket.id)?.get(parsed.searchId) : undefined;
+        if (previous) { ack?.({ success: true, searchId: parsed.searchId, ...previous }); return; }
+        if (this.socketSessions.has(socket.id) || this.spectatorRooms.has(socket.id)) throw new Error("Salí de tu mesa antes de buscar otra.");
+        if (parsed.searchId) {
+          const waiting = this.searches.values().find(ticket => ticket.socketId === socket.id);
+          if (waiting?.searchId === parsed.searchId) {
+            ack?.({ success: true, status: "waiting", searchId: waiting.searchId, sessionToken: waiting.token, rating: waiting.rating, provisional: true });
+            return;
+          }
+          const token = parsed.sessionToken && this.sessionRatings.trusted(parsed.sessionToken)
+            ? parsed.sessionToken : crypto.randomUUID();
+          if (this.roomManager.connectedSessionRoom(token)) throw new Error("Esta sesión ya está sentada en otra mesa.");
+          if (!this.sessionRatings.issue(token)) throw new Error("La cola está llena. Intentá más tarde.");
+          this.searches.add({ searchId: parsed.searchId, socketId: socket.id, token, displayName: parsed.displayName, mode: parsed.mode, targetScore: parsed.targetScore, rating: this.sessionRatings.get(token), startedAt: Date.now() });
+          ack?.({ success: true, status: "waiting", searchId: parsed.searchId, sessionToken: token, rating: this.sessionRatings.get(token), provisional: true });
+          this.scheduleSearch();
+          return;
+        }
+
         let room = this.roomManager.findQuickMatchRoom(parsed.mode, parsed.targetScore);
         let isNewRoom = false;
         if (!room) {
@@ -270,6 +362,7 @@ export class SocketGateway {
         const sessionToken = crypto.randomUUID();
         const player = room.addPlayer(playerId, parsed.displayName, socket.id, sessionToken);
 
+        this.cancelQueuedSearch(socket.id);
         this.socketSessions.set(socket.id, { roomId: room.roomId, playerId, sessionToken });
         socket.join(room.roomId);
         this.roomManager.resetRoomInactivityTimer(room.roomId);
@@ -290,6 +383,18 @@ export class SocketGateway {
       } catch (err: any) {
         if (ack) ack({ success: false, message: err.message });
       }
+    });
+
+    socket.on("cancel_match_search", (payload: unknown, ack?: (result: unknown) => void) => {
+      try {
+        const { searchId } = CancelMatchSearchPayloadSchema.parse(payload);
+        const previous = this.searchResults.get(socket.id)?.get(searchId);
+        if (previous) { ack?.({ success: true, searchId, ...previous }); return; }
+        this.searches.cancel(socket.id, searchId);
+        this.rememberSearch(socket.id, searchId, { status: "cancelled" });
+        this.stopEmptySearchTimer();
+        ack?.({ success: true, searchId, status: "cancelled" });
+      } catch (error) { ack?.({ success: false, message: error instanceof Error ? error.message : "Búsqueda inválida." }); }
     });
 
     // 1.5 Instant Rematch in Same Room (LT-077)
@@ -336,6 +441,12 @@ export class SocketGateway {
         let player;
         let sessionToken = parsed.sessionToken;
 
+        if (sessionToken) {
+          const activeRoom = this.roomManager.connectedSessionRoom(sessionToken);
+          if (activeRoom && activeRoom !== room.roomId) throw new Error("Esta sesión ya está sentada en otra mesa.");
+          for (const ticket of this.searches.values()) if (ticket.token === sessionToken) this.cancelQueuedSearch(ticket.socketId);
+        }
+
         // Check if reconnecting with existing session token
         if (sessionToken && room.players.some(p => p.sessionToken === sessionToken)) {
           const prior = room.players.find(p => p.sessionToken === sessionToken)!;
@@ -357,6 +468,7 @@ export class SocketGateway {
           player = room.addPlayer(playerId, parsed.displayName, socket.id, sessionToken);
         }
 
+        this.cancelQueuedSearch(socket.id);
         this.socketSessions.set(socket.id, { roomId: room.roomId, playerId: player.id, sessionToken });
         socket.join(room.roomId);
         this.roomManager.resetRoomInactivityTimer(room.roomId);
@@ -428,6 +540,17 @@ export class SocketGateway {
         return parsed.actionId;
       });
     });
+
+    for(const [event,type] of [["call_flor","CALL_FLOR"],["pass_flor","PASS_FLOR"],["call_contraflor","CALL_CONTRAFLOR"],["call_contraflor_al_resto","CALL_CONTRAFLOR_AL_RESTO"]] as const) {
+      socket.on(event,async(payload:unknown,ack?:(response:GameActionResponse)=>void)=>{
+        await this.handleGameAction(socket,ack,async(room,session)=>{
+          const parsed=BaseActionPayloadSchema.parse(payload);room.checkAndRegisterActionId(parsed.actionId);
+          const {events}=room.executeGameCommand({type,playerId:session.playerId,actionId:parsed.actionId});
+          for(const event of events)this.io.to(room.roomId).emit("domain_event",event);
+          return parsed.actionId;
+        });
+      });
+    }
 
     // 5. Calls & Responses
     socket.on("call_envido", async (payload: unknown, ack?: (res: GameActionResponse) => void) => {
@@ -575,29 +698,21 @@ export class SocketGateway {
     });
 
     // 6. Signals (2v2 Private Teammate Routing)
-    socket.on("send_signal", (payload: unknown, ack?: (res: any) => void) => {
+    socket.on("send_signal", async (payload: unknown, ack?: (res: any) => void) => {
       try {
         const session = this.socketSessions.get(socket.id);
-        if (!session) return;
-
+        if (!session) throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "No seated session");
         const room = this.roomManager.findRoom(session.roomId);
-        if (!room) return;
-
+        if (!room) throw new GameError(GameErrorCode.ROOM_NOT_FOUND, "Room not found");
         const parsed = SendSignalPayloadSchema.parse(payload);
-        const { teammateSocketId, event } = room.handleSignal(session.playerId, parsed.signal);
-
-        // Emit strictly to teammate socket! Opponents never receive this packet.
+        const { teammateSocketId, event } = await room.enqueueCommand(() => {
+          if (this.socketSessions.get(socket.id) !== session || !room.players.some(player => player.id === session.playerId && player.socketId === socket.id && player.connected)) throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Seat session changed");
+          return room.handleSignal(session.playerId, parsed.signal);
+        });
         this.io.to(teammateSocketId).emit("teammate_signal", event);
-
-        if (ack) ack({ success: true });
-      } catch (err: any) {
-        if (ack) {
-          ack({
-            success: false,
-            code: err instanceof GameError ? err.code : GameErrorCode.INVALID_SIGNAL,
-            message: err.message
-          });
-        }
+        ack?.({ success: true });
+      } catch (error) {
+        ack?.({ success: false, code: error instanceof GameError ? error.code : GameErrorCode.INVALID_SIGNAL, message: error instanceof Error ? error.message : "Invalid signal" });
       }
     });
 
@@ -694,7 +809,18 @@ export class SocketGateway {
     });
 
     // 6.5 Spectator Mode (LT-082)
-    socket.on("join_as_spectator", (payload: unknown, ack?: (res: any) => void) => {
+    socket.on("create_spectator_invite", async (payload: unknown, ack?: (response: unknown) => void) => {
+      try {
+        const parsed = CreateSpectatorInvitePayloadSchema.parse(payload);
+        const session = this.socketSessions.get(socket.id);
+        const room = session && this.roomManager.findRoom(session.roomId);
+        if (!session || !room) throw new Error("No hay una sesión activa de jugador.");
+        const invitation = await room.enqueueCommand(() => room.createSpectatorInvitation(session.playerId, socket.id, parsed.actionId, parsed.matchGeneration));
+        ack?.({success:true,roomId:room.roomId,...invitation});
+      } catch (error) { ack?.({success:false,message:error instanceof Error ? error.message : "No se pudo invitar."}); }
+    });
+
+    socket.on("join_as_spectator", async (payload: unknown, ack?: (res: any) => void) => {
       if (this.socketSessions.has(socket.id)) {
         if (ack) ack({ success: false, message: "Ya estás sentado como jugador en una sala." });
         return;
@@ -710,17 +836,28 @@ export class SocketGateway {
           if (ack) ack({ success: false, message: "La mesa no está en partida." });
           return;
         }
-        const previousRoomId = this.spectatorRooms.get(socket.id);
-        if (previousRoomId && previousRoomId !== room.roomId) {
-          const previousRoom = this.roomManager.findRoom(previousRoomId);
-          previousRoom?.removeSpectatorBySocket(socket.id);
-          socket.leave(previousRoomId);
-          if (previousRoom) this.broadcastSpectators(previousRoom);
-        }
-        const spectator = room.addSpectator(`spec_${crypto.randomUUID().substring(0, 8)}`, parsed.displayName, socket.id);
+        const { invited, spectator } = await room.enqueueCommand(() => {
+          if (!socket.connected || this.socketSessions.has(socket.id) || this.roomManager.findRoom(room.roomId) !== room || room.status !== "PLAYING") throw new Error("La partida o tu sesión ya no están disponibles.");
+          if (parsed.invitationToken && parsed.spectatorSessionToken) throw new Error("Usá una invitación o una sesión, no ambas.");
+          const invited = parsed.spectatorSessionToken
+            ? room.invitedSpectatorSeats.resume(parsed.spectatorSessionToken, socket.id)
+            : parsed.invitationToken ? room.invitedSpectatorSeats.join(parsed.invitationToken, socket.id, parsed.displayName) : room.invitedSpectatorSeats.forSocket(socket.id);
+          const previousRoomId = this.spectatorRooms.get(socket.id);
+          if (previousRoomId && previousRoomId !== room.roomId) {
+            const previousRoom = this.roomManager.findRoom(previousRoomId);
+            previousRoom?.invitedSpectatorSeats.release(socket.id);previousRoom?.removeSpectatorBySocket(socket.id);
+            socket.leave(previousRoomId);if(previousRoom)this.broadcastSpectators(previousRoom);
+          }
+          if (invited && "previousSocketId" in invited && invited.previousSocketId && invited.previousSocketId !== socket.id) {
+            const previousId = invited.previousSocketId as string;
+            this.spectatorRooms.delete(previousId); room.removeSpectatorBySocket(previousId);
+            const previous = this.io.sockets.sockets.get(previousId); previous?.leave(room.roomId); previous?.disconnect(true);
+          }
+          const spectator = room.addSpectator(`spec_${crypto.randomUUID().substring(0, 8)}`, invited?.displayName ?? parsed.displayName, socket.id);
+          this.cancelQueuedSearch(socket.id);this.spectatorRooms.set(socket.id, room.roomId);socket.join(room.roomId);
+          return {invited,spectator};
+        });
         const spectatorId = spectator.id;
-        this.spectatorRooms.set(socket.id, room.roomId);
-        socket.join(room.roomId);
 
         if (ack) {
           ack({
@@ -728,6 +865,8 @@ export class SocketGateway {
             roomId: room.roomId,
             code: room.code,
             spectatorId,
+            invitedSeat: invited?.seat,
+            spectatorSessionToken: invited?.sessionToken,
             status: room.status
           });
         }
@@ -803,41 +942,57 @@ export class SocketGateway {
       if (ack) ack({ ok: true, ts: Date.now() });
     });
 
-    socket.on("leave_room", (ack?: (res: { success: boolean }) => void) => {
-      const specRoomId = this.spectatorRooms.get(socket.id);
-      if (specRoomId) {
-        this.spectatorRooms.delete(socket.id);
-        const specRoom = this.roomManager.findRoom(specRoomId);
-        specRoom?.removeSpectatorBySocket(socket.id);
-        if (specRoom) this.broadcastSpectators(specRoom);
-        socket.leave(specRoomId);
-      }
-
-      const session = this.socketSessions.get(socket.id);
-      if (session) {
-        const room = this.roomManager.findRoom(session.roomId);
-        this.socketSessions.delete(socket.id);
-        if (room) {
-          room.disconnectPlayer(socket.id);
-          socket.leave(room.roomId);
-          this.io.to(room.roomId).emit("player_disconnected", { playerId: session.playerId });
-          if (room.status === "LOBBY") {
-            this.broadcastLobbyUpdate(room);
-          } else {
-            this.broadcastGameState(room);
-          }
+    socket.on("leave_room", async (payloadOrAck: unknown, providedAck?: (res: LeaveRoomResponse) => void) => {
+      const legacy = typeof payloadOrAck === "function";
+      const ack = legacy ? payloadOrAck as (res: LeaveRoomResponse) => void : providedAck;
+      try {
+        const parsed = legacy ? null : LeaveRoomPayloadSchema.parse(payloadOrAck);
+        const specRoomId = this.spectatorRooms.get(socket.id);
+        if (specRoomId) {
+          if (parsed && parsed.roomId !== specRoomId) throw new Error("La solicitud no corresponde a tu mesa.");
+          this.spectatorRooms.delete(socket.id);
+          const room = this.roomManager.findRoom(specRoomId);
+          room?.invitedSpectatorSeats.release(socket.id);
+          room?.removeSpectatorBySocket(socket.id);
+          socket.leave(specRoomId);
+          if (room) this.broadcastSpectators(room);
+          ack?.({ success: true, abandonmentRegistered: false });
+          return;
         }
+        const session = this.socketSessions.get(socket.id);
+        if (!session) { ack?.({ success: true, abandonmentRegistered: false }); return; }
+        if (parsed && parsed.roomId !== session.roomId) throw new Error("La solicitud no corresponde a tu mesa.");
+        const room = this.roomManager.findRoom(session.roomId);
+        let abandonmentRegistered = false;
+        if (room) {
+          await room.enqueueCommand(() => {
+            if (this.socketSessions.get(socket.id) !== session) return;
+            if (!parsed && room.status !== "LOBBY") throw new Error("Actualizá el juego antes de abandonar la mesa.");
+            if (parsed && parsed.matchGeneration === undefined && room.status !== "LOBBY") throw new Error("La partida aún no está sincronizada.");
+            if (parsed?.matchGeneration !== undefined) abandonmentRegistered = room.registerAbandonment(session.playerId, socket.id, parsed.matchGeneration);
+            this.socketSessions.delete(socket.id);
+            room.disconnectPlayer(socket.id);
+            socket.leave(room.roomId);
+            this.io.to(room.roomId).emit("player_disconnected", { playerId: session.playerId });
+            if (room.status === "LOBBY") this.broadcastLobbyUpdate(room);
+            else this.broadcastGameState(room);
+          });
+        } else this.socketSessions.delete(socket.id);
+        ack?.({ success: true, abandonmentRegistered });
+      } catch (error) {
+        ack?.({ success: false, message: error instanceof Error ? error.message : "No se pudo salir de la mesa." });
       }
-
-      if (ack) ack({ success: true });
     });
 
     // 7. Disconnect
     socket.on("disconnect", () => {
+      this.cancelQueuedSearch(socket.id);
+      this.searchResults.delete(socket.id);
       const specRoomId = this.spectatorRooms.get(socket.id);
       if (specRoomId) {
         this.spectatorRooms.delete(socket.id);
         const specRoom = this.roomManager.findRoom(specRoomId);
+        specRoom?.invitedSpectatorSeats.disconnect(socket.id);
         specRoom?.removeSpectatorBySocket(socket.id);
         if (specRoom) this.broadcastSpectators(specRoom);
       }
@@ -950,6 +1105,14 @@ export class SocketGateway {
 
   private broadcastGameState(room: GameRoom): void {
     if (!room.engine) return;
+    const state = room.engine.getState();
+    if (state.phase === "MATCH_END" && state.winnerTeamId) {
+      const generation = room.getRematchVote().matchGeneration;
+      const teams = room.teams.map(team => room.players.filter(p => p.teamId === team.id).map(p => p.sessionToken));
+      const eligible = room.roomKind === "STANDARD" && room.botPlayers.length === 0 && room.players.length === room.getMaxPlayers() && !room.getAbandonments().some(a => a.matchGeneration === generation);
+      this.sessionRatings.complete(room, generation, teams, room.teams.findIndex(team => team.id === state.winnerTeamId), eligible);
+    }
+
     this.broadcastSpectators(room);
     this.io.to(room.roomId).emit("rematch_updated", room.getRematchVote());
 
@@ -984,6 +1147,11 @@ export class SocketGateway {
       }
       this.broadcastGameState(room);
     });
+
+    const emitBotSignal = (delivery: { teammateSocketId: string; event: import("@liars-truco/shared").TeammateSignalEvent }) => {
+      this.io.to(delivery.teammateSocketId).emit("teammate_signal", delivery.event);
+    };
+    for (const delivery of room.collectBotSignals(emitBotSignal)) emitBotSignal(delivery);
 
     // Trigger AI bot reactions for all bots in room
     for (const bot of room.botPlayers) {

@@ -1,3 +1,4 @@
+import { SpectatorSeats } from "./spectator-seats.js";
 import {
   BotSkillProfile,
   buildSpectatorView,
@@ -23,6 +24,8 @@ import {
   SignalType,
   TeammateSignalEvent
 } from "@liars-truco/shared";
+import { signalForHand } from "./bot-signals.js";
+import { BluffMemory, memoryAdjustments } from "./bluff-memory.js";
 import { BotPlayer } from "./bot-player.js";
 
 export interface ConnectedPlayer {
@@ -42,7 +45,10 @@ export interface ConnectedSpectator {
   readonly socketId: string;
 }
 
+type BotSignalDelivery = { teammateSocketId: string; event: TeammateSignalEvent };
+
 export class GameRoom {
+  private isDisposed = false;
   public readonly roomId: string;
   public readonly code: string;
   public readonly createdAt: number;
@@ -53,6 +59,7 @@ export class GameRoom {
   public status: "LOBBY" | "PLAYING" | "FINISHED";
   public players: ConnectedPlayer[] = [];
   public spectators: ConnectedSpectator[] = [];
+  public readonly invitedSpectatorSeats = new SpectatorSeats();
   public teams: Team[] = [];
   public engine: TrucoEngine | null = null;
   public botPlayers: BotPlayer[] = [];
@@ -61,6 +68,8 @@ export class GameRoom {
     return this.botPlayers[0] || null;
   }
 
+  private readonly abandonments = new Map<string, { playerId: PlayerId; matchGeneration: number; roundNumber: number; timestamp: number }>();
+  private readonly bluffMemory = new BluffMemory();
   private matchGeneration = 0;
   private readonly rematchResults = new Map<string, { generation: number; result: { started: boolean; snapshot: RematchVoteSnapshot; events: GameDomainEvent[]; replayed: boolean } }>();
   private readonly rematchVotes = new Set<PlayerId>();
@@ -68,6 +77,12 @@ export class GameRoom {
 
   private commandQueue: Promise<unknown> = Promise.resolve();
   private readonly processedActionIds: Set<string> = new Set();
+  private botSignalRound = "";
+  private botSignalLifecycle = 0;
+  private readonly botSignalPlans = new Map<PlayerId, SignalType | null>();
+  private readonly botSignalRetryTimers = new Map<PlayerId, NodeJS.Timeout>();
+  private readonly botSignals = new Map<PlayerId, TeammateSignalEvent>();
+  private readonly botSignalRecipients = new Map<PlayerId, string>();
   private readonly signalTimestamps: Map<PlayerId, number> = new Map();
   private readonly emoteTimestamps: Map<PlayerId, number> = new Map();
   private roundAdvanceTimer: NodeJS.Timeout | null = null;
@@ -192,6 +207,10 @@ export class GameRoom {
     if (player) {
       player.connected = false;
       this.rematchVotes.clear();
+      if (!this.players.some(candidate => candidate.connected && !this.botPlayers.some(bot => bot.id === candidate.id))) {
+        this.botPlayers.forEach(bot => bot.cleanup());
+        this.clearBotSignalRetries();
+      }
       return player;
     }
     return null;
@@ -234,7 +253,7 @@ export class GameRoom {
     senderPlayerId: PlayerId,
     signal: SignalType
   ): { teammateSocketId: string; event: TeammateSignalEvent } {
-    if (this.status !== "PLAYING" || !this.engine) {
+    if (this.status !== "PLAYING" || this.engine?.getState().phase !== "PLAYING_HAND") {
       throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Match is not in active play");
     }
 
@@ -243,7 +262,7 @@ export class GameRoom {
     }
 
     const sender = this.players.find(p => p.id === senderPlayerId);
-    if (!sender) {
+    if (!sender?.connected) {
       throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Sender not found");
     }
 
@@ -264,16 +283,68 @@ export class GameRoom {
       throw new GameError(GameErrorCode.INVALID_SIGNAL, "No active teammate connected to receive signal");
     }
     this.signalTimestamps.set(senderPlayerId, now);
+    const event: TeammateSignalEvent = { senderPlayerId: sender.id, senderDisplayName: sender.displayName, signal, timestamp: now };
+    this.botPlayers.find(bot => bot.id === teammate.id)?.receiveTeammateSignal(event);
+    return { teammateSocketId: teammate.socketId, event };
+  }
 
-    return {
-      teammateSocketId: teammate.socketId,
-      event: {
-        senderPlayerId: sender.id,
-        senderDisplayName: sender.displayName,
-        signal,
-        timestamp: now
+  public collectBotSignals(onDeferredDelivery?: (delivery: BotSignalDelivery) => void): BotSignalDelivery[] {
+    const state = this.engine?.getState();
+    if (this.config.mode !== "2V2" || this.roomKind !== "STANDARD" || this.status !== "PLAYING" || state?.phase !== "PLAYING_HAND") {
+      this.clearBotSignalRetries();
+      return [];
+    }
+    const round = `${this.matchGeneration}:${state.roundNumber}`;
+    if (round !== this.botSignalRound) {
+      this.clearBotSignalRetries();
+      this.botSignalPlans.clear(); this.botSignals.clear(); this.botSignalRecipients.clear(); this.botSignalRound = round;
+      for (const bot of this.botPlayers) this.botSignalPlans.set(bot.id, signalForHand(state.hands[bot.id] ?? []));
+      this.botPlayers.forEach(bot => bot.clearTeammateSignal());
+    }
+    const deliveries: { teammateSocketId: string; event: TeammateSignalEvent }[] = [];
+    for (const bot of this.botPlayers) {
+      const self = this.players.find(player => player.id === bot.id);
+      const teammate = this.players.find(player => player.teamId === self?.teamId && player.id !== bot.id && player.connected && !this.botPlayers.some(candidate => candidate.id === player.id));
+      if (!teammate) continue;
+      const recipientKey = bot.id;
+      if (this.botSignalRecipients.get(recipientKey) === teammate.socketId) continue;
+      let event = this.botSignals.get(bot.id);
+      if (!event) {
+        const signal = this.botSignalPlans.get(bot.id);
+        if (!signal) continue;
+        const wait = (this.signalTimestamps.get(bot.id) ?? 0) + GameRoom.SIGNAL_COOLDOWN_MS - Date.now();
+        if (wait > 0) {
+          if (onDeferredDelivery) this.scheduleBotSignalRetry(bot.id, round, wait, onDeferredDelivery);
+          continue;
+        }
+        try { event = this.handleSignal(bot.id, signal).event; }
+        catch { continue; }
+        this.botSignals.set(bot.id, event);
       }
-    };
+      deliveries.push({ teammateSocketId: teammate.socketId, event });
+      this.botSignalRecipients.set(recipientKey, teammate.socketId);
+    }
+    return deliveries;
+  }
+
+  private clearBotSignalRetries(): void {
+    this.botSignalLifecycle++;
+    for (const timer of this.botSignalRetryTimers.values()) clearTimeout(timer);
+    this.botSignalRetryTimers.clear();
+  }
+
+  private scheduleBotSignalRetry(botId: PlayerId, round: string, wait: number, emit: (delivery: BotSignalDelivery) => void): void {
+    if (this.botSignalRetryTimers.has(botId)) return;
+    const lifecycle = this.botSignalLifecycle;
+    const timer = setTimeout(() => {
+      this.botSignalRetryTimers.delete(botId);
+      void this.enqueueCommand(() => {
+        const state = this.engine?.getState();
+        if (this.botSignalLifecycle !== lifecycle || this.status !== "PLAYING" || state?.phase !== "PLAYING_HAND" || `${this.matchGeneration}:${state.roundNumber}` !== round) return;
+        for (const delivery of this.collectBotSignals(emit)) emit(delivery);
+      }).catch(() => {});
+    }, Math.min(GameRoom.SIGNAL_COOLDOWN_MS, wait));
+    this.botSignalRetryTimers.set(botId, timer);
   }
 
   public handlePublicEmote(
@@ -319,6 +390,8 @@ export class GameRoom {
     }
 
     const { state, events } = this.engine.executeCommand(command);
+    const publicView = this.getSpectatorView();
+    if (publicView && this.roomKind === "STANDARD") this.bluffMemory.observe(publicView, events, this.players.filter(player => !this.botPlayers.some(bot => bot.id === player.id)));
 
     if (state.phase === "MATCH_END") {
       this.status = "FINISHED";
@@ -326,6 +399,28 @@ export class GameRoom {
     }
 
     return { events };
+  }
+
+  public getBotMemoryAdjustment(botId: PlayerId, kind: "ENVIDO" | "TRUCO", callerId?: PlayerId) {
+    const bot = this.botPlayers.find(candidate => candidate.id === botId);
+    const teamId = this.players.find(player => player.id === botId)?.teamId;
+    return memoryAdjustments(bot?.skillProfile.tier ?? "NOVATO", teamId ? this.bluffMemory.readRivals(teamId, kind, callerId) : { bluffs: 0, truthful: 0, unknown: 0 });
+  }
+
+  public dispose(): void {
+    this.isDisposed = true;
+    this.invitedSpectatorSeats.clear();
+    this.clearTimers();
+    this.bluffMemory.clear();
+    this.botSignalPlans.clear(); this.botSignals.clear(); this.botSignalRecipients.clear();
+    this.botPlayers.forEach(bot => bot.clearTeammateSignal());
+  }
+
+  public createSpectatorInvitation(playerId: string, socketId: string, actionId: string, matchGeneration: number) {
+    const player = this.players.find(candidate => candidate.id === playerId && candidate.socketId === socketId && candidate.connected);
+    if (this.isDisposed || !player || this.botPlayers.some(bot => bot.id === playerId) || this.status !== "PLAYING" || matchGeneration !== this.matchGeneration) throw new Error("Solo un jugador de esta partida activa puede invitar.");
+    this.invitedSpectatorSeats.sync(this.matchGeneration);
+    return this.invitedSpectatorSeats.invite(playerId, player.seat, actionId);
   }
 
   public addSpectator(id: string, displayName: string, socketId: string): ConnectedSpectator {
@@ -348,6 +443,8 @@ export class GameRoom {
   }
 
   public clearTimers(): void {
+    this.clearBotSignalRetries();
+    this.botPlayers.forEach(bot => bot.cleanup());
     if (this.roundAdvanceTimer) {
       clearTimeout(this.roundAdvanceTimer);
       this.roundAdvanceTimer = null;
@@ -376,7 +473,10 @@ export class GameRoom {
     let targetPlayerId: PlayerId | null = null;
     let isPendingCall = false;
 
-    if (state.pendingCall) {
+    if(state.pendingCall?.type==="FLOR") {
+      const target=state.players.find(player=>!botIds.has(player.id) && (()=>{const actions=this.getPlayerView(player.id).availableActions;return actions.canCallFlor || actions.canPassFlor || actions.canRejectCall;})());
+      targetPlayerId=target?.id ?? null;isPendingCall=state.flor?.status!=="DECLARING";
+    } else if (state.pendingCall) {
       isPendingCall = true;
       const awaitingTeamId =
         state.pendingCall.type === "ENVIDO"
@@ -407,7 +507,10 @@ export class GameRoom {
         }
         const actionId = `afk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         let command: GameCommand;
-        if (isPendingCall) {
+        const florActions=this.getPlayerView(targetPlayerId!).availableActions;
+        if(florActions.canCallFlor || florActions.canPassFlor) {
+          command={type:florActions.canCallFlor?"CALL_FLOR":"PASS_FLOR",playerId:targetPlayerId!,actionId};
+        } else if (isPendingCall) {
           command = {
             type: "REJECT_CALL",
             playerId: targetPlayerId!,
@@ -433,6 +536,23 @@ export class GameRoom {
         onEvents(events);
       }).catch(() => {});
     }, this.turnTimeoutMs);
+  }
+
+  public registerAbandonment(playerId: PlayerId, socketId: string, matchGeneration: number): boolean {
+    const player = this.players.find(candidate => candidate.id === playerId);
+    if (!player?.connected || player.socketId !== socketId || this.botPlayers.some(bot => bot.id === playerId)) {
+      throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Only the connected seated player can leave this seat");
+    }
+    if (matchGeneration !== this.matchGeneration) throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Leave request belongs to a different match");
+    if (this.status !== "PLAYING" || this.engine?.getState().phase !== "PLAYING_HAND") return false;
+    const key = `${matchGeneration}:${playerId}`;
+    if (this.abandonments.has(key)) return false;
+    this.abandonments.set(key, { playerId, matchGeneration, roundNumber: this.engine.getState().roundNumber, timestamp: Date.now() });
+    return true;
+  }
+
+  public getAbandonments() {
+    return [...this.abandonments.values()].map(record => ({ ...record }));
   }
 
   public getRematchVote(): RematchVoteSnapshot {
@@ -483,6 +603,8 @@ export class GameRoom {
     this.teams = this.teams.map(team => ({ ...team, score: 0 }));
     this.status = "PLAYING";
     this.matchGeneration++;
+    this.invitedSpectatorSeats.sync(this.matchGeneration);
+    this.bluffMemory.beginMatch();
     this.openingDealerIndex = (this.openingDealerIndex + 1) % this.players.length;
     const fresh = TrucoEngine.createMatch(this.roomId, this.players, this.teams, this.config).getState();
     this.engine = new TrucoEngine({ ...fresh, version: previousVersion + 1 });

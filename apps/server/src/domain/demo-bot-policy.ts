@@ -19,6 +19,17 @@ export function createPerfectDemoHand(): Card[] {
   ];
 }
 
+export function createPerfectDemoDeal(humanId: string, botIds: readonly string[]): Record<string, Card[]> {
+  if (botIds.length !== 3 || new Set([humanId, ...botIds]).size !== 4) throw new Error("The guided demo requires one learner and three distinct bots");
+  const suits = [Suit.ORO, Suit.COPA, Suit.BASTO];
+  const deal: Record<string, Card[]> = { [humanId]: createPerfectDemoHand() };
+  botIds.forEach((id, index) => {
+    // Script the lesson, not scoring: competing33s otherwise win by mano.
+    deal[id] = [createCard(suits[index], 4), createCard(suits[index], 5), createCard(suits[index], 10)];
+  });
+  return deal;
+}
+
 /**
  * Isolated bot decision policy for DEMO_GUIDED_MATCH.
  * Never alters core Truco rules or standard competitive bot heuristics.

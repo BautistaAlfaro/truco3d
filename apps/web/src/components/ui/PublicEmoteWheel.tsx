@@ -1,5 +1,7 @@
 "use client";
 
+import { shouldIgnoreGameShortcut } from "../../lib/game-shortcuts";
+
 import React, { useEffect, useRef, useState } from "react";
 import { bindLayer } from "@ui-sdk/core";
 import { PublicEmoteType } from "@liars-truco/shared";
@@ -117,7 +119,7 @@ export const PublicEmoteWheel: React.FC = () => {
     if (!isPlayingHand) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat) return;
+      if (shouldIgnoreGameShortcut(e)) return;
       if (
         document.activeElement instanceof HTMLInputElement ||
         document.activeElement instanceof HTMLTextAreaElement ||

@@ -68,7 +68,24 @@ export interface TrucoState {
   readonly pointsIfDeclined: number;
 }
 
+export type FlorCall = "FLOR" | "CONTRAFLOR" | "CONTRAFLOR_AL_RESTO";
+export interface FlorState {
+  readonly status: "DECLARING" | "PENDING_RESPONSE" | "RESOLVED" | "NONE";
+  readonly stage: FlorCall;
+  readonly checkedPlayerIds: readonly PlayerId[];
+  readonly declaredPlayerIds: readonly PlayerId[];
+  readonly callerPlayerId: PlayerId | null;
+  readonly callerTeamId: TeamId | null;
+  readonly responderTeamId: TeamId | null;
+  readonly pointsAtStake: number;
+  readonly pointsAwarded: number;
+  readonly winnerPlayerId: PlayerId | null;
+  readonly winnerTeamId: TeamId | null;
+  readonly declaredValues: Readonly<Record<PlayerId, number>>;
+}
+
 export type PendingCall =
+  | { readonly type: "FLOR"; readonly call: FlorCall }
   | { readonly type: "ENVIDO"; readonly call: EnvidoCall }
   | { readonly type: "TRUCO"; readonly call: TrucoCall };
 
@@ -91,6 +108,7 @@ export interface InternalGameState {
   readonly deck: readonly Card[];
   readonly hands: Readonly<Record<PlayerId, readonly Card[]>>;
   readonly currentRound: RoundState;
+  readonly flor?: FlorState;
   readonly envido: EnvidoState;
   readonly truco: TrucoState;
   readonly pendingCall: PendingCall | null;
@@ -101,6 +119,10 @@ export interface InternalGameState {
 }
 
 export interface AvailableActions {
+  readonly canCallFlor?: boolean;
+  readonly canPassFlor?: boolean;
+  readonly canCallContraflor?: boolean;
+  readonly canCallContraflorAlResto?: boolean;
   readonly canPlayCard: boolean;
   readonly playableCardIds: readonly string[];
   readonly canCallEnvido: boolean;
@@ -125,6 +147,7 @@ export interface PlayerGameView {
   readonly currentTurnPlayerId: PlayerId | null;
   readonly myHand: readonly Card[];
   readonly currentRound: RoundState;
+  readonly flor?: FlorState;
   readonly envido: EnvidoState;
   readonly truco: TrucoState;
   readonly pendingCall: PendingCall | null;

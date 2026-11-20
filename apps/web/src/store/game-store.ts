@@ -1,5 +1,7 @@
+import { setTouchHaptics } from "../lib/touch-gameplay";
+import { setHighContrastCards } from "../lib/card-accessibility";
 import { create } from "zustand";
-import { PlayerGameView, RematchVoteSnapshot, SpectatorRosterSnapshot, PublicEmoteEvent, TeammateSignalEvent } from "@liars-truco/shared";
+import { InvitedSpectatorSeat, PlayerGameView, RematchVoteSnapshot, SpectatorRosterSnapshot, PublicEmoteEvent, TeammateSignalEvent } from "@liars-truco/shared";
 
 export interface LobbyPlayer {
   id: string;
@@ -15,6 +17,7 @@ export interface LobbyInfo {
   code: string;
   status: "LOBBY" | "PLAYING" | "FINISHED";
   config: {
+    withFlor?: boolean;
     targetScore: 15 | 30;
     mode: "1V1" | "2V2";
   };
@@ -45,7 +48,7 @@ interface GameStoreState {
   gameState: PlayerGameView | null;
   rematchVote: RematchVoteSnapshot | null;
   spectatorRoster: SpectatorRosterSnapshot | null;
-  spectatorSession: { roomId: string; displayName: string } | null;
+  spectatorSession: { roomId: string; displayName: string; sessionToken?: string; seat?: InvitedSpectatorSeat } | null;
 
   selectedCardId: string | null;
   isSignalMenuOpen: boolean;
@@ -86,6 +89,8 @@ interface GameStoreState {
   accessibilitySettings: {
     reduceEffects: boolean;
     mutePublicEmotes: boolean;
+    highContrastCards: boolean;
+    touchHaptics: boolean;
   };
 
   // Navigation Screen (Landing -> Menu -> Game Table)
@@ -116,7 +121,7 @@ interface GameStoreState {
     teamId: string;
     seat: number;
   }) => void;
-  setSpectatorSession: (session: { roomId: string; displayName: string } | null) => void;
+  setSpectatorSession: (session: { roomId: string; displayName: string; sessionToken?: string; seat?: InvitedSpectatorSeat } | null) => void;
   setSpectatorRoster: (snapshot: SpectatorRosterSnapshot | null) => void;
   setRematchVote: (snapshot: RematchVoteSnapshot | null) => void;
   setLobbyInfo: (info: LobbyInfo) => void;
@@ -140,7 +145,7 @@ interface GameStoreState {
   setShortcutsOpen: (open: boolean) => void;
   setGraphicsSettings: (settings: Partial<{ bloom: boolean; vignette: boolean; highQuality: boolean; qualityTier: "HIGH" | "MEDIUM" | "LOW" }>) => void;
   setDeckStyle: (style: "CLASSIC" | "MEME") => void;
-  setAccessibilitySettings: (settings: Partial<{ reduceEffects: boolean; mutePublicEmotes: boolean }>) => void;
+  setAccessibilitySettings: (settings: Partial<{ reduceEffects: boolean; mutePublicEmotes: boolean; highContrastCards: boolean; touchHaptics: boolean }>) => void;
   resetGame: () => void;
 }
 
@@ -198,7 +203,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
       : "CLASSIC",
   accessibilitySettings: {
     reduceEffects: false,
-    mutePublicEmotes: false
+    mutePublicEmotes: false,
+    highContrastCards: false,
+    touchHaptics: false
   },
 
   currentScreen: "LANDING",
@@ -211,7 +218,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setLobbyCameraFocus: (lobbyCameraFocus) => set({ lobbyCameraFocus }),
   setPreviewCharacterId: (previewCharacterId) => set({ previewCharacterId }),
   setRobotScale: (robotScale) => set({ robotScale }),
-  setActivePov: (activePov) => set({ activePov }),
+  setActivePov: (activePov) => set(state => state.spectatorSession?.seat ? {} : { activePov }),
 
   setConnected: (connected) => set({ connected }),
   setLatencyMs: (latencyMs) => set({ latencyMs }),
@@ -226,7 +233,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
       if (prev.gameState && gameState.version <= prev.gameState.version) {
         return prev;
       }
-      return { gameState, pendingActionId: null };
+      return { gameState, pendingActionId: null, activeTeammateSignal: prev.gameState?.roundNumber === gameState.roundNumber ? prev.activeTeammateSignal : null };
     });
   },
   setSelectedCardId: (selectedCardId) => set({ selectedCardId }),
@@ -236,7 +243,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setEmoteWheelOpen: (isEmoteWheelOpen) => set({ isEmoteWheelOpen }),
   setEmoteCooldownUntil: (emoteCooldownUntil) => set({ emoteCooldownUntil }),
   setActivePublicEmote: (activePublicEmote) => set({ activePublicEmote }),
-  setCurrentLook: (currentLook) => set({ currentLook }),
+  setCurrentLook: (currentLook) => set(state => state.spectatorSession?.seat ? {} : { currentLook }),
   setPlayerLook: (playerId, look) =>
     set((prev) => ({
       playerLooks: { ...prev.playerLooks, [playerId]: look }
@@ -269,10 +276,11 @@ export const useGameStore = create<GameStoreState>((set) => ({
     }
     set({ deckStyle });
   },
-  setAccessibilitySettings: (settings) =>
-    set((prev) => ({
-      accessibilitySettings: { ...prev.accessibilitySettings, ...settings }
-    })),
+  setAccessibilitySettings: (settings) => {
+    if (settings.highContrastCards !== undefined) setHighContrastCards(settings.highContrastCards);
+    if (settings.touchHaptics !== undefined) setTouchHaptics(settings.touchHaptics);
+    set(prev => ({ accessibilitySettings: { ...prev.accessibilitySettings, ...settings } }));
+  },
   resetGame: () =>
     set({
       // Leaving a room invalidates its credentials and any seat-specific

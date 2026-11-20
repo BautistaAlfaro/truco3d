@@ -1,3 +1,5 @@
+import { calculateFlor } from "./envido.js";
+import { florPending } from "./flor.js";
 ﻿import {
   AvailableActions,
   GamePhase,
@@ -30,6 +32,7 @@ export function buildSpectatorView(state: InternalGameState): PlayerGameView {
     currentTurnPlayerId: state.currentTurnPlayerId,
     myHand: [],
     currentRound: state.currentRound,
+    ...(state.flor ? {flor:state.flor} : {}),
     envido: state.envido,
     truco: state.truco,
     pendingCall: state.pendingCall,
@@ -38,6 +41,7 @@ export function buildSpectatorView(state: InternalGameState): PlayerGameView {
     winnerTeamId: state.winnerTeamId,
     version: state.version,
     availableActions: {
+      ...(state.config.withFlor ? {canCallFlor:false,canPassFlor:false,canCallContraflor:false,canCallContraflorAlResto:false} : {}),
       canPlayCard: false,
       playableCardIds: [],
       canCallEnvido: false,
@@ -98,6 +102,7 @@ export function buildPlayerView(
     noPreviousTricks &&
     !hasPlayedFirstCard &&
     envidoIdle &&
+    (!state.flor || state.flor.status === "NONE") &&
     ((!hasPendingCall && state.truco.level === "NONE" && isMyTurn) || canInterruptPendingTrucoWithEnvido);
 
   const canCallEnvido = canInitiateEnvido;
@@ -139,6 +144,20 @@ export function buildPlayerView(
     canFold
   };
 
+  let florActions: Partial<AvailableActions> = {};
+  if(state.config.withFlor) {
+    florActions={canCallFlor:false,canPassFlor:false,canCallContraflor:false,canCallContraflorAlResto:false};
+    if(florPending(state)) {
+      florActions={...Object.fromEntries(Object.keys(availableActions).map(key=>[key,key==="playableCardIds"?[]:false])),...florActions};
+      if(state.flor!.status==="DECLARING" && isMyTurn) {
+        const eligible=calculateFlor(myHand)!==null;
+        florActions={...florActions,canCallFlor:eligible,canPassFlor:!eligible};
+      } else if(state.flor!.status==="PENDING_RESPONSE" && state.flor!.responderTeamId===playerTeamId && state.flor!.declaredPlayerIds.includes(playerId)) {
+        florActions={...florActions,canAcceptCall:true,canRejectCall:true,canCallContraflor:state.flor!.stage==="FLOR",canCallContraflorAlResto:state.flor!.stage!=="CONTRAFLOR_AL_RESTO"};
+      }
+    }
+  }
+
   return {
     roomId: state.roomId,
     phase: state.phase,
@@ -150,6 +169,7 @@ export function buildPlayerView(
     currentTurnPlayerId: state.currentTurnPlayerId,
     myHand,
     currentRound: state.currentRound,
+    ...(state.flor ? {flor:state.flor} : {}),
     envido: state.envido,
     truco: state.truco,
     pendingCall: state.pendingCall,
@@ -157,6 +177,6 @@ export function buildPlayerView(
     roundNumber: state.roundNumber,
     winnerTeamId: state.winnerTeamId,
     version: state.version,
-    availableActions
+    availableActions: {...availableActions,...florActions}
   };
 }

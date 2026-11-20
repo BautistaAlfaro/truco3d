@@ -66,6 +66,9 @@ describe("LT-064 — La Mano Perfecta (DEMO_GUIDED_MATCH)", () => {
       .map((c) => c.id);
     expect(allDealtIds.length).toBe(12);
     expect(new Set(allDealtIds).size).toBe(12);
+    for (const player of internalState.players.filter(player => player.id !== createRes.playerId)) {
+      expect(calculateEnvido(internalState.hands[player.id])).toBeLessThan(33);
+    }
 
     // Wait until it's the human's turn after the mano bot's first card.
     await new Promise<void>((resolve) => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { shouldIgnoreGameShortcut } from "../../lib/game-shortcuts";
+
 import React, { useEffect, useRef, useState } from "react";
 import { bindLayer } from "@ui-sdk/core";
 import { SignalType } from "@liars-truco/shared";
@@ -179,7 +181,7 @@ export const SignalRadialMenu: React.FC = () => {
   // Hotkey Q toggle (2v2 only)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat) return;
+      if (shouldIgnoreGameShortcut(e)) return;
       if (
         document.activeElement instanceof HTMLInputElement ||
         document.activeElement instanceof HTMLTextAreaElement ||

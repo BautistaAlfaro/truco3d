@@ -3,7 +3,9 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { PlayerPublicDto, TrickCard, TrickResult } from "@liars-truco/shared";
+import { useGameStore } from "../../store/game-store";
+import { cardReleaseHints, sampleCardThrow } from "./card-kinematics";
+import { getTrucoRank, PlayerPublicDto, TrickCard, TrickResult } from "@liars-truco/shared";
 import { Card3D } from "./Card3D";
 import { PLAY_SECTOR_TRANSFORMS } from "./PlayZone";
 
@@ -33,6 +35,7 @@ const STACK_DIR_BY_SECTOR: Record<0 | 1 | 2 | 3, [number, number]> = {
 };
 
 interface AnimatedTrickCardProps {
+  releaseKey?: string;
   trickCard: TrickCard;
   originPos: [number, number, number];
   targetPos: [number, number, number];
@@ -43,6 +46,7 @@ interface AnimatedTrickCardProps {
 
 const AnimatedTrickCard: React.FC<AnimatedTrickCardProps> = ({
   trickCard,
+  releaseKey,
   originPos,
   targetPos,
   targetRotZ,
@@ -50,39 +54,38 @@ const AnimatedTrickCard: React.FC<AnimatedTrickCardProps> = ({
   isTieHighlight
 }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const currentPos = useRef(new THREE.Vector3(...originPos));
-  const targetVec = useRef(new THREE.Vector3(...targetPos));
-  const initializedRef = useRef(false);
-
-  useEffect(() => {
-    targetVec.current.set(targetPos[0], targetPos[1], targetPos[2]);
-  }, [targetPos]);
+  const reduceEffects = useGameStore(state => state.accessibilitySettings.reduceEffects);
+  const release = useMemo(() => releaseKey ? cardReleaseHints.get(releaseKey + trickCard.card.id, performance.now()) : null, [releaseKey, trickCard.card.id]);
+  const launch = useMemo<readonly number[]>(() => release ? [release.x, release.y, release.z] : originPos, [release, originPos]);
+  const age = useRef(0);
+  const sample = useRef({ x: 0, y: 0, z: 0, spin: 0, slap: 0, dust: 0 });
+  const dustRef = useRef<THREE.Points>(null);
+  const dustMaterialRef = useRef<THREE.PointsMaterial>(null);
+  const dustPositions = useMemo(() => new Float32Array(8 * 3), []);
+  const strong = getTrucoRank(trickCard.card) >= 11 || release?.slap === true;
+  const spin = release?.spin || (trickCard.card.value % 2 ? -0.55 : 0.55);
 
   useFrame((_, delta) => {
     if (!groupRef.current) return;
-    if (!initializedRef.current) {
-      currentPos.current.set(originPos[0], originPos[1], originPos[2]);
-      groupRef.current.position.copy(currentPos.current);
-      initializedRef.current = true;
+    age.current += Math.max(0, delta);
+    sampleCardThrow(sample.current, age.current, launch, targetPos, spin, strong, reduceEffects);
+    const pose = sample.current;
+    groupRef.current.position.set(pose.x, pose.y, pose.z);
+    groupRef.current.rotation.set(pose.slap, targetRotZ + pose.spin, 0);
+    if (dustRef.current && dustMaterialRef.current) {
+      dustRef.current.visible = pose.dust > 0;
+      if (pose.dust > 0) {
+        const progress = 1 - pose.dust;
+        for (let index = 0; index < 8; index++) {
+          const angle = index * Math.PI / 4;
+          dustPositions[index * 3] = Math.cos(angle) * (0.025 + progress * 0.10);
+          dustPositions[index * 3 + 1] = 0.004 + Math.sin(progress * Math.PI) * 0.022;
+          dustPositions[index * 3 + 2] = Math.sin(angle) * (0.025 + progress * 0.10);
+        }
+        dustRef.current.geometry.attributes.position.needsUpdate = true;
+        dustMaterialRef.current.opacity = pose.dust * 0.32;
+      }
     }
-
-    const alpha = Math.min(1, delta * 6.5);
-    currentPos.current.lerp(targetVec.current, alpha);
-
-    // Subtle arc lift while card is mid-flight toward target
-    const dist = currentPos.current.distanceTo(targetVec.current);
-    const arcLift = Math.min(0.065, dist * 0.16);
-
-    groupRef.current.position.set(
-      currentPos.current.x,
-      currentPos.current.y + arcLift,
-      currentPos.current.z
-    );
-    groupRef.current.rotation.y = THREE.MathUtils.lerp(
-      groupRef.current.rotation.y,
-      targetRotZ,
-      alpha
-    );
   });
 
   return (
@@ -102,6 +105,10 @@ const AnimatedTrickCard: React.FC<AnimatedTrickCardProps> = ({
         </mesh>
       )}
 
+      {strong && !reduceEffects && <points ref={dustRef} position={targetPos} visible={false} frustumCulled={false}>
+        <bufferGeometry><bufferAttribute attach="attributes-position" args={[dustPositions, 3]} /></bufferGeometry>
+        <pointsMaterial ref={dustMaterialRef} color="#cbb795" size={0.006} transparent opacity={0} depthWrite={false} />
+      </points>}
       <group ref={groupRef} position={originPos}>
         <Card3D
           card={trickCard.card}
@@ -121,6 +128,8 @@ export const PlayedCards: React.FC<PlayedCardsProps> = ({
   localPlayerId,
   players
 }) => {
+  const roomId = useGameStore(state => state.roomId);
+  const roundNumber = useGameStore(state => state.gameState?.roundNumber ?? 0);
   const localPlayer = players.find((p) => p.id === localPlayerId);
   const localSeat = localPlayer?.seat ?? 0;
   const is2v2 = players.length > 2;
@@ -199,7 +208,8 @@ export const PlayedCards: React.FC<PlayedCardsProps> = ({
     <group name="PlayedCardsRoot">
       {renderedCards.map((item) => (
         <AnimatedTrickCard
-          key={item.key}
+          key={`${roundNumber}:${item.key}`}
+          releaseKey={item.trickCard.playerId === localPlayerId ? `${roomId}:${roundNumber}:` : undefined}
           trickCard={item.trickCard}
           originPos={item.originPos}
           targetPos={item.targetPos}

@@ -1,5 +1,7 @@
 "use client";
 
+import { shouldIgnoreGameShortcut } from "../../lib/game-shortcuts";
+
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   bindLayer,
@@ -118,7 +120,7 @@ export const ChatSidebar: React.FC<{ hideFloatingToggle?: boolean }> = ({
   // Enter hotkey opens chat when no other modal or input is focused
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat) return;
+      if (shouldIgnoreGameShortcut(e)) return;
       if (
         document.activeElement instanceof HTMLInputElement ||
         document.activeElement instanceof HTMLTextAreaElement ||

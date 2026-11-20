@@ -94,7 +94,10 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
         let transform = NORTH_SEAT;
         let selectedCharId = resolveActiveCharacterId(seatCharacters.partner);
 
-        if (is2v2) {
+        if (!localPlayer) {
+          const sector=is2v2 ? opp.seat : (opp.seat===0?0:2);
+          transform=sector===0 ? {pos:SOUTH_SEAT_POS,rot:[0,Math.PI,0]} : sector===1 ? EAST_SEAT : sector===3 ? WEST_SEAT : NORTH_SEAT;
+        } else if (is2v2) {
           if (isTeammate || relSeat === 2) {
             transform = NORTH_SEAT;
             selectedCharId = resolveActiveCharacterId(seatCharacters.partner);
@@ -125,7 +128,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
                 isCurrentTurn={isCurrentTurn}
                 activeSignal={signalToPlay}
                 look={playerLook}
-                cardCount={opp.cardCount}
+                cardCount={localPlayer ? opp.cardCount : 0}
                 position={transform.pos}
                 rotation={transform.rot}
                 modelUrl={

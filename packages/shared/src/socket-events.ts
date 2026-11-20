@@ -17,6 +17,7 @@ export const JoinRoomPayloadSchema = z.object({
 export type JoinRoomPayload = z.infer<typeof JoinRoomPayloadSchema>;
 
 export const CreateRoomPayloadSchema = z.object({
+  withFlor: z.boolean().optional(),
   displayName: z.string().trim().min(1).max(24),
   targetScore: z.union([z.literal(15), z.literal(30)]).default(15),
   mode: z.union([z.literal("1V1"), z.literal("2V2")]).default("1V1"),
@@ -122,7 +123,12 @@ export const CreateDemoRoomPayloadSchema = z.object({
 });
 export type CreateDemoRoomPayload = z.infer<typeof CreateDemoRoomPayloadSchema>;
 
+export const MatchSearchIdSchema = z.string().min(8).max(80).regex(/^[A-Za-z0-9_-]+$/);
+export const CancelMatchSearchPayloadSchema = z.object({ searchId: MatchSearchIdSchema });
+
 export const QuickMatchPayloadSchema = z.object({
+  searchId: MatchSearchIdSchema.optional(),
+  sessionToken: z.string().uuid().optional(),
   displayName: z.string().trim().min(1).max(24),
   targetScore: z.union([z.literal(15), z.literal(30)]).default(15),
   mode: z.union([z.literal("1V1"), z.literal("2V2")]).default("1V1")
@@ -130,6 +136,7 @@ export const QuickMatchPayloadSchema = z.object({
 export type QuickMatchPayload = z.infer<typeof QuickMatchPayloadSchema>;
 
 export interface PublicRoomSummary {
+  readonly withFlor?: boolean;
   readonly status: "WAITING" | "IN_GAME";
   readonly roomId: string;
   readonly code: string;
@@ -141,7 +148,11 @@ export interface PublicRoomSummary {
   readonly createdAt: number;
 }
 
+export interface InvitedSpectatorSeat { readonly hostPlayerId: string; readonly hostSeat: number; readonly slot: 0 | 1 | 2; }
+export const CreateSpectatorInvitePayloadSchema = z.object({ actionId: z.string().min(1).max(64), matchGeneration: z.number().int().nonnegative().safe() });
 export const JoinAsSpectatorPayloadSchema = z.object({
+  invitationToken: z.string().uuid().optional(),
+  spectatorSessionToken: z.string().uuid().optional(),
   roomId: z.string().trim().min(1).max(32),
   displayName: z.string().trim().min(1).max(24).default("Espectador")
 });
@@ -194,4 +205,14 @@ export interface RematchVoteResponse {
 export interface SpectatorRosterSnapshot {
   readonly roomId: string;
   readonly spectators: readonly { readonly id: string; readonly displayName: string }[];
+}
+
+export const LeaveRoomPayloadSchema = BaseActionPayloadSchema.extend({
+  roomId: z.string().min(1).max(64),
+  matchGeneration: z.number().int().nonnegative().safe().optional()
+});
+export interface LeaveRoomResponse {
+  readonly success: boolean;
+  readonly abandonmentRegistered?: boolean;
+  readonly message?: string;
 }

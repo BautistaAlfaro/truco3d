@@ -40,16 +40,16 @@ export function DonRenzoEasterEgg() {
   );
 }
 
-export function LaunchTrailer() {
+export function LaunchTrailer({ teaserOnly = false }: { teaserOnly?: boolean } = {}) {
   const [open, setOpen] = useState(false);
-  const [media, setMedia] = useState<"trailer" | "teaser" | "none">("trailer");
+  const [media, setMedia] = useState<"trailer" | "teaser" | "none">(teaserOnly ? "teaser" : "trailer");
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const close = () => setOpen(false);
   const show = () => {
-    setMedia("trailer");
+    setMedia(teaserOnly ? "teaser" : "trailer");
     setOpen(true);
     trackLandingEvent("trailer_open");
   };

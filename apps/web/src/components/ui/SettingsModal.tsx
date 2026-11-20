@@ -2,6 +2,9 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { bindLayer, checkedAttrs } from "@ui-sdk/core";
+import { getTouchHaptics } from "../../lib/touch-gameplay";
+import { getHighContrastCards } from "../../lib/card-accessibility";
+import { LeaveConfirmationPreference } from "./LeaveConfirmationDialog";
 import { Settings, X } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
 import { audioManager, AudioBusType } from "../../presentation/AudioManager";
@@ -45,6 +48,10 @@ export const SettingsModal: React.FC = () => {
   const [keybindings, setKeybindingsState] = useState<Keybindings>(() => getKeybindings());
   const [listeningAction, setListeningAction] = useState<KeyAction | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setAccessibilitySettings({ highContrastCards: getHighContrastCards(), touchHaptics: getTouchHaptics() });
+  }, [setAccessibilitySettings]);
 
   useEffect(() => {
     if (isSettingsOpen) {
@@ -98,7 +105,7 @@ export const SettingsModal: React.FC = () => {
     setMemeVolume(0.38);
     audioManager.setMemeVolume(0.38);
     setGraphicsSettings({ bloom: true, vignette: true, highQuality: true });
-    setAccessibilitySettings({ reduceEffects: false, mutePublicEmotes: false });
+    setAccessibilitySettings({ reduceEffects: false, mutePublicEmotes: false, highContrastCards: false, touchHaptics: false });
     setKeybindingsState(resetKeybindings());
     setListeningAction(null);
   };
@@ -395,6 +402,16 @@ export const SettingsModal: React.FC = () => {
                   checked: accessibilitySettings.reduceEffects
                 },
                 {
+                  key: "touchHaptics",
+                  label: "Vibración breve en cantos (si el dispositivo lo permite)",
+                  checked: accessibilitySettings.touchHaptics
+                },
+                {
+                  key: "highContrastCards",
+                  label: "Palos y señas en alto contraste (modo daltónico)",
+                  checked: accessibilitySettings.highContrastCards
+                },
+                {
                   key: "mutePublicEmotes",
                   label: "Silenciar Gestos Públicos de Mesa",
                   checked: accessibilitySettings.mutePublicEmotes
@@ -467,6 +484,8 @@ export const SettingsModal: React.FC = () => {
             })}
           </div>
         </div>
+
+        <LeaveConfirmationPreference />
 
         {/* Actions */}
         <div className="mt-6 pt-3 border-t border-[#c59b4f]/25 flex items-center justify-between">

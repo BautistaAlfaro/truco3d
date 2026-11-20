@@ -13,6 +13,9 @@ import { ScoreBoard } from "../../components/ui/ScoreBoard";
 import { SignalRadialMenu } from "../../components/ui/SignalRadialMenu";
 import { PublicEmoteWheel } from "../../components/ui/PublicEmoteWheel";
 import { TeammateSignalNotification } from "../../components/ui/TeammateSignalNotification";
+import { LeaveConfirmationDialog, LeaveTableControl } from "../../components/ui/LeaveConfirmationDialog";
+import { FlorPanel } from "../../components/ui/FlorPanel";
+import { TouchLookControls } from "../../components/ui/TouchLookControls";
 import { SettingsModal } from "../../components/ui/SettingsModal";
 import { PovSwitcher } from "../../components/ui/PovSwitcher";
 import { KeyboardShortcutsModal } from "../../components/ui/KeyboardShortcutsModal";
@@ -33,6 +36,12 @@ export function JugarClient() {
     socketClient.connect();
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
+      const invitation=new URLSearchParams(window.location.hash.slice(1));
+      const watch=invitation.get("watch"),capability=invitation.get("invite");
+      if(watch && capability){
+        window.history.replaceState(null,"",window.location.pathname+window.location.search);
+        void socketClient.joinAsSpectator(watch,"Invitado",false,capability).catch(error=>useGameStore.getState().setLastError(error instanceof Error?error.message:"La invitación no está disponible."));
+      }
       const char = params.get("char") || params.get("character");
       if (char) {
         useGameStore.getState().setSeatCharacter("partner", char);
@@ -77,6 +86,10 @@ export function JugarClient() {
       )}
 
       {/* Global Settings & Character Modals */}
+      <LeaveConfirmationDialog />
+      {isPlaying && <LeaveTableControl />}
+      <FlorPanel />
+      <TouchLookControls />
       <SettingsModal />
       <CharacterSelectorModal />
 

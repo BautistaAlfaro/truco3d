@@ -1,9 +1,12 @@
 ﻿import { Card } from "./card.js";
-import { EnvidoCall, MatchConfig, TrucoCall } from "./game-state.js";
+import { EnvidoCall, FlorCall, MatchConfig, TrucoCall } from "./game-state.js";
 import { PlayerId } from "./player.js";
 import { TeamId } from "./team.js";
 
 export type GameDomainEvent =
+  | { readonly type: "FLOR_DECLARED"; readonly playerId: PlayerId; readonly hasFlor: boolean }
+  | { readonly type: "FLOR_CALLED"; readonly callerPlayerId: PlayerId; readonly call: FlorCall; readonly pointsAtStake: number }
+  | { readonly type: "FLOR_RESOLVED"; readonly winnerPlayerId: PlayerId | null; readonly winnerTeamId: TeamId; readonly points: number; readonly declined: boolean }
   | { readonly type: "MATCH_STARTED"; readonly roomId: string; readonly config: MatchConfig }
   | { readonly type: "ROUND_STARTED"; readonly roundNumber: number; readonly manoPlayerId: PlayerId }
   | { readonly type: "CARDS_DEALT"; readonly roundNumber: number }

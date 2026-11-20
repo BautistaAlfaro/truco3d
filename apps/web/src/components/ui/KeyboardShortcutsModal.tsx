@@ -1,5 +1,7 @@
 "use client";
 
+import { shouldIgnoreGameShortcut } from "../../lib/game-shortcuts";
+
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { bindLayer } from "@ui-sdk/core";
 import { Keyboard, X } from "lucide-react";
@@ -50,6 +52,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (shouldIgnoreGameShortcut(e)) return;
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||

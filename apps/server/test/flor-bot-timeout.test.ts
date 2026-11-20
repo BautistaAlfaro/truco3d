@@ -1,0 +1,40 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BOT_SKILL_PROFILES, createCard, Suit } from "@liars-truco/shared";
+import { GameRoom } from "../src/domain/game-room.js";
+afterEach(() => vi.useRealTimers());
+describe("Flor bot and timeout flow", () => {
+    it("bots truthfully declare then accept only their pending Flor without blocking queue/timer cleanup", async () => {
+        vi.useFakeTimers();
+        const room = new GameRoom("r", "ABCDEF", { mode: "1V1", targetScore: 15, withFlor: true });
+        room.addPlayer("h", "H", "sh", "th");
+        room.addBotPlayer("bot", "Bot", BOT_SKILL_PROFILES[0]);
+        room.startGame({ seededHands: { h: [5, 6, 7].map(v => createCard(Suit.ESPADA, v as 5 | 6 | 7)), bot: [1, 2, 3].map(v => createCard(Suit.BASTO, v as 1 | 2 | 3)) } });
+        room.botPlayer!.notifyStateChange(() => { });
+        await vi.advanceTimersByTimeAsync(600);
+        expect(room.engine!.getState().flor?.declaredPlayerIds).toEqual(["bot"]);
+        room.executeGameCommand({ type: "CALL_FLOR", playerId: "h", actionId: "declare" });
+        room.executeGameCommand({ type: "CALL_CONTRAFLOR", playerId: "h", actionId: "raise" });
+        room.botPlayer!.notifyStateChange(() => { });
+        await vi.advanceTimersByTimeAsync(600);
+        expect(room.engine!.getState().flor?.status).toBe("RESOLVED");
+        expect(room.engine!.getState().teams[0].score).toBe(6);
+        room.dispose();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+    it("configured human timeout performs mandatory truthful declarations instead of reject/fold deadlock", async () => {
+        vi.useFakeTimers();
+        const room = new GameRoom("r", "ABCDEF", { mode: "1V1", targetScore: 15, withFlor: true }, "STANDARD", 100);
+        room.addPlayer("a", "A", "sa", "ta");
+        room.addPlayer("b", "B", "sb", "tb");
+        room.startGame({ seededHands: { a: [createCard(Suit.ORO, 1), createCard(Suit.BASTO, 2), createCard(Suit.COPA, 3)], b: [1, 2, 3].map(v => createCard(Suit.ESPADA, v as 1 | 2 | 3)) } });
+        room.scheduleTurnTimeoutIfNeeded(() => { });
+        await vi.advanceTimersByTimeAsync(100);
+        expect(room.engine!.getState().flor?.declaredPlayerIds).toEqual(["b"]);
+        room.scheduleTurnTimeoutIfNeeded(() => { });
+        await vi.advanceTimersByTimeAsync(100);
+        expect(room.engine!.getState().flor?.status).toBe("RESOLVED");
+        expect(room.engine!.getState().teams[1].score).toBe(3);
+        room.dispose();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+});

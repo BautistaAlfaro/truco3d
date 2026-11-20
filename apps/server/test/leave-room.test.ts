@@ -48,4 +48,32 @@ describe("LT-089 & LT-091 — Ping Check & Explicit Leave Room", () => {
     expect(create2.success).toBe(true);
     expect(create2.code).not.toBe(create1.code);
   });
+  it("records explicit active leave once, excluding spectators, outsiders and transport loss", async () => {
+    await new Promise(resolve => c1.emit("leave_room", resolve));
+    const created: any = await new Promise(resolve => c1.emit("create_room", { displayName: "Leaving", mode: "1V1", targetScore: 15 }, resolve));
+    const room = serverInstance.roomManager.findRoom(created.roomId)!;
+    room.addPlayer("other", "Other", "fake", "token"); room.startGame();
+    const outsider = ClientIO(serverUrl, { reconnection: false });
+    await new Promise<void>(resolve => outsider.once("connect", resolve));
+    try {
+      const payload = { actionId: "leave-once", roomId: created.roomId, matchGeneration: 0 };
+      await new Promise(resolve => outsider.emit("leave_room", payload, resolve));
+      expect(room.getAbandonments()).toHaveLength(0);
+      await new Promise(resolve => outsider.emit("join_as_spectator", { roomId: created.roomId, displayName: "Watcher" }, resolve));
+      const spectatorLeave: any = await new Promise(resolve => outsider.emit("leave_room", payload, resolve));
+      expect(spectatorLeave.abandonmentRegistered).toBe(false);
+      expect(room.getAbandonments()).toHaveLength(0);
+      const invalid: any = await new Promise(resolve => c1.emit("leave_room", { ...payload, matchGeneration: 100 }, resolve));
+      expect(invalid.success).toBe(false);
+      expect(room.players[0].connected).toBe(true);
+      const first: any = await new Promise(resolve => c1.emit("leave_room", payload, resolve));
+      expect(first.abandonmentRegistered).toBe(true);
+      const again: any = await new Promise(resolve => c1.emit("leave_room", payload, resolve));
+      expect(again.abandonmentRegistered).toBe(false);
+      expect(room.getAbandonments()).toHaveLength(1);
+      expect(room.getAbandonments()[0].playerId).toBe(created.playerId);
+      expect(c1.connected).toBe(true);
+    } finally { outsider.disconnect(); }
+  });
+
 });

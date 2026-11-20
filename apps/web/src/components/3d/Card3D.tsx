@@ -3,6 +3,7 @@
 import React, { useRef, useState, useEffect, useMemo } from "react";
 import { useFrame, ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
+import { useGameStore } from "../../store/game-store";
 import { Card } from "@liars-truco/shared";
 import { getCardBackTexture, getCardFrontTexture } from "./CardTexture";
 
@@ -30,9 +31,11 @@ const PhysicalCardMesh: React.FC<{ card?: Card; isFaceDown?: boolean }> = ({
   card,
   isFaceDown = false
 }) => {
+  const highContrastCards = useGameStore(state => state.accessibilitySettings.highContrastCards);
+  const deckStyle = useGameStore(state => state.deckStyle);
   const frontTexture = useMemo(
-    () => (!isFaceDown && card ? getCardFrontTexture(card) : null),
-    [card, isFaceDown]
+    () => (!isFaceDown && card ? getCardFrontTexture(card, highContrastCards) : null),
+    [card, isFaceDown, highContrastCards, deckStyle]
   );
   const backTexture = useMemo(() => getCardBackTexture(), []);
 

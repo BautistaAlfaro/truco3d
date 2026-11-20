@@ -6,6 +6,8 @@ import * as THREE from "three";
 import { Card } from "@liars-truco/shared";
 import { socketClient } from "../../network/socket-client";
 import { useGameStore } from "../../store/game-store";
+import { classifyTouchCardSwipe } from "../../lib/touch-gameplay";
+import { canReleaseCard, acceptsDragPointer, cardReleaseHints, CardReleaseHint, createDragMotion, resetDragMotion, updateDragMotion } from "./card-kinematics";
 import { Card3D } from "./Card3D";
 import { AudioManager } from "../../presentation/AudioManager";
 
@@ -17,6 +19,11 @@ interface LocalPlayerHandProps {
 
 interface ActiveDrag {
   cardId: string;
+  pointerId: number;
+  touch: boolean;
+  clientX: number;
+  clientY: number;
+  at: number;
   startX: number;
   startY: number;
   dragged: boolean;
@@ -30,6 +37,13 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
   const { camera, raycaster, pointer, size } = useThree();
   const pendingActionId = useGameStore((s) => s.pendingActionId);
   const activePov = useGameStore((s) => s.activePov);
+  const reduceEffects = useGameStore(state => state.accessibilitySettings.reduceEffects);
+  const roomId = useGameStore(state => state.roomId);
+  const roundNumber = useGameStore(state => state.gameState?.roundNumber ?? 0);
+  const releaseKey = `${roomId}:${roundNumber}:`;
+  const motionRef = useRef(createDragMotion());
+  const suppressRaf = useRef<number | null>(null);
+  const releaseWorld = useMemo(() => new THREE.Vector3(), []);
 
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
@@ -37,6 +51,7 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
   const handGroupRef = useRef<THREE.Group>(null);
   const cardGroupRefs = useRef<Record<string, THREE.Group | null>>({});
   const dragRef = useRef<ActiveDrag | null>(null);
+  const activeTouches = useRef(new Set<number>());
   const lastDragDidHitRef = useRef(false);
   const suppressNextClickRef = useRef(false);
 
@@ -54,7 +69,9 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
 
   const clearSuppressNextClickSoon = useCallback(() => {
     if (typeof window !== "undefined") {
-      window.requestAnimationFrame(() => {
+      if (suppressRaf.current !== null) window.cancelAnimationFrame(suppressRaf.current);
+      suppressRaf.current = window.requestAnimationFrame(() => {
+        suppressRaf.current = null;
         suppressNextClickRef.current = false;
       });
     } else {
@@ -64,20 +81,23 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
 
   // Handle playing card
   const handlePlayCard = useCallback(
-    (cardId: string) => {
+    (cardId: string, release?: CardReleaseHint) => {
       if (!canPlay || pendingActionId !== null) return;
+      if (release) cardReleaseHints.set(releaseKey + cardId, release);
       audioManager.playCardHit();
       socketClient.playCard(cardId).catch((err) => {
+        cardReleaseHints.reject(releaseKey + cardId);
         console.error("Failed to play card:", err);
       });
     },
-    [canPlay, pendingActionId, audioManager]
+    [canPlay, pendingActionId, audioManager, releaseKey]
   );
 
   // Reset hover, active drag, and cursor when turn/playability ends or on unmount
   useEffect(() => {
     if (!canPlay) {
       setHoveredCardId(null);
+      resetDragMotion(motionRef.current);
       dragRef.current = null;
       lastDragDidHitRef.current = false;
       setDraggingCardId(null);
@@ -89,6 +109,10 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
 
   useEffect(() => {
     return () => {
+      resetDragMotion(motionRef.current);
+      cardReleaseHints.clear();
+      activeTouches.current.clear();
+      if (suppressRaf.current !== null) window.cancelAnimationFrame(suppressRaf.current);
       dragRef.current = null;
       lastDragDidHitRef.current = false;
       if (typeof document !== "undefined") {
@@ -99,25 +123,30 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
 
   // Global Pointer Up / Cancel / Blur listeners to release or cancel dragged card
   useEffect(() => {
-    const cancelDrag = () => {
-      if (!dragRef.current) return;
+    const cancelDrag = (event?: Event) => {
+      if (event?.type === "blur") activeTouches.current.clear();
+      else if (event && "pointerId" in event) activeTouches.current.delete((event as PointerEvent).pointerId);
+      if (!dragRef.current || !acceptsDragPointer(dragRef.current.pointerId, event && "pointerId" in event ? (event as PointerEvent).pointerId : undefined)) {
+        if (activeTouches.current.size === 0) clearSuppressNextClickSoon();
+        return;
+      }
+      suppressNextClickRef.current = true;
+      resetDragMotion(motionRef.current);
       dragRef.current = null;
       lastDragDidHitRef.current = false;
       setDraggingCardId(null);
       if (typeof document !== "undefined") {
         document.body.style.cursor = "default";
       }
-      clearSuppressNextClickSoon();
+      if (activeTouches.current.size === 0) clearSuppressNextClickSoon();
     };
 
-    const handlePointerUp = () => {
+    const handlePointerUp = (event: PointerEvent) => {
       const current = dragRef.current;
-      if (!current) return;
+      if (!current || !acceptsDragPointer(current.pointerId, event.pointerId)) return;
 
-      const shouldPlay =
-        current.dragged &&
-        lastDragDidHitRef.current &&
-        hitPointRef.current.z < 0.55;
+      const gesture = current.touch ? classifyTouchCardSwipe(event.clientX - current.clientX, event.clientY - current.clientY, event.timeStamp - current.at) : null;
+      const shouldPlay = canReleaseCard(current.dragged, lastDragDidHitRef.current, hitPointRef.current.z, canPlay, pendingActionId !== null) || !!(gesture?.play && current.dragged && lastDragDidHitRef.current && canPlay && pendingActionId === null);
 
       dragRef.current = null;
       lastDragDidHitRef.current = false;
@@ -127,21 +156,36 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
       }
 
       if (shouldPlay) {
-        handlePlayCard(current.cardId);
+        const group = cardGroupRefs.current[current.cardId];
+        group?.getWorldPosition(releaseWorld);
+        handlePlayCard(current.cardId, group ? { x: releaseWorld.x, y: Math.max(0.025, releaseWorld.y), z: releaseWorld.z, spin: reduceEffects ? 0 : motionRef.current.vx * 0.22, slap: gesture?.slap && !reduceEffects, at: performance.now() } : undefined);
       }
+      resetDragMotion(motionRef.current);
 
       clearSuppressNextClickSoon();
     };
 
-    window.addEventListener("pointerup", handlePointerUp);
+    const down = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return;
+      activeTouches.current.add(event.pointerId);
+      if (activeTouches.current.size > 1) cancelDrag();
+    };
+    const up = (event: PointerEvent) => {
+      handlePointerUp(event);
+      activeTouches.current.delete(event.pointerId);
+      if (activeTouches.current.size === 0) clearSuppressNextClickSoon();
+    };
+    window.addEventListener("pointerdown", down);
+    window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancelDrag);
     window.addEventListener("blur", cancelDrag);
     return () => {
-      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancelDrag);
       window.removeEventListener("blur", cancelDrag);
     };
-  }, [handlePlayCard, clearSuppressNextClickSoon]);
+  }, [handlePlayCard, clearSuppressNextClickSoon, reduceEffects, releaseWorld, canPlay, pendingActionId]);
 
   // Dynamic Card Fan Transforms (spaced so corner indices & suits stay legible across all 3 cards)
   const getCardFanTransform = useCallback(
@@ -160,13 +204,15 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
     [centerIndex]
   );
 
+  const fanTransforms = useMemo(() => Array.from({ length: count }, (_, index) => getCardFanTransform(index, count)), [count, getCardFanTransform]);
+
   // Smooth POV-aware hand framing + imperative drag tracking (zero allocations in useFrame)
   useFrame((state, delta) => {
     const lerpAlpha = Math.min(1, delta * 8);
 
     if (handGroupRef.current) {
       const t = state.clock.getElapsedTime();
-      const breathOffset = Math.sin(t * 1.8) * 0.0025;
+      const breathOffset = reduceEffects ? 0 : Math.sin(t * 1.8) * 0.0025;
 
       const aspect = size.height > 0 ? size.width / size.height : 16 / 9;
       const isPortrait = aspect < 0.85;
@@ -217,6 +263,7 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
 
     const activeDrag = dragRef.current;
     if (activeDrag) {
+      updateDragMotion(motionRef.current, pointer.x, pointer.y, delta, reduceEffects);
       raycaster.setFromCamera(pointer, camera);
       const hit = raycaster.ray.intersectPlane(dragPlane, hitPointRef.current);
       lastDragDidHitRef.current = hit !== null;
@@ -240,12 +287,11 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
 
           const cardGroup = cardGroupRefs.current[activeDrag.cardId];
           if (cardGroup) {
-            cardGroup.position.set(
-              localHitRef.current.x,
-              localHitRef.current.y,
-              localHitRef.current.z
-            );
-            cardGroup.rotation.set(-Math.PI / 3, 0, 0);
+            const alpha = reduceEffects ? 1 : 1 - Math.exp(-Math.min(delta, 0.1) * 24);
+            cardGroup.position.x += (localHitRef.current.x + (reduceEffects ? 0 : motionRef.current.vx * 0.003) - cardGroup.position.x) * alpha;
+            cardGroup.position.y += (localHitRef.current.y - cardGroup.position.y) * alpha;
+            cardGroup.position.z += (localHitRef.current.z - cardGroup.position.z) * alpha;
+            cardGroup.rotation.set(-Math.PI / 3 + motionRef.current.pitch, 0, motionRef.current.roll);
             cardGroup.scale.setScalar(1.05);
           }
         }
@@ -264,7 +310,7 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
       const cardGroup = cardGroupRefs.current[card.id];
       if (!cardGroup) continue;
 
-      const fan = getCardFanTransform(i, count);
+      const fan = fanTransforms[i];
       const isPlayable = canPlay && playableCardIds.includes(card.id) && pendingActionId === null;
       const isHovered = hoveredCardId === card.id && isPlayable && !draggingCardId;
 
@@ -286,7 +332,7 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
     <group ref={handGroupRef} position={[0, 0.245, 0.62]} rotation={[-0.22, 0, 0]}>
       {/* 3D Cards Fanned in Hand */}
       {cards.map((card, i) => {
-        const fan = getCardFanTransform(i, count);
+        const fan = fanTransforms[i];
         const isPlayable = canPlay && playableCardIds.includes(card.id) && pendingActionId === null;
         const isHovered = hoveredCardId === card.id && isPlayable && !draggingCardId;
         const isDragging = draggingCardId === card.id;
@@ -312,11 +358,17 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
                 }
                 handlePlayCard(card.id);
               }}
-              onPointerDown={() => {
-                if (isPlayable) {
+              onPointerDown={(event) => {
+                if (isPlayable && !dragRef.current && activeTouches.current.size === 0) {
+                  resetDragMotion(motionRef.current);
                   lastDragDidHitRef.current = false;
                   dragRef.current = {
                     cardId: card.id,
+                    pointerId: event.pointerId,
+                    touch: event.pointerType === "touch",
+                    clientX: event.clientX,
+                    clientY: event.clientY,
+                    at: event.timeStamp,
                     startX: pointer.x,
                     startY: pointer.y,
                     dragged: false
@@ -324,7 +376,7 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
                 }
               }}
               onPointerOver={() => {
-                if (isPlayable && !dragRef.current) {
+                if (isPlayable && !dragRef.current && activeTouches.current.size === 0) {
                   setHoveredCardId(card.id);
                   audioManager.playCardSlide();
                 }

@@ -10,6 +10,9 @@ import { PovSwitcher } from "../../components/ui/PovSwitcher";
 import { PublicEmoteWheel } from "../../components/ui/PublicEmoteWheel";
 import { RoundOutcomeBanner } from "../../components/ui/RoundOutcomeBanner";
 import { ScoreBoard } from "../../components/ui/ScoreBoard";
+import { LeaveConfirmationDialog, LeaveTableControl } from "../../components/ui/LeaveConfirmationDialog";
+import { FlorPanel } from "../../components/ui/FlorPanel";
+import { TouchLookControls } from "../../components/ui/TouchLookControls";
 import { SettingsModal } from "../../components/ui/SettingsModal";
 
 const GameScene = dynamic(
@@ -67,6 +70,10 @@ export function DemoClient() {
         </>
       )}
 
+      <LeaveConfirmationDialog />
+      {isPlaying && <LeaveTableControl />}
+      <FlorPanel />
+      <TouchLookControls />
       <SettingsModal />
     </main>
   );

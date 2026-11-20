@@ -1,3 +1,4 @@
+import { drawAccessibleCardFace } from "./accessible-card-face";
 import * as THREE from "three";
 import { Card, Suit } from "@liars-truco/shared";
 
@@ -768,12 +769,13 @@ function drawMemeCardArtwork(
   ctx.restore();
 }
 
-function drawCardFrontCanvas(card: Card): HTMLCanvasElement {
+function drawCardFrontCanvas(card: Card, highContrast: boolean): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
+  if (highContrast) { drawAccessibleCardFace(ctx, card); return canvas; }
 
   const meta = SUIT_META[card.suit] || SUIT_META[Suit.ESPADA];
 
@@ -1001,13 +1003,13 @@ function loadSvgOntoTexture(
   img.src = svgUrl;
 }
 
-export function getCardFrontTexture(card: Card): THREE.CanvasTexture {
+export function getCardFrontTexture(card: Card, highContrast = false): THREE.CanvasTexture {
   const style = getCardDeckStyle();
-  const key = `${style}:${card.suit}_${card.value}`;
+  const key = `${highContrast ? "ACCESSIBLE" : style}:${card.suit}_${card.value}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
 
-  const canvas = drawCardFrontCanvas(card);
+  const canvas = drawCardFrontCanvas(card, highContrast);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -1017,7 +1019,7 @@ export function getCardFrontTexture(card: Card): THREE.CanvasTexture {
   texture.needsUpdate = true;
   textureCache.set(key, texture);
 
-  if (style === "CLASSIC") {
+  if (style === "CLASSIC" && !highContrast) {
     const suitSlug = SPANISH_SUIT_SLUG[card.suit] || "swords";
     const valPad = String(card.value).padStart(2, "0");
     loadSvgOntoTexture(`/cards/spanish/card_${suitSlug}_${valPad}.svg`, canvas, texture);

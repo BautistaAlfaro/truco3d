@@ -1,6 +1,7 @@
 ﻿import { PlayerId } from "./player.js";
 
 export type GameCommand =
+  | { readonly type: "CALL_FLOR" | "PASS_FLOR" | "CALL_CONTRAFLOR" | "CALL_CONTRAFLOR_AL_RESTO"; readonly playerId: PlayerId; readonly actionId: string }
   | { readonly type: "PLAY_CARD"; readonly playerId: PlayerId; readonly cardId: string; readonly actionId: string }
   | { readonly type: "CALL_ENVIDO"; readonly playerId: PlayerId; readonly actionId: string }
   | { readonly type: "CALL_REAL_ENVIDO"; readonly playerId: PlayerId; readonly actionId: string }

@@ -4,6 +4,7 @@ import { GameRoom } from "./game-room.js";
 
 export class RoomManager {
   private readonly rooms: Map<string, GameRoom> = new Map();
+  private readonly roomDestroyedListeners = new Set<(room: GameRoom) => void>();
   private readonly codeToRoomId: Map<string, string> = new Map();
   private readonly cleanupTimers: Map<string, NodeJS.Timeout> = new Map();
 
@@ -102,6 +103,8 @@ export class RoomManager {
       this.cleanupTimers.delete(roomId);
     }
 
+    room.dispose();
+    for (const listener of this.roomDestroyedListeners) listener(room);
     this.codeToRoomId.delete(room.code);
     this.rooms.delete(roomId);
     return true;
@@ -119,6 +122,7 @@ export class RoomManager {
       const maxPlayers = room.getMaxPlayers();
       if (room.status === "LOBBY" && room.players.length >= maxPlayers) continue;
       open.push({
+        ...(room.config.withFlor ? {withFlor:true} : {}),
         status: room.status === "PLAYING" ? "IN_GAME" : "WAITING",
         roomId: room.roomId,
         code: room.code,
@@ -133,9 +137,25 @@ export class RoomManager {
     return open.sort((a, b) => b.createdAt - a.createdAt);
   }
 
+  public onRoomDestroyed(listener: (room: GameRoom) => void): () => void {
+    this.roomDestroyedListeners.add(listener);
+    return () => { this.roomDestroyedListeners.delete(listener); };
+  }
+
+  public retainedSessionTokens(): ReadonlySet<string> {
+    return new Set([...this.rooms.values()].flatMap(room => room.players.map(player => player.sessionToken)));
+  }
+
+  public connectedSessionRoom(token: string): string | null {
+    for (const room of this.rooms.values()) {
+      if (room.players.some(player => player.connected && player.sessionToken === token)) return room.roomId;
+    }
+    return null;
+  }
+
   public findQuickMatchRoom(mode: "1V1" | "2V2", targetScore: 15 | 30): GameRoom | null {
     for (const room of this.rooms.values()) {
-      if (room.roomKind !== "STANDARD" || room.status !== "LOBBY") continue;
+      if (room.roomKind !== "STANDARD" || room.status !== "LOBBY" || room.config.withFlor) continue;
       if (room.config.mode !== mode || room.config.targetScore !== targetScore) continue;
       if (room.players.length < room.getMaxPlayers()) {
         return room;

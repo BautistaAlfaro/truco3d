@@ -1,4 +1,5 @@
 "use client";
+import { SpectatorChairs } from "./SpectatorChairs";
 
 import React, { useEffect, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
@@ -108,7 +109,7 @@ const WebGLTelemetrySampler: React.FC<{
   return null;
 };
 
-export const GameScene: React.FC = () => {
+export const GameScene: React.FC<{ showTelemetry?: boolean }> = ({ showTelemetry = true }) => {
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
   const telemetryBadgeRef = useRef<HTMLDivElement | null>(null);
@@ -149,6 +150,7 @@ export const GameScene: React.FC = () => {
         dpr={qualityTier === "HIGH" ? [1, 1.5] : qualityTier === "MEDIUM" ? [1, 1.2] : 1}
         camera={{ position: [0, 0.50, 0.98], fov: 52, near: 0.05, far: 45 }}
         className="w-full h-full"
+        style={{ touchAction: "none" }}
       >
         <color attach="background" args={["#090706"]} />
 
@@ -162,6 +164,7 @@ export const GameScene: React.FC = () => {
         {/* ================= Layer 2: Gameplay Root ================= */}
         <group name="GameplayRoot">
           <GameTable />
+          <SpectatorChairs />
           <TableScoreNotebook />
           <TableDeck3D />
           <TableProps />
@@ -210,7 +213,7 @@ export const GameScene: React.FC = () => {
       </Canvas>
 
       {/* Unobtrusive WebGL Performance Telemetry Pill (zero React per-frame state) */}
-      <div
+      {showTelemetry && <div
         ref={telemetryBadgeRef}
         data-testid="webgl-telemetry"
         data-fps="--"
@@ -219,7 +222,7 @@ export const GameScene: React.FC = () => {
         className="pointer-events-none fixed bottom-2 left-3 z-20 rounded bg-black/45 border border-amber-900/35 px-2 py-0.5 font-mono text-[10px] tracking-wider text-amber-200/70 backdrop-blur-sm"
       >
         -- FPS · --ms · -- draws
-      </div>
+      </div>}
     </div>
   );
 };

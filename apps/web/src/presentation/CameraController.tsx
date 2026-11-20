@@ -1,6 +1,9 @@
 "use client";
+import { spectatorSeatPose } from "./spectator-seat-pose";
 
-import React, { useEffect, useRef, useState } from "react";
+import { shouldIgnoreGameShortcut } from "../lib/game-shortcuts";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { socketClient } from "../network/socket-client";
@@ -79,6 +82,8 @@ export const CameraController: React.FC = () => {
   const setCurrentScreen = useGameStore((s) => s.setCurrentScreen);
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
+  const invitedSeat = useGameStore(state => state.spectatorSession?.seat);
+  const fixedSpectatorPose = useMemo(() => invitedSeat ? spectatorSeatPose(invitedSeat, gameState?.config.mode ?? "2V2") : null, [invitedSeat, gameState?.config.mode]);
   const reduceEffects = useGameStore((s) => s.accessibilitySettings.reduceEffects);
 
   const directorStateRef = useRef<CameraDirectorState>("DEFAULT");
@@ -96,6 +101,7 @@ export const CameraController: React.FC = () => {
   // 1. Keyboard Controls (Numpad 1-9, Arrows, Space)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (shouldIgnoreGameShortcut(e)) return;
       if (
         document.activeElement?.tagName === "INPUT" ||
         document.activeElement?.tagName === "TEXTAREA"
@@ -156,6 +162,7 @@ export const CameraController: React.FC = () => {
     const CORNER_MARGIN = 0.12;
 
     const handleMouseMove = (e: MouseEvent) => {
+      if ((e as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }).sourceCapabilities?.firesTouchEvents) return;
       if (e.buttons !== 0) {
         if (edgeTimer) {
           clearTimeout(edgeTimer);
@@ -330,6 +337,13 @@ export const CameraController: React.FC = () => {
 
   // 5. Per-Frame Camera Damping (Zero allocations, frame-rate independent)
   useFrame((_, delta) => {
+    if (fixedSpectatorPose) {
+      camera.position.set(...fixedSpectatorPose.position);
+      camera.lookAt(...fixedSpectatorPose.lookAt);
+      const perspective=camera as THREE.PerspectiveCamera;
+      if(perspective.fov!==fixedSpectatorPose.fov){perspective.fov=fixedSpectatorPose.fov;perspective.updateProjectionMatrix();}
+      return;
+    }
     const dt = Math.min(delta, 0.05);
     const now = performance.now();
 

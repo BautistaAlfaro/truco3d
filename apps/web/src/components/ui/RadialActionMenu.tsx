@@ -1,5 +1,7 @@
 "use client";
 
+import { shouldIgnoreGameShortcut } from "../../lib/game-shortcuts";
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquare, Spade, X } from "lucide-react";
 import { PublicEmoteType, SignalType } from "@liars-truco/shared";
@@ -257,7 +259,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
   // Global keyboard shortcuts ([E], [T], [M], [Q], [G], Space/Y, N, Escape)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat) return;
+      if (shouldIgnoreGameShortcut(e)) return;
       if (
         document.activeElement instanceof HTMLInputElement ||
         document.activeElement instanceof HTMLTextAreaElement ||

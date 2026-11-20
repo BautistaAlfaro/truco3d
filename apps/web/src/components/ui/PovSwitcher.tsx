@@ -1,5 +1,7 @@
 "use client";
 
+import { shouldIgnoreGameShortcut } from "../../lib/game-shortcuts";
+
 import React, { useEffect, useState } from "react";
 import { checkedAttrs } from "@ui-sdk/core";
 import { Camera, ChevronLeft, ChevronRight, Crosshair, Eye, Film } from "lucide-react";
@@ -13,6 +15,7 @@ const POV_DISPLAY: Record<1 | 2 | 3, { label: string; icon: React.ReactNode }> =
 };
 
 export const PovSwitcher: React.FC = () => {
+  const invitedSeat = useGameStore(state => state.spectatorSession?.seat);
   const activePov = useGameStore((s) => s.activePov);
   const setActivePov = useGameStore((s) => s.setActivePov);
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -23,7 +26,7 @@ export const PovSwitcher: React.FC = () => {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat) return;
+      if (shouldIgnoreGameShortcut(e)) return;
       if (
         document.activeElement instanceof HTMLInputElement ||
         document.activeElement instanceof HTMLTextAreaElement ||
@@ -53,6 +56,7 @@ export const PovSwitcher: React.FC = () => {
 
   const activePreset = POV_PRESETS[activePov] || POV_PRESETS[1];
 
+  if (invitedSeat) return <aside className="fixed left-3 bottom-3 z-30 rounded bg-black/90 p-3 text-xs text-amber-100">Vista fija de invitado · asiento {invitedSeat.slot+1}. Sin movimiento libre.</aside>;
   if (isCollapsed) {
     return (
       <>

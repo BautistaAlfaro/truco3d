@@ -1,0 +1,56 @@
+import { AddressInfo } from "node:net";
+import { io, Socket } from "socket.io-client";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createCard, SignalType, Suit, TeammateSignalEvent } from "@liars-truco/shared";
+import { createServer, ServerInstance } from "../src/server.js";
+
+describe("LT152 private human/bot teammate signals", () => {
+  let server: ServerInstance; let url: string; const sockets: Socket[] = [];
+  async function connect() { const socket = io(url, { reconnection: false }); sockets.push(socket); await new Promise<void>(resolve => socket.once("connect", resolve)); return socket; }
+  beforeAll(async () => { server = createServer(); await new Promise<void>(resolve => server.httpServer.listen(0, resolve)); url = `http://localhost:${(server.httpServer.address() as AddressInfo).port}`; });
+  afterAll(async () => { vi.restoreAllMocks(); sockets.forEach(socket => socket.disconnect()); await new Promise<void>(resolve => server.io.close(() => server.httpServer.close(() => resolve()))); });
+  it("routes real bot cards only to the human partner and accepts authorized human hints privately", async () => {
+    const human = await connect(); const rival1 = await connect(); const rival2 = await connect(); const spectator = await connect();
+    const initial: any = await new Promise(resolve => human.emit("create_room", { displayName: "Human", mode: "2V2", targetScore: 15 }, resolve));
+    await new Promise(resolve => rival1.emit("join_room", { roomId: initial.roomId, displayName: "Rival1" }, resolve));
+    const room = server.roomManager.findRoom(initial.roomId)!;
+    room.addBotPlayer("bot_mate", "Mate");
+    await new Promise(resolve => rival2.emit("join_room", { roomId: initial.roomId, displayName: "Rival2" }, resolve));
+    const signals: TeammateSignalEvent[] = []; const leaked: TeammateSignalEvent[] = [];
+    human.on("teammate_signal", event => signals.push(event));
+    for (const socket of [rival1, rival2, spectator]) socket.on("teammate_signal", event => { if (event.senderPlayerId === "bot_mate" || event.senderPlayerId === initial.playerId) leaked.push(event); });
+    const start = room.startGame.bind(room);
+    vi.spyOn(room, "startGame").mockImplementation(() => start({ seededHands: { bot_mate: [createCard(Suit.BASTO, 1), createCard(Suit.COPA, 4), createCard(Suit.ORO, 5)] } }));
+    for (const socket of [human, rival1, rival2]) await new Promise(resolve => socket.emit("set_ready", { ready: true }, resolve));
+    await vi.waitFor(() => expect(signals).toHaveLength(1));
+    expect(signals[0]).toMatchObject({ senderPlayerId: "bot_mate", signal: SignalType.WINK });
+    await new Promise(resolve => spectator.emit("join_as_spectator", { roomId: initial.roomId, displayName: "Watcher" }, resolve));
+    const rejected: any = await new Promise(resolve => spectator.emit("send_signal", { signal: SignalType.WINK }, resolve));
+    expect(rejected.success).toBe(false);
+    const bad: any = await new Promise(resolve => human.emit("send_signal", { signal: "INVALID" }, resolve)); expect(bad.success).toBe(false);
+    const accepted: any = await new Promise(resolve => human.emit("send_signal", { signal: SignalType.MOUTH_RIGHT }, resolve)); expect(accepted.success).toBe(true);
+    expect(room.botPlayers[0].getTeammateSignalRank()).toBe(11);
+    const cooldown: any = await new Promise(resolve => human.emit("send_signal", { signal: SignalType.WINK }, resolve)); expect(cooldown.success).toBe(false);
+    const unrelated = server.roomManager.createRoom({ mode: "1V1", targetScore: 15 });
+    await new Promise(resolve => rival1.emit("send_signal", { signal: SignalType.KISS, roomId: unrelated.roomId }, resolve));
+    expect(room.botPlayers[0].getTeammateSignalRank()).toBe(11);
+    expect(leaked).toEqual([]);
+    const disconnected = new Promise<void>(resolve => rival1.once("player_disconnected", () => resolve())); human.disconnect(); await disconnected;
+    expect(room.botPlayers[0].getTeammateSignalRank()).toBeNull();
+    const replacement = await connect(); const replay: TeammateSignalEvent[] = []; replacement.on("teammate_signal", event => replay.push(event));
+    await new Promise(resolve => replacement.emit("join_room", { roomId: initial.roomId, displayName: "Human", sessionToken: initial.sessionToken }, resolve));
+    await vi.waitFor(() => expect(replay).toHaveLength(1));
+    expect(replay[0]).toEqual(signals[0]);
+    expect(leaked).toEqual([]);
+    const again: any = await new Promise(resolve => replacement.emit("send_signal", { signal: SignalType.WINK }, resolve)); expect(again.success).toBe(false);
+    room.clearTimers();
+    const now = Date.now(); vi.spyOn(Date, "now").mockReturnValue(now + 5000);
+    room.engine!.startNewRound({ seededHands: { bot_mate: [createCard(Suit.ORO, 7), createCard(Suit.COPA, 4), createCard(Suit.BASTO, 5)] } });
+    expect(room.botPlayers[0].getTeammateSignalRank()).toBeNull();
+    const next = room.collectBotSignals();
+    expect(next).toHaveLength(1); expect(next[0].event.signal).toBe(SignalType.MOUTH_LEFT);
+    expect(next[0].teammateSocketId).toBe(replacement.id);
+    expect(room.collectBotSignals()).toEqual([]);
+    room.dispose();
+  });
+});

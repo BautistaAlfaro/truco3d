@@ -140,10 +140,13 @@ export const LobbyView: React.FC = () => {
   const [displayName, setDisplayName] = useState("");
   const [isEditingAlias, setIsEditingAlias] = useState(false);
   const [targetCode, setTargetCode] = useState("");
+  const [withFlor, setWithFlor] = useState(false);
   const [targetScore, setTargetScore] = useState<15 | 30>(15);
   const [mode, setMode] = useState<"1V1" | "2V2">("1V1");
   const [botTier, setBotTier] = useState<BotSkillTier | "RANDOM">("RANDOM");
   const [loading, setLoading] = useState(false);
+  const [searchingMatch, setSearchingMatch] = useState(false);
+  const [cancelingSearch, setCancelingSearch] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showOpenTables, setShowOpenTables] = useState(false);
@@ -256,7 +259,7 @@ export const LobbyView: React.FC = () => {
     setLoading(true);
     setLastError(null);
     try {
-      await socketClient.createRoom(resolvedName(), nextScore, nextMode);
+      await socketClient.createRoom(resolvedName(), nextScore, nextMode, withFlor);
     } catch {
       // Error surfaced via store.lastError
     } finally {
@@ -342,14 +345,18 @@ export const LobbyView: React.FC = () => {
   };
 
   const handleQuickMatch = async () => {
+    setSearchingMatch(true);
     setLoading(true);
     setLastError(null);
     try {
       await socketClient.quickMatch(resolvedName(), targetScore, mode);
-    } catch {
+    } catch (error) {
+      setLastError(error instanceof Error ? error.message : "No se pudo encontrar mesa.");
       // Error surfaced via store.lastError
     } finally {
       setLoading(false);
+      setSearchingMatch(false);
+      setCancelingSearch(false);
     }
   };
 
@@ -387,7 +394,7 @@ export const LobbyView: React.FC = () => {
     try {
       socketClient.disconnect();
       socketClient.connect();
-      await socketClient.createRoom(hostName, nextScore, nextMode);
+      await socketClient.createRoom(hostName, nextScore, nextMode, lobbyInfo.config.withFlor ?? false);
     } catch {
       // Error surfaced via store.lastError
     } finally {
@@ -508,6 +515,7 @@ export const LobbyView: React.FC = () => {
           aria-label="Sala de Espera"
           className="pulperia-panel rounded-2xl p-6 sm:p-7 max-w-xl w-full text-[#f3e6cc] my-auto"
         >
+          {lobbyInfo.config.withFlor && <p className="mb-4 text-sm text-amber-200">Con Flor · variante de la casa basada en Bonaerenses. Declaración inicial obligatoria; achico 4 fijo, al resto gana el chico.</p>}
           {/* Top Header & Room Code Copy Badge */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#c59b4f]/25">
             <div>
@@ -952,6 +960,17 @@ export const LobbyView: React.FC = () => {
                 </div>
               </div>
 
+              <div className="space-y-2">
+                <button type="button" disabled={loading} onClick={handleQuickMatch} className="w-full rounded-lg border border-amber-600/50 bg-black/40 px-4 py-3 text-amber-100 disabled:opacity-50">Partida rápida online</button>
+                {searchingMatch && (
+                  <div className="rounded-lg border border-amber-600/40 p-3 text-sm text-amber-100">
+                    <p role="status" aria-live="polite">Buscando jugadores de nivel similar. El rango se amplía cada 10 segundos.</p>
+                    <p className="mt-1 text-xs text-amber-200/70">MMR provisional de sesión; no es ELO de cuenta y se reinicia con el servidor.</p>
+                    <button type="button" disabled={cancelingSearch} className="mt-2 rounded border border-amber-500 px-3 py-2 disabled:opacity-50" onClick={async () => { setCancelingSearch(true); await socketClient.cancelQuickMatch(); setCancelingSearch(false); }}>{cancelingSearch ? "Cancelando..." : "Cancelar búsqueda"}</button>
+                  </div>
+                )}
+              </div>
+
               {/* NIVEL 3: Salas Online — Bordes Sutiles + Alineación Full Width */}
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
@@ -1042,7 +1061,7 @@ export const LobbyView: React.FC = () => {
                                 {r.hostDisplayName} · <span className="font-mono text-[#C8A96A]">{r.code}</span>
                               </div>
                               <div className="text-[10px] font-mono text-stone-400">
-                                {r.mode} · {r.targetScore} pts · {r.playerCount}/{r.maxPlayers} · {r.status === "IN_GAME" ? "En partida" : "Esperando"}
+                                {r.mode} · {r.targetScore} pts{r.withFlor?" · Con Flor":""} · {r.playerCount}/{r.maxPlayers} · {r.status === "IN_GAME" ? "En partida" : "Esperando"}
                               </div>
                             </div>
                             <button
@@ -1180,6 +1199,7 @@ export const LobbyView: React.FC = () => {
                 </div>
               </div>
 
+              <label className="flex items-start gap-3 rounded-lg border border-amber-800/50 p-3 text-sm text-amber-100"><input type="checkbox" checked={withFlor} onChange={event=>setWithFlor(event.target.checked)} className="mt-1"/><span>Con Flor · variante de la casa<small className="mt-1 block text-xs text-stone-300">Base Bonaerenses adaptada: declaración inicial, 3 por Flor; Contraflor 6 (+3 por Flor adicional), achico 4 fijo, al resto gana el chico.</small></span></label>
               <button
                 type="button"
                 disabled={loading}

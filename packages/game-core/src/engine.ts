@@ -1,3 +1,4 @@
+import { applyFlor, openingFlor, florPending, FlorOperation } from "./flor.js";
 ﻿import { Card } from "./card.js";
 import { createSpanishDeck, RngFunction, shuffleDeck } from "./deck.js";
 import { calculateEnvido, calculateFaltaEnvidoPoints } from "./envido.js";
@@ -228,7 +229,8 @@ export class TrucoEngine {
         pointsAtStake: 1,
         pointsIfDeclined: 1
       },
-      pendingCall: null,
+      ...(this.state.config.withFlor ? {flor:openingFlor()} : {}),
+      pendingCall: this.state.config.withFlor ? {type:"FLOR",call:"FLOR"} : null,
       version: this.state.version + 1
     };
 
@@ -453,6 +455,7 @@ export class TrucoEngine {
   }
 
   public callEnvido(playerId: PlayerId, call: EnvidoCall): { state: InternalGameState; events: GameDomainEvent[] } {
+    if (this.state.flor && this.state.flor.status !== "NONE") throw new GameError(GameErrorCode.INVALID_CALL, "Flor takes priority over Envido");
     if (this.state.phase !== GamePhase.PLAYING_HAND) {
       throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Cannot call envido outside PLAYING_HAND phase");
     }
@@ -544,6 +547,7 @@ export class TrucoEngine {
   }
 
   public callTruco(playerId: PlayerId, call: TrucoCall): { state: InternalGameState; events: GameDomainEvent[] } {
+    if(florPending(this.state))throw new GameError(GameErrorCode.CALL_ALREADY_PENDING,"Resolve Flor first");
     if (this.state.phase !== GamePhase.PLAYING_HAND) {
       throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Cannot call truco outside PLAYING_HAND phase");
     }
@@ -604,6 +608,7 @@ export class TrucoEngine {
   }
 
   public acceptCall(playerId: PlayerId): { state: InternalGameState; events: GameDomainEvent[] } {
+    if(this.state.pendingCall?.type === "FLOR") return this.executeFlor(playerId,"ACCEPT_CALL");
     if (!this.state.pendingCall) {
       throw new GameError(GameErrorCode.NO_PENDING_CALL, "No call pending to accept");
     }
@@ -716,6 +721,7 @@ export class TrucoEngine {
   }
 
   public rejectCall(playerId: PlayerId): { state: InternalGameState; events: GameDomainEvent[] } {
+    if(this.state.pendingCall?.type === "FLOR") return this.executeFlor(playerId,"REJECT_CALL");
     if (!this.state.pendingCall) {
       throw new GameError(GameErrorCode.NO_PENDING_CALL, "No call pending to reject");
     }
@@ -826,6 +832,7 @@ export class TrucoEngine {
   }
 
   public fold(playerId: PlayerId): { state: InternalGameState; events: GameDomainEvent[] } {
+    if(florPending(this.state))throw new GameError(GameErrorCode.CALL_ALREADY_PENDING,"Resolve Flor first");
     if (this.state.phase !== GamePhase.PLAYING_HAND) {
       throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Cannot fold outside PLAYING_HAND phase");
     }
@@ -883,8 +890,14 @@ export class TrucoEngine {
     return { state: this.state, events };
   }
 
+  private executeFlor(playerId: string, operation: FlorOperation) {
+    const result=applyFlor(this.state,playerId,operation);this.state=result.state;return result;
+  }
+
   public executeCommand(command: GameCommand): { state: InternalGameState; events: GameDomainEvent[] } {
     switch (command.type) {
+      case "CALL_FLOR": case "PASS_FLOR": case "CALL_CONTRAFLOR": case "CALL_CONTRAFLOR_AL_RESTO":
+        return this.executeFlor(command.playerId,command.type);
       case "PLAY_CARD":
         return this.playCard(command.playerId, command.cardId);
       case "CALL_ENVIDO":
