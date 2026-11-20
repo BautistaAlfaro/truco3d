@@ -15,6 +15,7 @@ import {
   PlayCardPayloadSchema,
   PlayerLookPayloadSchema,
   QuickMatchPayloadSchema,
+  RematchVotePayloadSchema,
   ReportTournamentMatchPayloadSchema,
   SendChatPayloadSchema,
   SendEmotePayloadSchema,
@@ -292,7 +293,7 @@ export class SocketGateway {
     });
 
     // 1.5 Instant Rematch in Same Room (LT-077)
-    socket.on("request_rematch", async (ack?: (res: any) => void) => {
+    socket.on("request_rematch", async (payload: unknown, ack?: (res: any) => void) => {
       const session = this.socketSessions.get(socket.id);
       if (!session) {
         if (ack) ack({ success: false, message: "No hay sesión activa en una sala." });
@@ -304,10 +305,14 @@ export class SocketGateway {
         return;
       }
       try {
-        const { events } = await room.enqueueCommand(() => room.restartRematch());
-        this.io.to(room.roomId).emit("game_started", { events });
-        this.broadcastGameState(room);
-        if (ack) ack({ success: true });
+        const parsed = RematchVotePayloadSchema.parse(payload);
+        const result = await room.enqueueCommand(() => room.voteRematch(session.playerId, parsed));
+        if (!result.replayed) {
+          this.io.to(room.roomId).emit("rematch_updated", result.snapshot);
+          if (result.started) this.io.to(room.roomId).emit("game_started", { events: result.events });
+          this.broadcastGameState(room);
+        }
+        if (ack) ack({ success: true, started: result.started, replayed: result.replayed, snapshot: result.snapshot });
       } catch (err: any) {
         if (ack) ack({ success: false, message: err.message });
       }
@@ -701,15 +706,22 @@ export class SocketGateway {
           if (ack) ack({ success: false, message: "Sala no encontrada." });
           return;
         }
-        const spectatorId = `spec_${crypto.randomUUID().substring(0, 8)}`;
-        room.addSpectator(spectatorId, parsed.displayName, socket.id);
+        if (room.status !== "PLAYING" || !room.engine) {
+          if (ack) ack({ success: false, message: "La mesa no está en partida." });
+          return;
+        }
+        const previousRoomId = this.spectatorRooms.get(socket.id);
+        if (previousRoomId && previousRoomId !== room.roomId) {
+          const previousRoom = this.roomManager.findRoom(previousRoomId);
+          previousRoom?.removeSpectatorBySocket(socket.id);
+          socket.leave(previousRoomId);
+          if (previousRoom) this.broadcastSpectators(previousRoom);
+        }
+        const spectator = room.addSpectator(`spec_${crypto.randomUUID().substring(0, 8)}`, parsed.displayName, socket.id);
+        const spectatorId = spectator.id;
         this.spectatorRooms.set(socket.id, room.roomId);
         socket.join(room.roomId);
 
-        const view = room.getSpectatorView();
-        if (view) {
-          socket.emit("game_state_updated", view);
-        }
         if (ack) {
           ack({
             success: true,
@@ -719,6 +731,9 @@ export class SocketGateway {
             status: room.status
           });
         }
+        this.broadcastSpectators(room);
+        const view = room.getSpectatorView();
+        if (view) socket.emit("game_state_updated", view);
       } catch (err: any) {
         if (ack) ack({ success: false, message: err.message });
       }
@@ -794,6 +809,7 @@ export class SocketGateway {
         this.spectatorRooms.delete(socket.id);
         const specRoom = this.roomManager.findRoom(specRoomId);
         specRoom?.removeSpectatorBySocket(socket.id);
+        if (specRoom) this.broadcastSpectators(specRoom);
         socket.leave(specRoomId);
       }
 
@@ -823,6 +839,7 @@ export class SocketGateway {
         this.spectatorRooms.delete(socket.id);
         const specRoom = this.roomManager.findRoom(specRoomId);
         specRoom?.removeSpectatorBySocket(socket.id);
+        if (specRoom) this.broadcastSpectators(specRoom);
       }
       const session = this.socketSessions.get(socket.id);
       if (!session) return;
@@ -924,8 +941,17 @@ export class SocketGateway {
     });
   }
 
+  private broadcastSpectators(room: GameRoom): void {
+    this.io.to(room.roomId).emit("spectators_updated", {
+      roomId: room.roomId,
+      spectators: room.spectators.map(({ id, displayName }) => ({ id, displayName }))
+    });
+  }
+
   private broadcastGameState(room: GameRoom): void {
     if (!room.engine) return;
+    this.broadcastSpectators(room);
+    this.io.to(room.roomId).emit("rematch_updated", room.getRematchVote());
 
     for (const player of room.players) {
       if (player.connected && player.socketId) {

@@ -97,4 +97,131 @@ describe("TrucoEngine Core Lifecycle", () => {
     const winningTeam = stateAfter.teams.find(t => t.id === expectedWinningTeam)!;
     expect(winningTeam.score).toBe(1);
   });
+
+  it("should let the challenged team answer a first-trick Truco with Envido and resume Truco after acceptance", () => {
+    const engine = TrucoEngine.createMatch("room_1", players, teams, { targetScore: 15, mode: "1V1" });
+    engine.startNewRound();
+
+    const trucoCallerId = engine.getState().currentTurnPlayerId!;
+    const envidoResponderId = trucoCallerId === "p1" ? "p2" : "p1";
+    engine.callTruco(trucoCallerId, "TRUCO");
+
+    expect(engine.getPlayerView(envidoResponderId).availableActions.canCallEnvido).toBe(true);
+    expect(engine.getPlayerView(trucoCallerId).availableActions.canCallEnvido).toBe(false);
+    engine.callEnvido(envidoResponderId, "ENVIDO");
+
+    expect(engine.getPlayerView(trucoCallerId).availableActions.canPlayCard).toBe(false);
+    expect(() => engine.playCard(trucoCallerId, engine.getState().hands[trucoCallerId][0]!.id))
+      .toThrowError(expect.objectContaining({ code: GameErrorCode.CALL_ALREADY_PENDING }));
+
+    const envidoCaller = engine.getState().players.find(player => player.id === envidoResponderId)!;
+    const envidoResponderIdAfterCall = engine.getState().teams
+      .find(team => team.id !== envidoCaller.teamId)!.playerIds[0];
+    engine.acceptCall(envidoResponderIdAfterCall);
+
+    expect(engine.getState().pendingCall).toEqual({ type: "TRUCO", call: "TRUCO" });
+    expect(engine.getState().truco.status).toBe("PENDING_RESPONSE");
+    expect(engine.getPlayerView(envidoResponderId).availableActions.canAcceptCall).toBe(true);
+    expect(() => engine.playCard(trucoCallerId, engine.getState().hands[trucoCallerId][0]!.id))
+      .toThrowError(expect.objectContaining({ code: GameErrorCode.CALL_ALREADY_PENDING }));
+  });
+
+  it("should resume the pending Truco after Envido is rejected", () => {
+    const engine = TrucoEngine.createMatch("room_1", players, teams, { targetScore: 15, mode: "1V1" });
+    engine.startNewRound();
+
+    const trucoCallerId = engine.getState().currentTurnPlayerId!;
+    const envidoCallerId = trucoCallerId === "p1" ? "p2" : "p1";
+    engine.callTruco(trucoCallerId, "TRUCO");
+    engine.callEnvido(envidoCallerId, "REAL_ENVIDO");
+    engine.rejectCall(trucoCallerId);
+
+    expect(engine.getState().pendingCall).toEqual({ type: "TRUCO", call: "TRUCO" });
+    expect(engine.getState().truco.status).toBe("PENDING_RESPONSE");
+    expect(engine.getPlayerView(envidoCallerId).availableActions.canRejectCall).toBe(true);
+  });
+
+  it("should not resume Truco if accepted Falta Envido ends the match", () => {
+    const engine = TrucoEngine.createMatch("room_1", players, teams, { targetScore: 30, mode: "1V1" });
+    engine.startNewRound();
+
+    const trucoCallerId = engine.getState().currentTurnPlayerId!;
+    const envidoCallerId = trucoCallerId === "p1" ? "p2" : "p1";
+    engine.callTruco(trucoCallerId, "TRUCO");
+    engine.callEnvido(envidoCallerId, "FALTA_ENVIDO");
+    engine.acceptCall(trucoCallerId);
+
+    expect(engine.getState().phase).toBe(GamePhase.MATCH_END);
+    expect(engine.getState().pendingCall).toBeNull();
+  });
+
+  it("should let the pie call Envido after the mano plays their first card", () => {
+    const engine = TrucoEngine.createMatch("room_1", players, teams, { targetScore: 15, mode: "1V1" });
+    engine.startNewRound();
+
+    const manoPlayerId = engine.getState().currentTurnPlayerId!;
+    engine.playCard(manoPlayerId, engine.getState().hands[manoPlayerId][0]!.id);
+    const piePlayerId = engine.getState().currentTurnPlayerId!;
+
+    expect(engine.getPlayerView(piePlayerId).availableActions.canCallEnvido).toBe(true);
+    engine.callEnvido(piePlayerId, "ENVIDO");
+    expect(engine.getState().pendingCall).toEqual({ type: "ENVIDO", call: "ENVIDO" });
+    engine.rejectCall(manoPlayerId);
+
+    expect(engine.getState().envido.status).toBe("REJECTED");
+  });
+
+  it("should score Envido from original hands after another player has played a card", () => {
+    const engine = TrucoEngine.createMatch("room_1", players, teams, { targetScore: 15, mode: "1V1" });
+    engine.startNewRound({
+      seededHands: {
+        p1: [createCard(Suit.ORO, 7), createCard(Suit.ORO, 5), createCard(Suit.COPA, 4)],
+        p2: [createCard(Suit.ESPADA, 1), createCard(Suit.ESPADA, 7), createCard(Suit.ESPADA, 6)]
+      }
+    });
+
+    const manoCard = engine.getState().hands.p2.find(card => card.id === "7_espada")!;
+    engine.playCard("p2", manoCard.id);
+    expect(engine.getState().hands.p2).toHaveLength(2);
+    expect(engine.getState().currentTurnPlayerId).toBe("p1");
+
+    engine.callEnvido("p1", "ENVIDO");
+    engine.acceptCall("p2");
+
+    expect(engine.getState().envido.declaredValues.p2).toBe(33);
+    expect(engine.getState().envido.declaredValues.p1).toBe(32);
+    expect(engine.getState().envido.winnerPlayerId).toBe("p2");
+    expect(engine.getState().teams.find(team => team.id === "team_b")!.score).toBe(2);
+  });
+
+  it("should allow an unplayed challenged teammate to interrupt Truco after another player plays", () => {
+    const fourPlayers: Player[] = [
+      { id: "p1", displayName: "A1", teamId: "team_a", seat: 0, connected: true, ready: true },
+      { id: "p2", displayName: "B1", teamId: "team_b", seat: 1, connected: true, ready: true },
+      { id: "p3", displayName: "A2", teamId: "team_a", seat: 2, connected: true, ready: true },
+      { id: "p4", displayName: "B2", teamId: "team_b", seat: 3, connected: true, ready: true }
+    ];
+    const fourTeams: Team[] = [
+      { id: "team_a", name: "Nosotros", playerIds: ["p1", "p3"], score: 0 },
+      { id: "team_b", name: "Ellos", playerIds: ["p2", "p4"], score: 0 }
+    ];
+    const engine = TrucoEngine.createMatch("room_2v2", fourPlayers, fourTeams, { targetScore: 15, mode: "2V2" });
+    engine.startNewRound();
+
+    engine.playCard("p2", engine.getState().hands.p2[0]!.id);
+    expect(engine.getState().currentTurnPlayerId).toBe("p3");
+    engine.callTruco("p3", "TRUCO");
+
+    expect(engine.getPlayerView("p4").availableActions.canCallEnvido).toBe(true);
+    expect(engine.getPlayerView("p2").availableActions.canCallEnvido).toBe(false);
+    expect(engine.getState().envido.status).toBe("IDLE");
+    expect(() => engine.callEnvido("p2", "ENVIDO"))
+      .toThrowError(expect.objectContaining({ code: GameErrorCode.CANNOT_CALL_ENVIDO }));
+
+    engine.callEnvido("p4", "ENVIDO");
+    engine.rejectCall("p3");
+
+    expect(engine.getState().pendingCall).toEqual({ type: "TRUCO", call: "TRUCO" });
+    expect(engine.getState().truco.status).toBe("PENDING_RESPONSE");
+  });
 });

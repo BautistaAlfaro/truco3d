@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { SpectatorRoster } from "./SpectatorRoster";
 import { HelpCircle, Settings, Users } from "lucide-react";
 import { useGameStore } from "../../store/game-store";
 import {
@@ -117,6 +118,7 @@ export const ScoreBoard: React.FC = () => {
 
   return (
     <>
+      <SpectatorRoster />
       {/* Mobile Compact Single-Line Top Bar (<768px) */}
       <aside
         aria-label="Marcador Compacto"

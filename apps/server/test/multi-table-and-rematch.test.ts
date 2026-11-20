@@ -61,6 +61,16 @@ describe("LT-074 / LT-076 / LT-077 — Multi-Table Discovery, Quick Match & Rema
     // Full room no longer appears in open public rooms
     const listAfter: any = await new Promise((resolve) => c2.emit("list_public_rooms", resolve));
     expect(listAfter.rooms.some((r: any) => r.code === q1.code)).toBe(false);
+
+    const activeRoom = serverInstance.roomManager.findRoom(q1.roomId)!;
+    activeRoom.status = "PLAYING";
+    const liveList: any = await new Promise(resolve => c2.emit("list_public_rooms", resolve));
+    const liveSummary = liveList.rooms.find((r: any) => r.roomId === q1.roomId);
+    expect(liveSummary.status).toBe("IN_GAME");
+    expect(Object.keys(liveSummary).sort()).toEqual(["roomId", "code", "mode", "targetScore", "playerCount", "maxPlayers", "hostDisplayName", "createdAt", "status"].sort());
+    const liveHttp = await fetch(`${serverUrl}/rooms`);
+    expect((await liveHttp.json() as { rooms: any[] }).rooms).toContainEqual(liveSummary);
+    expect(serverInstance.roomManager.findQuickMatchRoom("1V1", 15)).toBeNull();
   });
 
   it("restarts a finished match cleanly via request_rematch", async () => {
@@ -79,7 +89,7 @@ describe("LT-074 / LT-076 / LT-077 — Multi-Table Discovery, Quick Match & Rema
     createdRoom.status = "FINISHED";
 
     const rematchRes: any = await new Promise((resolve) => {
-      c3.emit("request_rematch", resolve);
+      c3.emit("request_rematch", { actionId: "rematch", matchGeneration: createdRoom.getRematchVote().matchGeneration }, resolve);
     });
     expect(rematchRes.success).toBe(true);
     expect(createdRoom.status).toBe("PLAYING");

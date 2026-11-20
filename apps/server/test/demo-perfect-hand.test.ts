@@ -67,7 +67,7 @@ describe("LT-064 — La Mano Perfecta (DEMO_GUIDED_MATCH)", () => {
     expect(allDealtIds.length).toBe(12);
     expect(new Set(allDealtIds).size).toBe(12);
 
-    // Wait until it's human's turn in trick 1 (seat 1 bot_demo_renzo is mano on round 1)
+    // Wait until it's the human's turn after the mano bot's first card.
     await new Promise<void>((resolve) => {
       const check = () => {
         const last = latestStates[latestStates.length - 1];
@@ -77,7 +77,12 @@ describe("LT-064 — La Mano Perfecta (DEMO_GUIDED_MATCH)", () => {
       check();
     });
 
-    // Human calls Envido -> DemoBotPolicy accepts -> Team A wins 2 points (33 Envido)
+    const humanTurnView = latestStates[latestStates.length - 1];
+    expect(humanTurnView.currentRound.currentTrickCards).toHaveLength(3);
+    expect(humanTurnView.currentRound.currentTrickCards.map((card) => card.playerId)).not.toContain(createRes.playerId);
+    expect(humanTurnView.availableActions.canCallEnvido).toBe(true);
+
+    // Human calls Envido before playing their own first card; the demo bot accepts.
     const envidoAck: any = await new Promise((resolve) => {
       client.emit("call_envido", { actionId: "demo_envido_1" }, (res: any) => resolve(res));
     });

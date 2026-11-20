@@ -130,6 +130,7 @@ export const QuickMatchPayloadSchema = z.object({
 export type QuickMatchPayload = z.infer<typeof QuickMatchPayloadSchema>;
 
 export interface PublicRoomSummary {
+  readonly status: "WAITING" | "IN_GAME";
   readonly roomId: string;
   readonly code: string;
   readonly mode: "1V1" | "2V2";
@@ -169,3 +170,28 @@ export type ReportTournamentMatchPayload = z.infer<typeof ReportTournamentMatchP
 
 
 
+
+export const RematchVotePayloadSchema = BaseActionPayloadSchema.extend({
+  matchGeneration: z.number().int().nonnegative().safe()
+});
+export type RematchVotePayload = z.infer<typeof RematchVotePayloadSchema>;
+
+export interface RematchVoteSnapshot {
+  readonly matchGeneration: number;
+  readonly roomId: string;
+  readonly eligiblePlayerIds: readonly string[];
+  readonly readyPlayerIds: readonly string[];
+}
+
+export interface RematchVoteResponse {
+  readonly success: boolean;
+  readonly started?: boolean;
+  readonly replayed?: boolean;
+  readonly snapshot?: RematchVoteSnapshot;
+  readonly message?: string;
+}
+
+export interface SpectatorRosterSnapshot {
+  readonly roomId: string;
+  readonly spectators: readonly { readonly id: string; readonly displayName: string }[];
+}

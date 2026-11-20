@@ -11,6 +11,8 @@ import {
   PlayerGameView,
   PlayerId,
   RoomKind,
+  RematchVoteSnapshot,
+  RematchVotePayload,
   Team,
   TeamId,
   TrucoEngine
@@ -58,6 +60,11 @@ export class GameRoom {
   public get botPlayer(): BotPlayer | null {
     return this.botPlayers[0] || null;
   }
+
+  private matchGeneration = 0;
+  private readonly rematchResults = new Map<string, { generation: number; result: { started: boolean; snapshot: RematchVoteSnapshot; events: GameDomainEvent[]; replayed: boolean } }>();
+  private readonly rematchVotes = new Set<PlayerId>();
+  private openingDealerIndex = 0;
 
   private commandQueue: Promise<unknown> = Promise.resolve();
   private readonly processedActionIds: Set<string> = new Set();
@@ -142,6 +149,7 @@ export class GameRoom {
       sessionToken
     };
 
+    this.rematchVotes.clear();
     this.players.push(newPlayer);
     this.teams = this.teams.map(t => {
       if (t.id === teamId) {
@@ -183,6 +191,7 @@ export class GameRoom {
     const player = this.players.find(p => p.socketId === socketId);
     if (player) {
       player.connected = false;
+      this.rematchVotes.clear();
       return player;
     }
     return null;
@@ -426,25 +435,58 @@ export class GameRoom {
     }, this.turnTimeoutMs);
   }
 
-  public restartRematch(): { events: GameDomainEvent[] } {
-    if (this.status !== "FINISHED") {
-      throw new GameError(
-        GameErrorCode.INVALID_GAME_PHASE,
-        "La revancha solo está disponible al finalizar la partida."
-      );
+  public getRematchVote(): RematchVoteSnapshot {
+    return {
+      roomId: this.roomId,
+      matchGeneration: this.matchGeneration,
+      eligiblePlayerIds: this.players.map(player => player.id),
+      readyPlayerIds: this.status === "FINISHED"
+        ? this.players.filter(player => this.rematchVotes.has(player.id) || this.botPlayers.some(bot => bot.id === player.id)).map(player => player.id)
+        : []
+    };
+  }
+
+  public voteRematch(playerId: PlayerId, payload: RematchVotePayload): { started: boolean; snapshot: RematchVoteSnapshot; events: GameDomainEvent[]; replayed: boolean } {
+    const player = this.players.find(candidate => candidate.id === playerId);
+    if (!player || !player.connected || this.botPlayers.some(bot => bot.id === playerId)) {
+      throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Solo los jugadores sentados pueden votar la revancha.");
     }
+    const key = `${playerId}:${payload.actionId}`;
+    const previous = this.rematchResults.get(key);
+    if (previous) {
+      if (previous.generation !== payload.matchGeneration) throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "El identificador de voto pertenece a otra partida.");
+      return { ...previous.result, replayed: true };
+    }
+    if (payload.matchGeneration !== this.matchGeneration) {
+      throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "La solicitud de revancha pertenece a otra partida.");
+    }
+    if (this.rematchResults.size >= 1000) throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Se alcanzó el límite de solicitudes de esta sala.");
+    if (this.status !== "FINISHED") {
+      throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "La revancha solo está disponible al finalizar la partida.");
+    }
+    this.rematchVotes.add(playerId);
+    const snapshot = this.getRematchVote();
+    const allReady = this.players.length === this.getMaxPlayers() &&
+      this.players.every(candidate => candidate.connected && snapshot.readyPlayerIds.includes(candidate.id));
+    const result = allReady
+      ? { started: true, events: this.restartRematch().events, snapshot: this.getRematchVote(), replayed: false }
+      : { started: false, snapshot, events: [], replayed: false };
+    this.rematchResults.set(key, { generation: payload.matchGeneration, result });
+    return result;
+  }
+
+  private restartRematch(): { events: GameDomainEvent[] } {
+    const previousVersion = this.engine?.getState().version ?? 0;
     this.clearTimers();
     this.processedActionIds.clear();
-    this.teams = this.teams.map((t) => ({ ...t, score: 0 }));
+    this.rematchVotes.clear();
+    this.teams = this.teams.map(team => ({ ...team, score: 0 }));
     this.status = "PLAYING";
-    this.engine = TrucoEngine.createMatch(
-      this.roomId,
-      this.players,
-      this.teams,
-      this.config
-    );
-    const { events } = this.engine.startNewRound();
-    return { events };
+    this.matchGeneration++;
+    this.openingDealerIndex = (this.openingDealerIndex + 1) % this.players.length;
+    const fresh = TrucoEngine.createMatch(this.roomId, this.players, this.teams, this.config).getState();
+    this.engine = new TrucoEngine({ ...fresh, version: previousVersion + 1 });
+    return this.engine.startNewRound({ firstDealerPlayerId: this.players[this.openingDealerIndex].id });
   }
 
   public scheduleRoundAdvanceIfNeeded(onEvents: (events: GameDomainEvent[]) => void): void {

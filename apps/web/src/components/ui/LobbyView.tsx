@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { clearPersistedSession, socketClient } from "../../network/socket-client";
 import { trackEvent } from "../../lib/analytics";
+import { filterPublicRooms, PublicRoomFilters } from "../../lib/public-room-filters";
+import { PublicRoomFilterControls } from "./PublicRoomFilterControls";
 import { useAuth } from "../../hooks/useAuth";
 import { useGameStore } from "../../store/game-store";
 import { CHARACTER_REGISTRY } from "../../config/character-registry";
@@ -146,6 +148,8 @@ export const LobbyView: React.FC = () => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [showOpenTables, setShowOpenTables] = useState(false);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
+  const [roomFilters, setRoomFilters] = useState<PublicRoomFilters>({});
+  const visiblePublicRooms = filterPublicRooms(publicRooms, roomFilters);
   const [loadingRooms, setLoadingRooms] = useState(false);
 
   useEffect(() => {
@@ -347,6 +351,14 @@ export const LobbyView: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleWatchPublicRoom = async (roomId: string) => {
+    setLoading(true);
+    setLastError(null);
+    try { await socketClient.joinAsSpectator(roomId, resolvedName()); }
+    catch (error) { setLastError(error instanceof Error ? error.message : "No se pudo mirar la mesa."); }
+    finally { setLoading(false); }
   };
 
   const handleJoinPublicRoom = async (code: string) => {
@@ -995,7 +1007,7 @@ export const LobbyView: React.FC = () => {
                   <div className="rounded-xl bg-black/75 border border-[#C8A96A]/25 p-3 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#C8A96A]">
-                        Mesas en Vivo ({publicRooms.length})
+                        Mesas ({visiblePublicRooms.length}/{publicRooms.length})
                       </span>
                       <button
                         type="button"
@@ -1007,13 +1019,20 @@ export const LobbyView: React.FC = () => {
                         <span>Actualizar</span>
                       </button>
                     </div>
+                    <PublicRoomFilterControls filters={roomFilters} onChange={setRoomFilters} />
+                    <p aria-live="polite" className="sr-only">{visiblePublicRooms.length} mesas coinciden con los filtros</p>
                     {publicRooms.length === 0 ? (
                       <p className="text-[11px] text-stone-400 text-center py-2">
                         No hay mesas abiertas ahora. Creá una sala arriba.
                       </p>
+                    ) : visiblePublicRooms.length === 0 ? (
+                      <div className="py-2 text-center text-xs text-[#f3e6cc]">
+                        <p>No hay mesas que coincidan con los filtros.</p>
+                        <button type="button" onClick={() => setRoomFilters({})} className="mt-2 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96A]">Limpiar filtros</button>
+                      </div>
                     ) : (
                       <div className="max-h-32 overflow-y-auto space-y-1.5 pr-1">
-                        {publicRooms.map((r) => (
+                        {visiblePublicRooms.map((r) => (
                           <div
                             key={r.code}
                             className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#140e0a]/90 border border-[#C8A96A]/20"
@@ -1023,16 +1042,16 @@ export const LobbyView: React.FC = () => {
                                 {r.hostDisplayName} · <span className="font-mono text-[#C8A96A]">{r.code}</span>
                               </div>
                               <div className="text-[10px] font-mono text-stone-400">
-                                {r.mode} · {r.targetScore} pts · {r.playerCount}/{r.maxPlayers}
+                                {r.mode} · {r.targetScore} pts · {r.playerCount}/{r.maxPlayers} · {r.status === "IN_GAME" ? "En partida" : "Esperando"}
                               </div>
                             </div>
                             <button
                               type="button"
-                              disabled={loading || r.playerCount >= r.maxPlayers}
-                              onClick={() => void handleJoinPublicRoom(r.code)}
+                              disabled={loading || (r.status !== "IN_GAME" && r.playerCount >= r.maxPlayers)}
+                              onClick={() => void (r.status === "IN_GAME" ? handleWatchPublicRoom(r.roomId) : handleJoinPublicRoom(r.code))}
                               className="px-2.5 py-1 rounded bg-[#C8A96A] hover:bg-[#d4af37] text-[#140e0a] text-[10px] font-black uppercase tracking-wider shrink-0 disabled:opacity-40"
                             >
-                              Entrar
+                              {r.status === "IN_GAME" ? "Mirar" : r.playerCount >= r.maxPlayers ? "Completa" : "Entrar"}
                             </button>
                           </div>
                         ))}

@@ -12,6 +12,9 @@ import {
   PublicEmoteEvent,
   PublicEmoteType,
   PublicRoomSummary,
+  RematchVoteSnapshot,
+  SpectatorRosterSnapshot,
+  RematchVoteResponse,
   SignalType,
   TeammateSignalEvent,
   TournamentBracket,
@@ -272,6 +275,16 @@ class SocketClient {
       if (!this.pingInterval) {
         this.pingInterval = setInterval(() => this.measurePing(), 10000);
       }
+      const spectator = store.spectatorSession;
+      if (spectator) {
+        void this.joinAsSpectator(spectator.roomId, spectator.displayName, true).catch(error => {
+          const current = useGameStore.getState();
+          if (current.spectatorSession !== spectator) return;
+          current.resetGame();
+          useGameStore.getState().setLastError(error instanceof Error ? error.message : "No se pudo volver a mirar la mesa.");
+        });
+        return;
+      }
       const resume = buildResumeSession(store);
       if (resume) {
         // Transport reconnects do not automatically restore a server-side
@@ -329,6 +342,16 @@ class SocketClient {
       const store = useGameStore.getState();
       store.setConnected(false);
       store.setPendingActionId(null);
+    });
+
+    this.socket.on("spectators_updated", (snapshot: SpectatorRosterSnapshot) => {
+      const store = useGameStore.getState();
+      if (snapshot.roomId === store.roomId) store.setSpectatorRoster(snapshot);
+    });
+
+    this.socket.on("rematch_updated", (snapshot: RematchVoteSnapshot) => {
+      const store = useGameStore.getState();
+      if (snapshot.roomId === store.roomId) store.setRematchVote(snapshot);
     });
 
     this.socket.on("lobby_updated", (info: LobbyInfo) => {
@@ -560,11 +583,28 @@ class SocketClient {
   }
 
   public async requestRematch(): Promise<boolean> {
-    const s = this.connect();
+    const socket = this.connect();
+    const snapshot = useGameStore.getState().rematchVote;
+    if (!snapshot) throw new Error("La partida aún no está sincronizada.");
+    const payload = { actionId: createActionId(), matchGeneration: snapshot.matchGeneration };
     return new Promise((resolve, reject) => {
-      s.emit("request_rematch", (res: { success: boolean; message?: string }) => {
-        if (res?.success) resolve(true);
-        else reject(new Error(res?.message || "No se pudo iniciar la revancha"));
+      const onDisconnect = () => finish(new Error("Se perdió la conexión. Volvé a intentarlo al reconectar."));
+      const timer = setTimeout(() => finish(new Error("No se recibió la confirmación de revancha. Intentá nuevamente.")), COMMAND_ACK_TIMEOUT_MS);
+      let settled = false;
+      const finish = (error?: Error, response?: RematchVoteResponse) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        socket.off("disconnect", onDisconnect);
+        if (error) reject(error);
+        else {
+          if (response?.snapshot?.roomId === useGameStore.getState().roomId && !response.replayed) useGameStore.getState().setRematchVote(response.snapshot);
+          resolve(true);
+        }
+      };
+      socket.on("disconnect", onDisconnect);
+      socket.emit("request_rematch", payload, (response: RematchVoteResponse) => {
+        finish(response?.success ? undefined : new Error(response?.message || "No se pudo votar la revancha"), response);
       });
     });
   }
@@ -789,14 +829,19 @@ class SocketClient {
     });
   }
 
-  public async joinAsSpectator(roomId: string, displayName: string): Promise<void> {
+  public async joinAsSpectator(roomId: string, displayName: string, isResume = false): Promise<void> {
+    const expectedResume = isResume ? useGameStore.getState().spectatorSession : null;
+    if (!isResume) clearPersistedSession();
     const s = this.connect();
     return new Promise((resolve, reject) => {
-      s.emit(
+      s.timeout(COMMAND_ACK_TIMEOUT_MS).emit(
         "join_as_spectator",
         { roomId, displayName },
-        (res: { success: boolean; roomId?: string; code?: string; spectatorId?: string; message?: string }) => {
+        (error: Error | null, res: { success: boolean; roomId?: string; code?: string; spectatorId?: string; message?: string }) => {
+          if (isResume && useGameStore.getState().spectatorSession !== expectedResume) { resolve(); return; }
+          if (error) { reject(new Error("No se recibió la confirmación para mirar la mesa.")); return; }
           if (res?.success && res.code) {
+            useGameStore.getState().resetGame();
             useGameStore.getState().setSession({
               sessionToken: "",
               playerId: res.spectatorId || "spectator",
@@ -806,6 +851,7 @@ class SocketClient {
               teamId: "team_a",
               seat: 0
             });
+            useGameStore.getState().setSpectatorSession({ roomId: res.roomId || roomId, displayName });
             resolve();
           } else {
             reject(new Error(res?.message || "No se pudo entrar como espectador"));
@@ -816,6 +862,7 @@ class SocketClient {
   }
 
   public async leaveRoom(): Promise<void> {
+    useGameStore.getState().setSpectatorSession(null);
     clearPersistedSession();
     if (this.socket && this.socket.connected) {
       await new Promise<void>((resolve) => {

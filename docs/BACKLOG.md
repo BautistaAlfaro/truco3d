@@ -1,7 +1,7 @@
 # LIAR'S TRUCO — Backlog & Task Board (`LT-XXX`)
 
 **Source Plan**: [MASTER_PLAN.md](./MASTER_PLAN.md)
-**Last Updated**: 2026-11-18
+**Last Updated**: 2026-11-19
 **Rule**: No task may transition to `DONE` without verified `pnpm test`, `pnpm -r run typecheck`, `pnpm build` (if applicable), and `/browser` screenshot evidence for UI/3D work.
 
 ---
@@ -12,11 +12,50 @@
 
 | BACKLOG | READY | IN PROGRESS | IN REVIEW | DONE | SUPERSEDED / ABSORBED |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | **LT-054** Auditoría WebGL & Purga Pop-Culture *(V2.5)* | **LT-034** Zero-Alloc `useFrame` & Damping *(Parcial: Camera/Deck/Roulette/Zorro OK; falta benchmark preset toggle & cleanup)* | *(empty)* | **LT-001**..**LT-012** Core, Privacy, Reconnect, Lighting, Audio & Full E2E | **LT-013** → *Superseded by LT-039/LT-040* |
+| **LT-014**, **LT-022**..**LT-024** *(V3.0)* | **LT-054** Auditoría WebGL & Purga Pop-Culture *(V2.5)* | **LT-034** Zero-Alloc `useFrame` & Damping *(Parcial: Camera/Deck/Roulette/Zorro OK; falta benchmark preset toggle & cleanup)* | *(empty)* | **LT-001**..**LT-012** Core, Privacy, Reconnect, Lighting, Audio & Full E2E<br>**LT-149** Envido primero *(core 12/12; demo server 1/1; suite completa 40 core + 59 server + 78 web; typecheck/build OK)* | **LT-013** → *Superseded by LT-039/LT-040* |
 | **LT-019**, **LT-032** Voices/Lip-Sync *(V2.3/V3.0)* | **LT-063** Cloud Deploy *(Awaiting Approval)* | | | **LT-045**..**LT-053**, **LT-055** E2E, Baraja Meme, Emotes, Quips, Grips/Anim, Foley & A11y | **LT-017** → *Absorbed by Don Renzo V3* |
 | **LT-025** Pop-Culture Purge *(Parcial · Registry/Bots OK)* | | | | **LT-056**..**LT-062**, **LT-064**..**LT-067B**, **LT-068**, **LT-016** Beta, Demo, Academia, Bot Skills & Asset Manifest | **LT-018** → *Absorbed by LT-039/LT-040* |
 | **LT-026**..**LT-028**, **LT-030**..**LT-031** *(V3.0)* | | | | **LT-069**, **LT-070**, **LT-072**, **LT-073**, **LT-121** Don Renzo V4 Rig/Anims/Seat/Blink & Table Props R3F | **LT-020** → *Absorbed by LT-041* |
 | **LT-033**, **LT-035**..**LT-036**, **LT-067C**, **LT-106**, **LT-122**, **LT-123** | | | | | **LT-021**, **LT-029** → *Absorbed by V1/V2* |
+
+## Cohorte prioritaria — 15 LTs de Jugabilidad y UI/UX
+
+Selección para maximizar el recorrido jugable —desde descubrir una mesa hasta volver por la revancha— y mejorar la experiencia en partida. Es una **priorización**, no una promoción de estado ni un cambio de dependencias: cada LT conserva su estado y prerequisitos en la tabla canónica de abajo.
+
+| Recorrido | LT | Resultado buscado |
+| :--- | :--- | :--- |
+| Descubrir y entrar | **LT-126** | Landing noir editorial con un CTA claro y acceso al juego. |
+| Descubrir y entrar | **LT-095** | Encontrar mesas por modo, puntaje, estado y anfitrión. |
+| Descubrir y entrar | **LT-097** | Matchmaking por nivel con expansión progresiva de búsqueda. |
+| Mirar y participar | **LT-103** | Ver espectadores activos y entrar a mirar una mesa en curso. |
+| Mirar y participar | **LT-118** | Invitar espectadores a asientos seguros, sin revelar cartas. |
+| Mirar y participar | **LT-112** | Evitar salidas accidentales y registrar abandonos durante la mano. |
+| Jugar y leer la mesa | **LT-149** | Resolver correctamente la prioridad reglamentaria de Envido sobre Truco. |
+| Jugar y leer la mesa | **LT-104** | Completar los cantos de Flor cuando la variante está habilitada. |
+| Jugar y leer la mesa | **LT-151** | Dar a los bots memoria limitada del bluff entre manos. |
+| Jugar y leer la mesa | **LT-152** | Habilitar coordinación privada por señas entre humano y bot compañero. |
+| Jugar y leer la mesa | **LT-153** | Dar ritmo de decisión más humano a los bots de mayor dificultad. |
+| Sentir la jugada | **LT-136** | Hacer más táctil el arrastre, lanzamiento y golpe de cartas en R3F. |
+| Jugar en cualquier dispositivo | **LT-159** | Añadir gestos táctiles y háptica para acciones clave en móvil. |
+| Jugar en cualquier dispositivo | **LT-160** | Mejorar legibilidad de palos y señas con alto contraste. |
+| Volver a jugar | **LT-098** | Coordinar la revancha con confirmación de todos y cambio de mano. |
+
+**Límite de producción:** esta cohorte no incluye modelado, diseño ni edición de assets con Blender; sus mejoras visuales se resuelven en UI, CSS o React Three Fiber. Las tareas pueden avanzar según sus dependencias y el flujo normal de revisión, sin que la cohorte las marque automáticamente como `READY`.
+
+## Punto de entrega — 2026-11-19
+
+Se entrega el trabajo implementado de **LT-149, LT-095, LT-098 y LT-103**; no se inicia otra tarea de la cohorte. La entrega no equivale a completar los 15 LTs ni a dar por aprobada evidencia visual que falta.
+
+**Verificación del conjunto:** revisiones independientes acotadas aprobadas; `pnpm test` pasó con **40 tests de game-core, 66 de servidor y 95 de web**; `pnpm -r run typecheck`, `pnpm build` y `git diff --check` pasaron. Las capturas de navegador se conservan como evidencia de sesión, no como archivos versionados.
+
+| LT | Estado de entrega | Evidencia y pendiente |
+| :--- | :--- | :--- |
+| **LT-149** | `DONE` | Envido antes de la primera carta propia, restauración de Truco pendiente y puntaje de las tres cartas originales; regresiones y revisión independiente aprobadas. |
+| **LT-095** | `IN PROGRESS` | Filtros de mesas por modo, puntaje, estado y anfitrión; descubrimiento público seguro sin cambiar elegibilidad de quick match. Capturas reales de filtros y estados vacíos; falta evidencia completa de errores de red del navegador. |
+| **LT-098** | `IN PROGRESS` | Voto unánime, bots listos, generación e idempotencia, contador de preparación y alternancia de mano sin reasignar equipos. Capturas reales del flujo de revancha; falta evidencia completa de errores de red del navegador. |
+| **LT-103** | `IN PROGRESS` | Botón Mirar, lista activa de espectadores, limpieza y recuperación tras desconexión real; pruebas de privacidad y rechazo de recuperación de mesa finalizada/eliminada. Capturas reales de escritorio; móvil no verificado y captura de fallos de red no disponible. |
+
+**Límite de QA:** no se afirma cero errores de red sin captura verificable. LT-095/LT-098/LT-103 conservan `IN PROGRESS`; antes de cerrarlos se debe completar la evidencia faltante, incluida la comprobación móvil de LT-103. Los otros 11 LTs seleccionados siguen pendientes. No se realizaron trabajos de Blender.
 
 ---
 
@@ -1022,15 +1061,15 @@
 | **LT-091** | Salida Limpia de Sala (`leave_room`) sin Cortar Transporte | P1 | `server` + `frontend-ui` | `DONE` | `LT-022` | Evento `leave_room` en `SocketGateway`, `socketClient.leaveRoom()` y test `leave-room.test.ts`. |
 | **LT-092** | QA Integral de Build, Suite Completa y Walkthrough `/browser` | P0 | `qa` + `coordinator` | `DONE` | `LT-088`..`LT-091` | Validación completa `typecheck` + `test` + `build` + inspección `/browser` en `/jugar`, `/torneos`, `/ranking` y `/academia/replays`. |
 | **LT-094** | Señas Dinámicas con Giro de Cabeza Lateral (POV 1–2) | P2 | `integration3d` + `gameplay` | `DONE` | `LT-071` | Giro de cabeza lateral en `CameraController.tsx` (`[A]`/`[D]` / `ArrowLeft`/`ArrowRight` / edge-pan) ampliado (`±1.05`) para ver señas dinámicas de rivales/compañero desde POV 1–2. |
-| **LT-095** | Filtros de Mesas por Modo (1v1/2v2), Puntaje y Búsqueda por Anfitrión | P2 | `frontend-ui` + `server` | `BACKLOG` | `LT-074` | Filtrar listado de mesas públicas por `1V1`/`2V2`, `15`/`30` pts y estado (`WAITING` vs `IN_GAME`). |
+| **LT-095** | Filtros de Mesas por Modo (1v1/2v2), Puntaje y Búsqueda por Anfitrión | P2 | `frontend-ui` + `server` | `IN PROGRESS` | `LT-074` | Filtrar listado de mesas públicas por `1V1`/`2V2`, `15`/`30` pts y estado (`WAITING` vs `IN_GAME`). |
 | **LT-096** | Salas Privadas con Contraseña Opcional o Código Invitado-Only | P2 | `server` + `shared` | `BACKLOG` | `LT-075` | Flag `isPrivate` en `CreateRoomPayload` para excluir mesas privadas de `listPublicRooms` manteniendo acceso por código directo. |
 | **LT-097** | Cola de Matchmaking con ELO / MMR y Balanceo de Nivel | P2 | `server` + `gameplay` | `BACKLOG` | `LT-076` | Emparejar jugadores por rango de MMR en `quick_match` con expansión progresiva de ventana tras 10s. |
-| **LT-098** | Votación de Revancha con Confirmación de Todos los Jugadores y Cambio de Lado | P2 | `server` + `frontend-ui` | `BACKLOG` | `LT-077` | Mostrar estado `1/2` o `2/4` listos para revancha antes de reiniciar automáticamente la mesa y alternar quién es mano. |
+| **LT-098** | Votación de Revancha con Confirmación de Todos los Jugadores y Cambio de Lado | P2 | `server` + `frontend-ui` | `IN PROGRESS` | `LT-077` | Mostrar estado `1/2` o `2/4` listos para revancha antes de reiniciar automáticamente la mesa y alternar quién es mano. |
 | **LT-099** | Torneos Suizos y Doble Eliminación en `game-core` | P2 | `gameplay` | `BACKLOG` | `LT-078` | Extender `tournament.ts` con formato suizo de 3 rondas y desempate por Buchholz. |
 | **LT-100** | Auto-Lanzamiento de Mesas Sincronizadas para Cada Cruce de Torneo | P2 | `server` | `BACKLOG` | `LT-079` | Al quedar `READY` un cruce de torneo, crear automáticamente una `GameRoom` dedicada y reportar el ganador al llegar a `MATCH_END`. |
 | **LT-101** | Notificaciones In-App de Inicio de Cruce y Llave Visual SVG | P2 | `frontend-ui` | `BACKLOG` | `LT-080` | Conectar alertas en tiempo real cuando le toca jugar al usuario en `/torneos` y renderizar líneas de llave en SVG. |
 | **LT-102** | Barra Visual de Cuenta Regresiva Anti-AFK en el HUD 3D | P2 | `frontend-ui` | `DONE` | `LT-081` | `TurnCountdownBar.tsx` montado en `JugarClient.tsx` con barra de progreso de turno de 20s y pulso urgente `<5s`. |
-| **LT-103** | Lista de Espectadores Activos y Botón "Mirar Mesa" en Mesas Abiertas | P2 | `frontend-ui` + `server` | `BACKLOG` | `LT-082` | Agregar botón `Mirar` en `Mesas Abiertas` de `LobbyView.tsx` cuando la sala está `IN_GAME`. |
+| **LT-103** | Lista de Espectadores Activos y Botón "Mirar Mesa" en Mesas Abiertas | P2 | `frontend-ui` + `server` | `IN PROGRESS` | `LT-082` | Agregar botón `Mirar` en `Mesas Abiertas` de `LobbyView.tsx` cuando la sala está `IN_GAME`. |
 | **LT-104** | Flujo Completo de Cantos de Flor / Contraflor en `TrucoEngine` | P2 | `gameplay` + `server` | `BACKLOG` | `LT-083` | Implementar fases `FLOR`, `CONTRAFLOR` y `CONTRAFLOR_AL_RESTO` cuando `config.withFlor === true`. |
 | **LT-105** | Auto-Downgrade Dinámico de Calidad WebGL por FPS (< 35 FPS) | P2 | `integration3d` | `DONE` | `LT-084` | `WebGLTelemetrySampler` en `GameScene.tsx` baja automáticamente `HIGH -> MEDIUM -> LOW` tras 3 ventanas seguidas `< 35 FPS` sin allocs por frame. |
 | **LT-106** | Texturas PBR y Cigarrillo Adicional en `pulperia_table.glb` (Blender) | P2 | `dev3d` | `BACKLOG` | `LT-085` | Refinar materiales PBR de botella, vaso y cenicero en Blender 5.3 sincronizados con `TableProps.tsx`. |
@@ -1075,7 +1114,7 @@
 | **LT-146** | Modo 3v3 "Pica-Pica" (6 Jugadores: Redonda + Duelos 1v1 Cruzados de 5 a 25 Pts) | P2 | `gameplay` + `server` + `integration3d` | `BACKLOG` | `LT-045` | Extender `game-core`, `shared`, `server` y mesa 3D a 6 asientos con alternancia reglamentaria entre manos *Redondas* (6 jugadores) y manos *Pica-Pica* (3 duelos 1v1 simultáneos frente a frente entre los 5 y 25 puntos). |
 | **LT-147** | Variante "Supervivencia 2 vs 1" en 2v2 tras Eliminación en Ruleta Rusa ("Truco Gallo") | P2 | `gameplay` + `server` | `BACKLOG` | `LT-011`, `LT-030` | Modo opcional en `game-core` donde, si un jugador de 2v2 cae eliminado por el revólver, su compañero continúa jugando las manos restantes solo contra los 2 rivales en vez de terminar la partida en el primer disparo. |
 | **LT-148** | Regla Opcional "Truco con Muestra" (Variante Litoral / Uruguaya con Piezas Dinámicas) | P3 | `gameplay` + `server` | `BACKLOG` | `LT-083` | Flag `withMuestra?: boolean` en `MatchConfig` que voltea una carta de *muestra* al repartir y habilita la jerarquía de *piezas* (2, 4, 5, 11 y 10 del palo de la muestra) y cálculo de Flor/Envido con piezas, preservando el Truco Argentino clásico por defecto. |
-| **LT-149** | Regla "El Envido Está Primero" (Interrupción Reglamentaria de Truco con Envido en 1ª Carta) | P1 | `gameplay` + `server` | `BACKLOG` | `LT-001` | Soportar y testear en `packages/game-core` la interrupción donde, si el jugador A canta `TRUCO` en 1ª baza antes de jugarse el Envido, el equipo B puede responder `ENVIDO`/`REAL ENVIDO`/`FALTA ENVIDO`, posponiendo o anulando el Truco hasta cerrar el tanto. |
+| **LT-149** | Regla "El Envido Está Primero" (Interrupción Reglamentaria de Truco con Envido en 1ª Carta) | P1 | `gameplay` + `server` | `DONE` | `LT-001` | Soportar y testear en `packages/game-core` la interrupción donde, si el jugador A canta `TRUCO` en 1ª baza antes de jugarse el Envido, el equipo B puede responder `ENVIDO`/`REAL ENVIDO`/`FALTA ENVIDO`, posponiendo o anulando el Truco hasta cerrar el tanto. Verificado: score original de Envido tras una carta jugada, interrupción por equipo desafiado, suite completa 40/59/78, typecheck y build. |
 | **LT-150** | Jugada de "Carta Tapada" (Tirar Naipe Boca Abajo en 2ª o 3ª Baza sin Revelar Palo/Tanto) | P2 | `gameplay` + `server` + `integration3d` | `BACKLOG` | `LT-038` | Permitir en `play_card` el flag opcional `faceDown: true` en 2ª o 3ª baza (la carta pierde la baza automáticamente pero oculta los puntos del Envido/Flor a los rivales) con render boca abajo en `PlayedCards.tsx`. |
 | **LT-151** | Memoria Psicológica en `BotPlayer` (Perfilado de Mentiras y Frecuencia de Bluff del Humano) | P1 | `gameplay` + `server` | `BACKLOG` | `LT-068` | Hacer que `BotPlayer` registre en la sala cuántas veces cada rival humano mintió en Envido/Truco en manos previas y ajuste dinámicamente su umbral de call/fold y contra-bluff según ese historial. |
 | **LT-152** | Coordinación Táctica 2v2 entre Bot Compañero y Humano mediante Señas Reales (`teammate_signal`) | P1 | `gameplay` + `server` | `BACKLOG` | `LT-007`, `LT-068` | En 2v2 con compañero bot: (1) el bot envía señas privadas reales de sus cartas al humano al inicio de la mano, y (2) interpreta las señas que el humano le envía con `[Q]` para decidir si cantar Truco, dejar pasar ("venga") o matar. |

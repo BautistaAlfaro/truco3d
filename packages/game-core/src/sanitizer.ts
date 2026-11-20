@@ -81,16 +81,24 @@ export function buildPlayerView(
   const canPlayCard = isPlayingHand && isMyTurn && !hasPendingCall && myHand.length > 0;
   const playableCardIds = canPlayCard ? myHand.map(c => c.id) : [];
 
-  // Envido rules: only in 1st trick, before or at my turn, status IDLE, and Truco not active
+  // Envido remains available to a player until that player has played their
+  // first card in trick one. The challenged team may also interrupt Truco.
   const isTrickOne = state.currentRound.trickNumber === 1;
+  const noPreviousTricks = state.currentRound.tricks.length === 0;
+  const hasPlayedFirstCard = state.currentRound.currentTrickCards.some(card => card.playerId === playerId);
   const envidoIdle = state.envido.status === "IDLE";
+  const canInterruptPendingTrucoWithEnvido =
+    state.pendingCall?.type === "TRUCO" &&
+    state.truco.status === "PENDING_RESPONSE" &&
+    state.truco.awaitingResponseFromTeamId === playerTeamId &&
+    !hasPlayedFirstCard;
   const canInitiateEnvido =
     isPlayingHand &&
     isTrickOne &&
+    noPreviousTricks &&
+    !hasPlayedFirstCard &&
     envidoIdle &&
-    !hasPendingCall &&
-    state.truco.level === "NONE" &&
-    isMyTurn;
+    ((!hasPendingCall && state.truco.level === "NONE" && isMyTurn) || canInterruptPendingTrucoWithEnvido);
 
   const canCallEnvido = canInitiateEnvido;
   const canCallRealEnvido = canInitiateEnvido;

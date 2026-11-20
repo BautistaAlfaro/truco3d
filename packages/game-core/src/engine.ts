@@ -110,6 +110,7 @@ export class TrucoEngine {
 
   public startNewRound(options?: {
     seededHands?: Record<PlayerId, Card[]>;
+    firstDealerPlayerId?: PlayerId;
   }): { state: InternalGameState; events: GameDomainEvent[] } {
     if (this.state.winnerTeamId !== null) {
       throw new GameError(GameErrorCode.MATCH_ALREADY_FINISHED, "Match has already finished");
@@ -123,7 +124,10 @@ export class TrucoEngine {
     let manoIndex: number;
 
     if (this.state.roundNumber === 0) {
-      dealerIndex = 0;
+      dealerIndex = options?.firstDealerPlayerId
+        ? this.state.players.findIndex(player => player.id === options.firstDealerPlayerId)
+        : 0;
+      if (dealerIndex < 0) throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Opening dealer not found");
       manoIndex = (dealerIndex + 1) % this.state.players.length;
     } else {
       const currentDealerIdx = this.state.players.findIndex(p => p.id === this.state.dealerPlayerId);
@@ -423,18 +427,71 @@ export class TrucoEngine {
     return matchWinnerTeam.id;
   }
 
+  private getPendingCallAfterEnvido(matchWinnerTeamId: TeamId | null): InternalGameState["pendingCall"] {
+    const pendingTruco = this.state.truco;
+    if (matchWinnerTeamId || pendingTruco.status !== "PENDING_RESPONSE" || pendingTruco.level === "NONE") {
+      return null;
+    }
+
+    return { type: "TRUCO", call: pendingTruco.level };
+  }
+
+  private getOriginalEnvidoHand(playerId: PlayerId): Card[] {
+    const playedCards = [
+      ...this.state.currentRound.tricks.flatMap(trick => trick.cards),
+      ...this.state.currentRound.currentTrickCards
+    ]
+      .filter(play => play.playerId === playerId)
+      .map(play => play.card);
+
+    const cardsById = new Map((this.state.hands[playerId] || []).map(card => [card.id, card]));
+    for (const card of playedCards) {
+      cardsById.set(card.id, card);
+    }
+
+    return [...cardsById.values()];
+  }
+
   public callEnvido(playerId: PlayerId, call: EnvidoCall): { state: InternalGameState; events: GameDomainEvent[] } {
     if (this.state.phase !== GamePhase.PLAYING_HAND) {
       throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Cannot call envido outside PLAYING_HAND phase");
     }
 
-    if (this.state.currentRound.trickNumber !== 1) {
+    if (
+      this.state.currentRound.trickNumber !== 1 ||
+      this.state.currentRound.tricks.length > 0
+    ) {
       throw new GameError(GameErrorCode.CANNOT_CALL_ENVIDO, "Envido can only be called during the first trick");
     }
 
     const player = this.state.players.find(p => p.id === playerId);
     if (!player) {
       throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, `Player ${playerId} not found`);
+    }
+
+    if (this.state.currentRound.currentTrickCards.some(card => card.playerId === playerId)) {
+      throw new GameError(GameErrorCode.CANNOT_CALL_ENVIDO, "A player cannot call Envido after playing their first card");
+    }
+
+    const isInterruptingTruco = this.state.pendingCall?.type === "TRUCO";
+    if (this.state.envido.status !== "IDLE" || (this.state.pendingCall && !isInterruptingTruco)) {
+      throw new GameError(GameErrorCode.CANNOT_CALL_ENVIDO, "Envido cannot be called while another call is pending or after Envido has resolved");
+    }
+
+    if (isInterruptingTruco) {
+      if (this.state.truco.status !== "PENDING_RESPONSE") {
+        throw new GameError(GameErrorCode.CANNOT_CALL_ENVIDO, "Envido can only interrupt a Truco awaiting response");
+      }
+      if (this.state.truco.awaitingResponseFromTeamId !== player.teamId) {
+        throw new GameError(GameErrorCode.NOT_CALL_RESPONDER, "Only the challenged team can interrupt Truco with Envido");
+      }
+    } else {
+      if (this.state.truco.level !== "NONE") {
+        throw new GameError(GameErrorCode.CANNOT_CALL_ENVIDO, "Envido must be called before Truco is accepted");
+      }
+      if (this.state.currentTurnPlayerId !== playerId) {
+        throw new GameError(GameErrorCode.NOT_YOUR_TURN, "Only the player whose turn it is can call Envido");
+      }
     }
 
     const opposingTeam = this.state.teams.find(t => t.id !== player.teamId);
@@ -581,10 +638,8 @@ export class TrucoEngine {
       for (let i = 0; i < this.state.players.length; i++) {
         const pIdx = (manoIndex + i) % this.state.players.length;
         const p = this.state.players[pIdx];
-        const hand = this.state.hands[p.id] || [];
-        // Even if cards were played during round, envido evaluates the original 3 cards if stored or current cards
-        // For precision, envido is called in trick 1 before playing
-        const score = calculateEnvido(hand);
+        const originalHand = this.getOriginalEnvidoHand(p.id);
+        const score = calculateEnvido(originalHand);
         declaredValues[p.id] = score;
 
         if (score > highestEnvido) {
@@ -616,7 +671,7 @@ export class TrucoEngine {
         ...this.state,
         phase: matchWinnerTeamId ? GamePhase.MATCH_END : this.state.phase,
         teams: newTeams,
-        pendingCall: null,
+        pendingCall: this.getPendingCallAfterEnvido(matchWinnerTeamId),
         currentTurnPlayerId: matchWinnerTeamId ? null : this.state.currentTurnPlayerId,
         winnerTeamId: matchWinnerTeamId ?? this.state.winnerTeamId,
         envido: {
@@ -700,7 +755,7 @@ export class TrucoEngine {
         ...this.state,
         phase: matchWinnerTeamId ? GamePhase.MATCH_END : this.state.phase,
         teams: newTeams,
-        pendingCall: null,
+        pendingCall: this.getPendingCallAfterEnvido(matchWinnerTeamId),
         currentTurnPlayerId: matchWinnerTeamId ? null : this.state.currentTurnPlayerId,
         winnerTeamId: matchWinnerTeamId ?? this.state.winnerTeamId,
         envido: {

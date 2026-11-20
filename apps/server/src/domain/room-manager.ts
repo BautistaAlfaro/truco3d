@@ -115,10 +115,11 @@ export class RoomManager {
     const open: PublicRoomSummary[] = [];
     for (const room of this.rooms.values()) {
       if (room.roomKind !== "STANDARD") continue;
-      if (room.status !== "LOBBY") continue;
+      if (room.status !== "LOBBY" && room.status !== "PLAYING") continue;
       const maxPlayers = room.getMaxPlayers();
-      if (room.players.length >= maxPlayers) continue;
+      if (room.status === "LOBBY" && room.players.length >= maxPlayers) continue;
       open.push({
+        status: room.status === "PLAYING" ? "IN_GAME" : "WAITING",
         roomId: room.roomId,
         code: room.code,
         mode: room.config.mode,

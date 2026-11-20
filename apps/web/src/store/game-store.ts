@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { PlayerGameView, PublicEmoteEvent, TeammateSignalEvent } from "@liars-truco/shared";
+import { PlayerGameView, RematchVoteSnapshot, SpectatorRosterSnapshot, PublicEmoteEvent, TeammateSignalEvent } from "@liars-truco/shared";
 
 export interface LobbyPlayer {
   id: string;
@@ -43,6 +43,9 @@ interface GameStoreState {
 
   lobbyInfo: LobbyInfo | null;
   gameState: PlayerGameView | null;
+  rematchVote: RematchVoteSnapshot | null;
+  spectatorRoster: SpectatorRosterSnapshot | null;
+  spectatorSession: { roomId: string; displayName: string } | null;
 
   selectedCardId: string | null;
   isSignalMenuOpen: boolean;
@@ -113,6 +116,9 @@ interface GameStoreState {
     teamId: string;
     seat: number;
   }) => void;
+  setSpectatorSession: (session: { roomId: string; displayName: string } | null) => void;
+  setSpectatorRoster: (snapshot: SpectatorRosterSnapshot | null) => void;
+  setRematchVote: (snapshot: RematchVoteSnapshot | null) => void;
   setLobbyInfo: (info: LobbyInfo) => void;
   setGameState: (state: PlayerGameView) => void;
   setSelectedCardId: (cardId: string | null) => void;
@@ -151,6 +157,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   lobbyInfo: null,
   gameState: null,
+  rematchVote: null,
+  spectatorRoster: null,
+  spectatorSession: null,
 
   selectedCardId: null,
   isSignalMenuOpen: false,
@@ -207,6 +216,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setConnected: (connected) => set({ connected }),
   setLatencyMs: (latencyMs) => set({ latencyMs }),
   setSession: (session) => set(session),
+  setSpectatorSession: (spectatorSession) => set({ spectatorSession }),
+  setSpectatorRoster: (spectatorRoster) => set({ spectatorRoster }),
+  setRematchVote: (rematchVote) => set({ rematchVote }),
   setLobbyInfo: (lobbyInfo) => set({ lobbyInfo }),
   setGameState: (gameState) => {
     set((prev) => {
@@ -277,6 +289,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
       roomCode: null,
       lobbyInfo: null,
       gameState: null,
+      rematchVote: null,
+      spectatorRoster: null,
+      spectatorSession: null,
       selectedCardId: null,
       isSignalMenuOpen: false,
       activeTeammateSignal: null,
