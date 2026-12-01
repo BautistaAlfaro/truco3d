@@ -90,6 +90,13 @@ export function buildPlayerView(
   const isTrickOne = state.currentRound.trickNumber === 1;
   const noPreviousTricks = state.currentRound.tricks.length === 0;
   const hasPlayedFirstCard = state.currentRound.currentTrickCards.some(card => card.playerId === playerId);
+  const isPieIn2v2 =
+    state.players.length !== 4 ||
+    (() => {
+      const manoIdx = state.players.findIndex(p => p.id === state.manoPlayerId);
+      const playerIdx = state.players.findIndex(p => p.id === playerId);
+      return manoIdx >= 0 && playerIdx >= 0 && (playerIdx - manoIdx + 4) % 4 >= 2;
+    })();
   const envidoIdle = state.envido.status === "IDLE";
   const canInterruptPendingTrucoWithEnvido =
     state.pendingCall?.type === "TRUCO" &&
@@ -101,6 +108,7 @@ export function buildPlayerView(
     isTrickOne &&
     noPreviousTricks &&
     !hasPlayedFirstCard &&
+    isPieIn2v2 &&
     envidoIdle &&
     (!state.flor || state.flor.status === "NONE") &&
     ((!hasPendingCall && state.truco.level === "NONE" && isMyTurn) || canInterruptPendingTrucoWithEnvido);

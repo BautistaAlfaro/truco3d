@@ -48,3 +48,10 @@ Before making decisions, inspect `docs/MASTER_PLAN.md`, `docs/BACKLOG.md`, `READ
 - Avoid per-frame allocations (`new THREE.Vector3()`, textures, geometries, materials inside `useFrame`) and clean up listeners/timers/effects.
 - Maintain shadow discipline and monitor FPS impact when adding meshes, lights, or postprocessing.
 - Always load workspace skills from `.agents/skills/` when entering a specialized domain (`scene-3d`, `truco-rules`, `socket-contracts`, `quality-gates`, `architecture-guard`, `task-handoff`).
+
+
+## LT-152BIS — confirmed visual-signal and camera supersession
+
+The user-confirmed LT-152BIS supersedes the earlier human-only-private signal presentation and alternate gameplay POV rules: seated gameplay uses first-person only, with deliberate head turns rather than automatic director framing. Ordinary spectators use a fixed observer pose; LT-118 invited spectators retain their assigned fixed seats.
+
+Accepted 2v2 gestures are public avatar animations visible to anyone whose camera can see the actor. Human clients must not decode signals into offscreen HUD text, audio, or ARIA announcements. The compatibility teammate packet remains restricted to the authorized teammate; only teammate bots consume its tactical interpretation. Opponent bots do not receive tactical knowledge from public gestures. Hidden hands and deck remain private. Public visual packets are inspectable by modified clients: this is visual discoverability, not cryptographic secrecy.

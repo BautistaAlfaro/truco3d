@@ -208,6 +208,7 @@ export class BotPlayer {
     // Optional aggressive call before playing:
     // If trick 1 and envido is idle and bot has good envido, call envido!
     if (
+      this.room.getPlayerView(this.id).availableActions.canCallEnvido &&
       state.currentRound.trickNumber === 1 &&
       state.envido.status === "IDLE" &&
       trickCards.length === 0

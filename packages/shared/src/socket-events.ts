@@ -60,6 +60,14 @@ export type GameActionResponse =
       readonly actionId?: string;
     };
 
+export const SignalGestureEventSchema = z.object({
+  eventId: z.string().uuid(), roomId: z.string().min(1).max(64),
+  matchGeneration: z.number().int().nonnegative(), roundNumber: z.number().int().positive(),
+  actorPlayerId: z.string().min(1).max(64), gesture: z.nativeEnum(SignalType),
+  issuedAt: z.number().finite(), durationMs: z.literal(1800)
+}).strict();
+export type SignalGestureEvent = z.infer<typeof SignalGestureEventSchema>;
+
 export interface TeammateSignalEvent {
   readonly senderPlayerId: string;
   readonly senderDisplayName: string;

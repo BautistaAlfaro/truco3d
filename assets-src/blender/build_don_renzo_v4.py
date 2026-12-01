@@ -624,9 +624,27 @@ def build_eyes_eyelids_brows_nose(mats, col):
     add_uv_projection(nose, scale=10.0)
     objs["nose"] = nose
 
-    # --- TOOTHPICK (Escarbadientes en la comisura derecha - LT-073) ---
+    # --- TOOTHPICK (Wooden toothpick at right mouth corner - LT-073, zero n-gons) ---
     bm_t = bmesh.new()
-    bmesh.ops.create_cone(bm_t, cap_ends=True, segments=8, radius1=0.0014, radius2=0.0005, depth=0.055)
+    tp_rings = []
+    n_tp = 8
+    for z_t, rad_t in [(-0.0275, 0.0014), (0.0, 0.0010), (0.0275, 0.0005)]:
+        ring_v = []
+        for j in range(n_tp):
+            a = 2.0 * math.pi * j / n_tp
+            ring_v.append(bm_t.verts.new((math.cos(a) * rad_t, math.sin(a) * rad_t, z_t)))
+        tp_rings.append(ring_v)
+    for i in range(len(tp_rings) - 1):
+        for j in range(n_tp):
+            jn = (j + 1) % n_tp
+            bm_t.faces.new((tp_rings[i][j], tp_rings[i][jn], tp_rings[i + 1][jn], tp_rings[i + 1][j]))
+    c_bot = bm_t.verts.new((0.0, 0.0, -0.0280))
+    c_top = bm_t.verts.new((0.0, 0.0, 0.0285))
+    for j in range(n_tp):
+        jn = (j + 1) % n_tp
+        bm_t.faces.new((tp_rings[0][jn], tp_rings[0][j], c_bot))
+        bm_t.faces.new((tp_rings[-1][j], tp_rings[-1][jn], c_top))
+    bmesh.ops.recalc_face_normals(bm_t, faces=bm_t.faces)
     bmesh.ops.rotate(bm_t, verts=bm_t.verts, cent=(0, 0, 0),
                      matrix=Euler((math.radians(78), math.radians(18), math.radians(-25)), 'XYZ').to_matrix())
     bmesh.ops.translate(bm_t, verts=bm_t.verts, vec=(-0.036, -0.175, 1.494))
@@ -736,9 +754,9 @@ def build_chambergo_hat(mats, col):
             px = ca * rx
             py = sa * ry
             pz = z
-            # Classic fedora brim sweep: dipped slightly down in front (-Y), curved up at sides & back
+            # Classic fedora brim sweep: sharper noir dip in front (-Y), curved up at sides & back
             if bcurve > 0.0:
-                pz += bcurve * (-0.018 * max(0.0, -sa) + 0.016 * (ca ** 2) + 0.014 * max(0.0, sa))
+                pz += bcurve * (-0.025 * max(0.0, -sa) + 0.017 * (ca ** 2) + 0.014 * max(0.0, sa))
             # Front crown pinch on upper crown rings
             if idx_p in (7, 8, 9) and sa < -0.15:
                 pinch = (-sa) * (1.0 - abs(ca)) * 0.18
@@ -893,18 +911,56 @@ def build_torso_vest_shirt_scarf(mats, col):
     apply_subsurf_and_smooth(scarf_tails, levels=1)
     add_uv_projection(scarf_tails, scale=6.0)
 
-    # Rastra / silver slide ring
+    # Ornate Argentine criollo scalloped silver medallion (rastra) facing -Y, zero n-gons
     bm_r = bmesh.new()
-    bmesh.ops.create_cone(bm_r, cap_ends=True, segments=16, radius1=0.020, radius2=0.020, depth=0.022)
-    bmesh.ops.translate(bm_r, verts=bm_r.verts, vec=(0.0, -0.116, 1.352))
+    n_rastra = 32
+    rastra_center = Vector((0.0, -0.121, 1.352))
+    # Concentric rings from inner boss dome -> engraved groove -> raised rim -> scalloped outer edge (front & back)
+    r_profile = [
+        # (rad, y_offset_front, y_offset_back, scallop_amp)
+        (0.0055, -0.0058, 0.0028, 0.0),
+        (0.0110, -0.0046, 0.0028, 0.0),
+        (0.0145, -0.0022, 0.0028, 0.0),
+        (0.0185, -0.0048, 0.0028, 0.0008),
+        (0.0235, -0.0036, 0.0028, 0.0024),
+    ]
+    front_rings = []
+    back_rings = []
+    for rad, yf, yb, sc_amp in r_profile:
+        fr = []
+        bk = []
+        for j in range(n_rastra):
+            a = 2.0 * math.pi * j / n_rastra
+            scallop = sc_amp * (0.5 + 0.5 * math.cos(a * 16.0))
+            rr = rad + scallop
+            rx = math.cos(a) * rr
+            rz = math.sin(a) * rr
+            fr.append(bm_r.verts.new(rastra_center + Vector((rx, yf, rz))))
+            bk.append(bm_r.verts.new(rastra_center + Vector((rx, yb, rz))))
+        front_rings.append(fr)
+        back_rings.append(bk)
+
+    c_front = bm_r.verts.new(rastra_center + Vector((0.0, -0.0064, 0.0)))
+    c_back = bm_r.verts.new(rastra_center + Vector((0.0, 0.0030, 0.0)))
+    for j in range(n_rastra):
+        jn = (j + 1) % n_rastra
+        bm_r.faces.new((c_front, front_rings[0][j], front_rings[0][jn]))
+        bm_r.faces.new((c_back, back_rings[0][jn], back_rings[0][j]))
+        for ri in range(len(r_profile) - 1):
+            bm_r.faces.new((front_rings[ri][j], front_rings[ri + 1][j], front_rings[ri + 1][jn], front_rings[ri][jn]))
+            bm_r.faces.new((back_rings[ri][jn], back_rings[ri + 1][jn], back_rings[ri + 1][j], back_rings[ri][j]))
+        # Outer rim band connecting front outer ring to back outer ring
+        bm_r.faces.new((front_rings[-1][j], back_rings[-1][j], back_rings[-1][jn], front_rings[-1][jn]))
+    bmesh.ops.recalc_face_normals(bm_r, faces=bm_r.faces)
     m_r = bpy.data.meshes.new("Zorro_Rastra")
     bm_r.to_mesh(m_r)
     bm_r.free()
     rastra = link_mesh_obj("Zorro_Rastra", m_r, mat=mats["Metal_Silver"], collection=col)
+    add_uv_projection(rastra, scale=12.0)
 
     # --- VEST BUTTONS (4 brass buttons nestled cleanly on vest front) ---
     bm_btn = bmesh.new()
-    for bz, by in [(1.185, -0.122), (1.125, -0.116), (1.065, -0.107), (1.005, -0.098)]:
+    for bz, by in [(1.185, -0.121), (1.125, -0.115), (1.065, -0.106), (1.005, -0.099)]:
         ret = bmesh.ops.create_uvsphere(bm_btn, u_segments=12, v_segments=8, radius=0.009)
         bmesh.ops.scale(bm_btn, verts=ret["verts"], vec=(1.0, 0.55, 1.0))
         bmesh.ops.translate(bm_btn, verts=ret["verts"], vec=(0.0, by, bz))
@@ -970,29 +1026,37 @@ def build_arms_and_hands(mats, col):
             pts.append(center + u * (math.cos(a) * r1) + v * (math.sin(a) * r2))
         return pts
 
-    # --- ROLLED-UP LINEN SLEEVES (Shoulder -> just past elbow with chunky rolled cuff) ---
+    # --- ROLLED-UP LINEN SLEEVES (Tucked inside vest armhole -> deltoid swell -> double-rolled cuff, zero n-gons) ---
     bm_sl = bmesh.new()
+    n_sl = 18
     for side in (-1.0, 1.0):
         axis = Vector((side * ca, 0.0, -sa))
         specs = [
-            (0.00, 0.068, 0.066),   # shoulder cap tucked inside armhole
-            (0.05, 0.064, 0.062),   # deltoid
-            (0.14, 0.056, 0.055),   # mid bicep
-            (0.22, 0.052, 0.052),   # above elbow
-            (0.25, 0.060, 0.059),   # rolled cuff outer lip 1
-            (0.29, 0.061, 0.060),   # rolled cuff outer lip 2
-            (0.30, 0.048, 0.048),   # rolled cuff inner tuck
+            (-0.055, 0.044, 0.046),  # deep armhole root tucked inside Zorro_Vest
+            (-0.015, 0.062, 0.061),  # seamless shoulder transition under vest edge
+            (0.035,  0.065, 0.063),  # deltoid cap
+            (0.110,  0.056, 0.055),  # upper bicep
+            (0.180,  0.052, 0.051),  # lower bicep
+            (0.215,  0.055, 0.054),  # cloth gather fold
+            (0.242,  0.051, 0.051),  # tuck before rolled cuff
+            (0.258,  0.062, 0.061),  # rolled cuff fold 1
+            (0.292,  0.062, 0.061),  # rolled cuff fold 2
+            (0.304,  0.046, 0.046),  # inner cuff return around forearm
         ]
         bm_rings = []
         for dist, r1, r2 in specs:
-            pts = tube_ring(arm_pt(side, dist), axis, r1, r2, n=18)
+            pts = tube_ring(arm_pt(side, dist), axis, r1, r2, n=n_sl)
             bm_rings.append([bm_sl.verts.new(p) for p in pts])
         for i in range(len(bm_rings) - 1):
-            for j in range(18):
-                jn = (j + 1) % 18
+            for j in range(n_sl):
+                jn = (j + 1) % n_sl
                 bm_sl.faces.new((bm_rings[i][j], bm_rings[i][jn], bm_rings[i + 1][jn], bm_rings[i + 1][j]))
-        bm_sl.faces.new(bm_rings[0][::-1])
-        bm_sl.faces.new(bm_rings[-1])
+        c_root = bm_sl.verts.new(arm_pt(side, -0.058))
+        c_end = bm_sl.verts.new(arm_pt(side, 0.296))
+        for j in range(n_sl):
+            jn = (j + 1) % n_sl
+            bm_sl.faces.new((bm_rings[0][jn], bm_rings[0][j], c_root))
+            bm_sl.faces.new((bm_rings[-1][j], bm_rings[-1][jn], c_end))
     bmesh.ops.recalc_face_normals(bm_sl, faces=bm_sl.faces)
     m_sl = bpy.data.meshes.new("Zorro_Sleeves")
     bm_sl.to_mesh(m_sl)
@@ -1001,100 +1065,141 @@ def build_arms_and_hands(mats, col):
     apply_subsurf_and_smooth(sleeves, levels=1)
     add_uv_projection(sleeves, scale=5.0)
 
-    # --- FURRED FOREARMS + PALMS + 5 ARTICULATED FINGERS ---
+    # --- FURRED FOREARMS + PALMS + 5 ARTICULATED KNUCKLE FINGERS (zero n-gons) ---
     bm_a = bmesh.new()
     bm_claws = bmesh.new()
     for side in (-1.0, 1.0):
         axis = Vector((side * ca, 0.0, -sa))
-        up_arm = Vector((side * sa, 0.0, ca))  # perpendicular up along arm
+        up_arm = Vector((side * sa, 0.0, ca))  # perpendicular dorsal up along arm
         fwd = Vector((0.0, -1.0, 0.0))
 
-        # Forearm + Palm loft
+        # Forearm + Palm loft (dense smooth elbow/wrist/palm edge loops to eliminate pinch creases)
         specs = [
-            (0.25, 0.045, 0.045),   # elbow (inside sleeve cuff)
-            (0.33, 0.044, 0.042),   # upper forearm muscle
-            (0.43, 0.036, 0.034),   # mid forearm
-            (0.51, 0.028, 0.024),   # wrist
-            (0.54, 0.036, 0.020),   # palm base
-            (0.59, 0.042, 0.017),   # knuckles
-            (0.605, 0.034, 0.012),  # knuckle front edge
+            (0.240, 0.044, 0.044),   # elbow (nested inside rolled sleeve cuff)
+            (0.275, 0.045, 0.043),   # upper elbow bend loop
+            (0.320, 0.045, 0.042),   # upper forearm muscle
+            (0.375, 0.041, 0.038),   # mid-upper forearm
+            (0.430, 0.035, 0.032),   # mid-lower forearm
+            (0.480, 0.029, 0.024),   # pre-wrist taper
+            (0.510, 0.026, 0.020),   # sleek wrist
+            (0.535, 0.034, 0.019),   # palm base / thenar fullness
+            (0.566, 0.039, 0.018),   # mid metacarpal arch
+            (0.588, 0.040, 0.016),   # metacarpal knuckles
+            (0.598, 0.030, 0.011),   # rounded distal palm ridge (tucks under finger roots)
         ]
+        n_palm = 16
         bm_rings = []
         for dist, r1, r2 in specs:
-            # r1 along fwd (-Y), r2 along up_arm (palm thickness)
             c = arm_pt(side, dist)
             pts = []
-            for j in range(16):
-                a = 2.0 * math.pi * j / 16.0
+            for j in range(n_palm):
+                a = 2.0 * math.pi * j / n_palm
                 pts.append(bm_a.verts.new(c + fwd * (math.cos(a) * r1) + up_arm * (math.sin(a) * r2)))
             bm_rings.append(pts)
         for i in range(len(bm_rings) - 1):
-            for j in range(16):
-                jn = (j + 1) % 16
+            for j in range(n_palm):
+                jn = (j + 1) % n_palm
                 bm_a.faces.new((bm_rings[i][j], bm_rings[i][jn], bm_rings[i + 1][jn], bm_rings[i + 1][j]))
-        bm_a.faces.new(bm_rings[0][::-1])
-        bm_a.faces.new(bm_rings[-1])
+        c_elb = bm_a.verts.new(arm_pt(side, 0.236))
+        c_pfront = bm_a.verts.new(arm_pt(side, 0.600))
+        for j in range(n_palm):
+            jn = (j + 1) % n_palm
+            bm_a.faces.new((bm_rings[0][jn], bm_rings[0][j], c_elb))
+            bm_a.faces.new((bm_rings[-1][j], bm_rings[-1][jn], c_pfront))
 
-        # 4 Fingers (index, middle, ring, pinky) + opposable Thumb
+        # 4 Fingers (11 rings -> 3 deformation loops around MCP/PIP/DIP knuckles + joint swells)
         finger_defs = [
             # (name, fwd_offset, length, radius, spread_fwd)
-            ("index", 0.026, 0.072, 0.0085, 0.06),
-            ("middle", 0.008, 0.080, 0.0088, 0.01),
-            ("ring", -0.010, 0.074, 0.0082, -0.04),
-            ("pinky", -0.027, 0.060, 0.0072, -0.10),
+            ("index",  0.025, 0.076, 0.0086,  0.05),
+            ("middle", 0.007, 0.084, 0.0090,  0.01),
+            ("ring",  -0.011, 0.078, 0.0083, -0.04),
+            ("pinky", -0.027, 0.064, 0.0074, -0.09),
         ]
-        knuckle_c = arm_pt(side, 0.598)
-        for fname, f_off, f_len, f_rad, f_spread in finger_defs:
+        finger_ring_specs = [
+            # (frac, radius_mult)
+            (0.00, 1.04),  # MCP knuckle base (nested 7mm inside palm ridge)
+            (0.11, 0.94),  # proximal phalanx taper
+            (0.25, 0.92),  # proximal shaft
+            (0.36, 0.98),  # PIP loop 1
+            (0.42, 1.03),  # PIP knuckle swell
+            (0.48, 0.96),  # PIP loop 2
+            (0.61, 0.87),  # middle phalanx
+            (0.71, 0.91),  # DIP loop 1
+            (0.77, 0.94),  # DIP knuckle swell
+            (0.85, 0.84),  # DIP loop 2
+            (0.95, 0.68),  # fingertip pad
+        ]
+        n_f = 12
+        knuckle_c = arm_pt(side, 0.587)
+        for _fname, f_off, f_len, f_rad, f_spread in finger_defs:
             f_dir = (axis + fwd * f_spread - up_arm * 0.08).normalized()
             f_base = knuckle_c + fwd * f_off
             f_rings = []
-            for k, frac in enumerate([0.0, 0.20, 0.40, 0.56, 0.72, 0.86, 0.96, 1.0]):
-                r = f_rad * (1.0 - 0.32 * frac) if frac < 1.0 else f_rad * 0.45
-                pts = tube_ring(f_base + f_dir * (f_len * frac), f_dir, r, r * 0.92, n=10)
+            for frac, r_mult in finger_ring_specs:
+                r = f_rad * r_mult
+                pts = tube_ring(f_base + f_dir * (f_len * frac), f_dir, r, r * 0.92, n=n_f)
                 f_rings.append([bm_a.verts.new(p) for p in pts])
             for i in range(len(f_rings) - 1):
-                for j in range(10):
-                    jn = (j + 1) % 10
+                for j in range(n_f):
+                    jn = (j + 1) % n_f
                     bm_a.faces.new((f_rings[i][j], f_rings[i][jn], f_rings[i + 1][jn], f_rings[i + 1][j]))
-            bm_a.faces.new(f_rings[0][::-1])
-            bm_a.faces.new(f_rings[-1])
+            c_f0 = bm_a.verts.new(f_base - f_dir * 0.003)
+            c_f1 = bm_a.verts.new(f_base + f_dir * (f_len * 1.01))
+            for j in range(n_f):
+                jn = (j + 1) % n_f
+                bm_a.faces.new((f_rings[0][jn], f_rings[0][j], c_f0))
+                bm_a.faces.new((f_rings[-1][j], f_rings[-1][jn], c_f1))
 
-            # Dark fox claw at fingertip
-            tip_pos = f_base + f_dir * (f_len * 0.98)
-            claw_dir = (f_dir - up_arm * 0.25).normalized()
-            c_r0 = tube_ring(tip_pos, claw_dir, f_rad * 0.45, f_rad * 0.38, n=8)
-            c_tip = bm_claws.verts.new(tip_pos + claw_dir * 0.014)
+            # Curved dark fox claw emerging cleanly from dorsal nail bed (pole-fan base -> 0 n-gons)
+            claw_base = f_base + f_dir * (f_len * 0.91) + up_arm * (f_rad * 0.32)
+            claw_dir = (f_dir - up_arm * 0.24).normalized()
+            c_r0 = tube_ring(claw_base, claw_dir, f_rad * 0.44, f_rad * 0.36, n=8)
+            c_r1 = tube_ring(claw_base + claw_dir * 0.008 - up_arm * 0.001, claw_dir, f_rad * 0.24, f_rad * 0.20, n=8)
             c_v0 = [bm_claws.verts.new(p) for p in c_r0]
-            bm_claws.faces.new(c_v0[::-1])
+            c_v1 = [bm_claws.verts.new(p) for p in c_r1]
+            c_base_ctr = bm_claws.verts.new(claw_base - claw_dir * 0.001)
+            c_tip = bm_claws.verts.new(claw_base + claw_dir * 0.015 - up_arm * 0.003)
             for j in range(8):
                 jn = (j + 1) % 8
-                bm_claws.faces.new((c_v0[j], c_v0[jn], c_tip))
+                bm_claws.faces.new((c_v0[jn], c_v0[j], c_base_ctr))
+                bm_claws.faces.new((c_v0[j], c_v0[jn], c_v1[jn], c_v1[j]))
+                bm_claws.faces.new((c_v1[j], c_v1[jn], c_tip))
 
-        # Opposable Thumb
+        # Opposable Thumb (articulated MCP/IP loops, zero n-gons)
         th_base = arm_pt(side, 0.542) + fwd * 0.030 - up_arm * 0.008
         th_dir = (axis * 0.65 + fwd * 0.72 - up_arm * 0.25).normalized()
         th_len = 0.056
+        th_specs = [(0.00, 1.06), (0.22, 0.94), (0.44, 1.02), (0.54, 0.95), (0.76, 0.86), (0.95, 0.70)]
         th_rings = []
-        for frac in [0.0, 0.25, 0.50, 0.75, 0.94, 1.0]:
-            r = 0.0105 * (1.0 - 0.30 * frac)
-            pts = tube_ring(th_base + th_dir * (th_len * frac), th_dir, r, r * 0.9, n=10)
+        for frac, r_mult in th_specs:
+            r = 0.0104 * r_mult
+            pts = tube_ring(th_base + th_dir * (th_len * frac), th_dir, r, r * 0.90, n=n_f)
             th_rings.append([bm_a.verts.new(p) for p in pts])
         for i in range(len(th_rings) - 1):
-            for j in range(10):
-                jn = (j + 1) % 10
+            for j in range(n_f):
+                jn = (j + 1) % n_f
                 bm_a.faces.new((th_rings[i][j], th_rings[i][jn], th_rings[i + 1][jn], th_rings[i + 1][j]))
-        bm_a.faces.new(th_rings[0][::-1])
-        bm_a.faces.new(th_rings[-1])
+        c_t0 = bm_a.verts.new(th_base - th_dir * 0.003)
+        c_t1 = bm_a.verts.new(th_base + th_dir * (th_len * 1.01))
+        for j in range(n_f):
+            jn = (j + 1) % n_f
+            bm_a.faces.new((th_rings[0][jn], th_rings[0][j], c_t0))
+            bm_a.faces.new((th_rings[-1][j], th_rings[-1][jn], c_t1))
 
-        # Thumb claw
-        tip_pos = th_base + th_dir * (th_len * 0.98)
-        c_r0 = tube_ring(tip_pos, th_dir, 0.005, 0.004, n=8)
-        c_tip = bm_claws.verts.new(tip_pos + th_dir * 0.014)
+        # Thumb claw (pole-fan base -> 0 n-gons)
+        th_claw_base = th_base + th_dir * (th_len * 0.91) + up_arm * 0.003
+        th_claw_dir = (th_dir - up_arm * 0.20).normalized()
+        c_r0 = tube_ring(th_claw_base, th_claw_dir, 0.0046, 0.0038, n=8)
+        c_r1 = tube_ring(th_claw_base + th_claw_dir * 0.007, th_claw_dir, 0.0025, 0.0021, n=8)
         c_v0 = [bm_claws.verts.new(p) for p in c_r0]
-        bm_claws.faces.new(c_v0[::-1])
+        c_v1 = [bm_claws.verts.new(p) for p in c_r1]
+        c_tb = bm_claws.verts.new(th_claw_base - th_claw_dir * 0.001)
+        c_tip = bm_claws.verts.new(th_claw_base + th_claw_dir * 0.014 - up_arm * 0.002)
         for j in range(8):
             jn = (j + 1) % 8
-            bm_claws.faces.new((c_v0[j], c_v0[jn], c_tip))
+            bm_claws.faces.new((c_v0[jn], c_v0[j], c_tb))
+            bm_claws.faces.new((c_v0[j], c_v0[jn], c_v1[jn], c_v1[j]))
+            bm_claws.faces.new((c_v1[j], c_v1[jn], c_tip))
 
     bmesh.ops.recalc_face_normals(bm_a, faces=bm_a.faces)
     m_a = bpy.data.meshes.new("Zorro_Arms")
@@ -1103,16 +1208,23 @@ def build_arms_and_hands(mats, col):
     arms = link_mesh_obj("Zorro_Arms", m_a, mat=mats["Fur_Body"], collection=col)
     add_uv_projection(arms, scale=6.0)
 
-    # Auburn forearms fading to dark espresso fox paws!
+    # Red-fox counter-shading: cream inner forearm -> rich auburn dorsal -> dark espresso paw stockings
     auburn = (0.72, 0.29, 0.10)
-    dark = (0.14, 0.08, 0.05)
+    cream = (0.85, 0.78, 0.67)
+    dark = (0.13, 0.075, 0.05)
 
     def arm_color(x, y, z):
         dist = math.hypot(abs(x) - 0.172, 1.335 - z)
-        t = _smoothstep(0.45, 0.56, dist)
-        return (auburn[0] * (1 - t) + dark[0] * t,
-                auburn[1] * (1 - t) + dark[1] * t,
-                auburn[2] * (1 - t) + dark[2] * t)
+        paw_t = _smoothstep(0.45, 0.545, dist)
+        palmar_t = _smoothstep(-0.015, 0.025, -y) * (1.0 - paw_t) * 0.65
+        base_r = auburn[0] * (1.0 - palmar_t) + cream[0] * palmar_t
+        base_g = auburn[1] * (1.0 - palmar_t) + cream[1] * palmar_t
+        base_b = auburn[2] * (1.0 - palmar_t) + cream[2] * palmar_t
+        return (
+            base_r * (1.0 - paw_t) + dark[0] * paw_t,
+            base_g * (1.0 - paw_t) + dark[1] * paw_t,
+            base_b * (1.0 - paw_t) + dark[2] * paw_t,
+        )
 
     paint_vertex_colors(arms, arm_color)
 
@@ -1121,6 +1233,7 @@ def build_arms_and_hands(mats, col):
     bm_claws.to_mesh(m_c)
     bm_claws.free()
     claws = link_mesh_obj("Zorro_Claws", m_c, mat=mats["Claw_Dark"], collection=col)
+    add_uv_projection(claws, scale=12.0)
 
     return sleeves, arms, claws
 
@@ -1432,8 +1545,8 @@ def bind_smooth_armature(mesh_ob, arm_ob, allowed_bones=None):
             proj = _clamp((p - h).dot(ab) / l2, 0.0, 1.0) if l2 > 1e-8 else 0.0
             closest = h + ab * proj
             d = (p - closest).length
-            # Sharp falloff so joints bend cleanly over ~2 edge loops without rubbery bleed
-            w = 1.0 / ((d + 0.008) ** 4.0)
+            # Smooth capsule falloff so elbow/wrist/knuckle joints bend cleanly without hard pinching
+            w = 1.0 / ((d + 0.014) ** 3.4)
             scores.append((w, bname))
         scores.sort(key=lambda s: s[0], reverse=True)
         top = scores[:4]
@@ -1453,8 +1566,8 @@ def bind_smooth_armature(mesh_ob, arm_ob, allowed_bones=None):
 # 7. FACIAL SHAPE KEYS (Argentine Truco Señas)
 # ============================================================================
 
-def add_facial_shape_keys(head, eyelids, brows):
-    # --- HEAD: browRaise, smirk, mouthLeft, mouthRight, kissPout ---
+def add_facial_shape_keys(head, eyelids, brows, nose, toothpick):
+    # --- HEAD: browRaise, winkLeft, smirk, mouthLeft, mouthRight, kissPout, jawOpen ---
     head.shape_key_add(name="Basis", from_mix=False)
 
     def make_key(ob, name, deform_fn):
@@ -1468,43 +1581,88 @@ def add_facial_shape_keys(head, eyelids, brows):
 
     def sk_brow_raise(co):
         lz = co.z - 1.545
-        if co.y < -0.04 and 0.022 < lz < 0.068 and abs(co.x) < 0.075:
+        if co.y < -0.04 and 0.020 < lz < 0.068 and abs(co.x) < 0.075:
             m = math.exp(-(((lz - 0.042) / 0.020) ** 2)) * _smoothstep(-0.04, -0.09, co.y)
-            co.z += m * 0.014
+            co.z += m * 0.013
+            co.y -= m * 0.004
+        return co
+
+    def sk_head_wink_left(co):
+        # Half-face cheek & muzzle squint lifting toward the left eye (+X)
+        lz = co.z - 1.545
+        if co.x > 0.006 and co.y < -0.06 and -0.058 < lz < 0.022:
+            m = (
+                _smoothstep(0.006, 0.036, co.x)
+                * _smoothstep(-0.06, -0.125, co.y)
+                * math.exp(-(((lz + 0.014) / 0.028) ** 2))
+            )
+            co.z += m * 0.013
+            co.y += m * 0.005
         return co
 
     def sk_smirk(co):
         lz = co.z - 1.545
-        if co.y < -0.09 and -0.062 < lz < -0.022 and co.x < -0.005:
-            m = math.exp(-(((lz + 0.044) / 0.018) ** 2)) * _smoothstep(-0.09, -0.16, co.y) * _smoothstep(-0.005, -0.032, co.x)
-            co.z += m * 0.012
-            co.y += m * 0.008
+        if co.y < -0.085 and -0.064 < lz < -0.018 and co.x < -0.004:
+            m = (
+                math.exp(-(((lz + 0.042) / 0.018) ** 2))
+                * _smoothstep(-0.085, -0.155, co.y)
+                * _smoothstep(-0.004, -0.032, co.x)
+            )
+            co.z += m * 0.016
+            co.y += m * 0.009
+            co.x -= m * 0.006
         return co
 
     def sk_mouth_side(sign):
         def fn(co):
             lz = co.z - 1.545
-            if co.y < -0.11 and -0.068 < lz < -0.022:
-                m = math.exp(-(((lz + 0.045) / 0.020) ** 2)) * _smoothstep(-0.11, -0.18, co.y)
-                co.x += sign * m * 0.016
+            if co.y < -0.095 and -0.074 < lz < -0.016:
+                m = math.exp(-(((lz + 0.045) / 0.019) ** 2)) * _smoothstep(-0.095, -0.165, co.y)
+                co.x += sign * m * 0.021
+                side_mask = _smoothstep(-0.015, 0.025, sign * co.x)
+                co.z += m * side_mask * 0.008
             return co
         return fn
 
     def sk_kiss_pout(co):
         lz = co.z - 1.545
-        if co.y < -0.14 and -0.062 < lz < -0.024:
-            m = math.exp(-(((lz + 0.045) / 0.016) ** 2)) * _smoothstep(-0.14, -0.19, co.y)
-            co.y -= m * 0.018
-            co.x *= (1.0 - m * 0.25)
+        if co.y < -0.125 and -0.068 < lz < -0.018:
+            m = math.exp(-(((lz + 0.044) / 0.018) ** 2)) * _smoothstep(-0.125, -0.185, co.y)
+            co.y -= m * 0.025
+            co.x *= (1.0 - m * 0.38)
+            lip_delta = lz + 0.040
+            co.z += math.copysign(m * 0.005, lip_delta) * _smoothstep(0.002, 0.016, abs(lip_delta))
+        return co
+
+    def sk_jaw_open(co):
+        lz = co.z - 1.545
+        ax = abs(co.x)
+        seam_lz = -0.035 + 0.012 * ((ax / 0.048) ** 2)
+        if co.y < -0.075 and lz < seam_lz + 0.003:
+            # Stretch dark lip crease inward into an open mouth pocket while dropping lower jaw
+            cavity_m = (
+                math.exp(-(((lz - (seam_lz - 0.004)) / 0.006) ** 2))
+                * _smoothstep(-0.10, -0.155, co.y)
+                * math.exp(-((ax / 0.044) ** 2))
+            )
+            jaw_m = (
+                _smoothstep(seam_lz + 0.002, seam_lz - 0.016, lz)
+                * _smoothstep(-0.075, -0.135, co.y)
+                * math.exp(-((ax / 0.068) ** 2))
+            )
+            co.z -= jaw_m * 0.026
+            co.y += jaw_m * 0.009 + cavity_m * 0.014
         return co
 
     make_key(head, "browRaise", sk_brow_raise)
+    make_key(head, "winkLeft", sk_head_wink_left)
     make_key(head, "smirk", sk_smirk)
     make_key(head, "mouthLeft", sk_mouth_side(1.0))
     make_key(head, "mouthRight", sk_mouth_side(-1.0))
     make_key(head, "kissPout", sk_kiss_pout)
+    make_key(head, "jawOpen", sk_jaw_open)
 
-    # --- EYELIDS: blink, winkLeft (full clip-free spherical closure around cornea) ---
+    # --- EYELIDS: blink, winkLeft, browRaise (full clip-free spherical closure + wide-eyed flash) ---
     eyelids.shape_key_add(name="Basis", from_mix=False)
 
     EYE_X = 0.046
@@ -1513,7 +1671,7 @@ def add_facial_shape_keys(head, eyelids, brows):
     EYE_R = 0.021
     phi_top = math.radians(82.0)
 
-    def sk_lid(only_left=False):
+    def sk_lid(only_left=False, open_flare=False):
         def fn(co):
             side = 1.0 if co.x >= 0.0 else -1.0
             if only_left and side < 0.0:
@@ -1523,7 +1681,6 @@ def add_facial_shape_keys(head, eyelids, brows):
             r = rel.length
             if r < 1e-6:
                 return co
-            # Shell offset preserves inner (0.0232) vs outer solidified (0.0252) thickness cleanly
             shell_extra = max(0.0, r - (EYE_R + 0.0022))
             az = math.atan2(rel.x, max(1e-5, -rel.y))
             phi = math.asin(_clamp(rel.z / r, -1.0, 1.0))
@@ -1533,15 +1690,20 @@ def add_facial_shape_keys(head, eyelids, brows):
             if v_frac <= 1e-4:
                 return co
 
-            # Sweep smoothly from top brow anchor down past lower iris/sclera into lower socket
-            az_norm = min(1.0, abs(az) / math.radians(92.0))
-            phi_closed_rim = math.radians(-58.0 + 14.0 * (az_norm ** 2))
-            phi_new = phi_top + (phi_closed_rim - phi_top) * v_frac
+            if open_flare:
+                # Wide-eyed iris reveal during browRaise
+                phi_open_rim = math.radians(52.0 - 6.0 * inner_bias)
+                phi_new = phi_top + (phi_open_rim - phi_top) * v_frac
+            else:
+                az_norm = min(1.0, abs(az) / math.radians(92.0))
+                phi_closed_rim = math.radians(-58.0 + 14.0 * (az_norm ** 2))
+                phi_new = phi_top + (phi_closed_rim - phi_top) * v_frac
+
             cp = math.cos(phi_new)
             sp = math.sin(phi_new)
             p1 = Vector((r * cp * math.sin(az), -r * cp * math.cos(az), r * sp))
 
-            # Guarantee linear morph chord p(t) clears the eyeball cornea at ALL t in [0, 1]!
+            # Guarantee linear morph chord p(t) clears the eyeball cornea at ALL t in [0, 1]
             min_clear = EYE_R + 0.0014 + shell_extra
             for _ in range(3):
                 seg = p1 - rel
@@ -1552,19 +1714,42 @@ def add_facial_shape_keys(head, eyelids, brows):
                 if d_closest >= min_clear:
                     break
                 push_dir = pt_closest.normalized() if d_closest > 1e-6 else Vector((0.0, -1.0, 0.0))
-                # Shift p1 outward along push_dir enough so chord closest point clears cornea
                 needed = (min_clear - d_closest) / max(t_closest, 0.25)
                 p1 += push_dir * needed
 
             return center + p1
         return fn
 
-    make_key(eyelids, "blink", sk_lid(False))
-    make_key(eyelids, "winkLeft", sk_lid(True))
+    make_key(eyelids, "blink", sk_lid(only_left=False))
+    make_key(eyelids, "winkLeft", sk_lid(only_left=True))
+    make_key(eyelids, "browRaise", sk_lid(only_left=False, open_flare=True))
 
-    # --- BROWS: browRaise ---
+    # --- BROWS: browRaise (clear under chambergo brim) & asymmetric winkLeft ---
     brows.shape_key_add(name="Basis", from_mix=False)
-    make_key(brows, "browRaise", lambda co: Vector((co.x, co.y, co.z + 0.015)))
+    make_key(brows, "browRaise", lambda co: Vector((co.x, co.y - 0.007, co.z + 0.012)))
+    make_key(
+        brows,
+        "winkLeft",
+        lambda co: Vector((
+            co.x,
+            co.y - 0.003 if co.x > 0.0 else co.y,
+            co.z - 0.007 if co.x > 0.0 else co.z + 0.004,
+        )),
+    )
+
+    # --- NOSE: subtle snout tip follow on mouthLeft / mouthRight and kissPout ---
+    nose.shape_key_add(name="Basis", from_mix=False)
+    make_key(nose, "mouthLeft", lambda co: Vector((co.x + 0.008, co.y, co.z + 0.003)))
+    make_key(nose, "mouthRight", lambda co: Vector((co.x - 0.008, co.y, co.z + 0.003)))
+    make_key(nose, "kissPout", lambda co: Vector((co.x, co.y - 0.007, co.z + 0.004)))
+
+    # --- TOOTHPICK: stay anchored at right mouth corner across all mouth expressions ---
+    toothpick.shape_key_add(name="Basis", from_mix=False)
+    make_key(toothpick, "smirk", lambda co: Vector((co.x - 0.005, co.y + 0.007, co.z + 0.013)))
+    make_key(toothpick, "mouthLeft", lambda co: Vector((co.x + 0.019, co.y + 0.002, co.z - 0.002)))
+    make_key(toothpick, "mouthRight", lambda co: Vector((co.x - 0.016, co.y + 0.002, co.z + 0.004)))
+    make_key(toothpick, "kissPout", lambda co: Vector((co.x + 0.010, co.y - 0.016, co.z)))
+    make_key(toothpick, "jawOpen", lambda co: Vector((co.x, co.y + 0.009, co.z - 0.022)))
 
 
 # ============================================================================
@@ -1714,10 +1899,10 @@ def build_actions(arm_ob):
         Supports relaxed card-sharp drumming micro-motion or tight fist clench (Celebrate).
         """
         base_curls = [
-            ("index",  -20.0, -26.0, -18.0,  4.0),
-            ("middle", -26.0, -32.0, -22.0,  1.0),
-            ("ring",   -32.0, -38.0, -26.0, -2.5),
-            ("pinky",  -38.0, -44.0, -30.0, -6.0),
+            ("index",  -14.0, -20.0, -12.0,  4.5),
+            ("middle", -22.0, -28.0, -18.0,  1.5),
+            ("ring",   -30.0, -36.0, -24.0, -2.0),
+            ("pinky",  -38.0, -44.0, -30.0, -5.5),
         ]
         for idx, (fname, r1, r2, r3, splay) in enumerate(base_curls):
             drum = -math.sin(drum_phase - idx * 0.85) * 4.5 * (1.0 - fist)
@@ -1752,10 +1937,10 @@ def build_actions(arm_ob):
         w_hand_r = math.sin(tau - 1.35) + 0.45 * math.sin(2.0 * tau + 0.20)
 
         # Pelvis seated cleanly flush on chair leather cushion (LT-070 & LT-121):
-        # WORLD delta (dx=0, dy=-0.04 forward toward table, dz=-0.245 -> evaluated glute underside Z=0.518m -> x0.83 = 0.430m!)
+        # WORLD delta (dx=0, dy=-0.048 forward toward table, dz=-0.245 -> evaluated glute underside Z=0.518m -> x0.83 = 0.430m!)
         set_world_loc_delta(
             "pelvis",
-            (w_pelvis * 0.004, -0.040 + w_pelvis * 0.003, -0.245 + w_pelvis * 0.004),
+            (w_pelvis * 0.004, -0.048 + w_pelvis * 0.003, -0.245 + w_pelvis * 0.004),
         )
         set_rot("pelvis", w_pelvis * 0.7, w_pelvis * 0.8, 0.0)
 
@@ -1767,39 +1952,36 @@ def build_actions(arm_ob):
         aim_bone_world("foot.L", (0.08, -0.98, -0.14))
         aim_bone_world("foot.R", (-0.08, -0.98, -0.14))
 
-        # Torso & spine breathing cascade (forward card-sharp lean with phase-lagged breath)
-        set_rot("spine.01", 6.2 + w_sp1 * 1.4, w_sp1 * 1.1, w_pelvis * 0.6)
-        set_rot("spine.02", 5.2 + w_sp2 * 1.5, -w_sp2 * 1.0, w_sp1 * 0.7)
-        set_rot("chest",    3.8 + w_chest * 1.6, w_chest * 1.2, -w_sp2 * 0.6)
+        # Torso & spine breathing cascade (predatory forward card-sharp lean into gameplay camera)
+        set_rot("spine.01", 9.8 + w_sp1 * 1.4, w_sp1 * 1.1, w_pelvis * 0.6)
+        set_rot("spine.02", 8.8 + w_sp2 * 1.5, -w_sp2 * 1.0, w_sp1 * 0.7)
+        set_rot("chest",    6.2 + w_chest * 1.6, w_chest * 1.2, -w_sp2 * 0.6)
 
         # Clavicles gently ride the chest breath (slightly asymmetric)
         set_rot("clavicle.L", w_clav * 1.4, w_clav * 0.8, -w_clav * 1.6)
         set_rot("clavicle.R", w_clav * 1.1, -w_clav * 0.9, w_clav * 1.3)
 
-        # Neck & Head: alert card-sharp micro-shifts (glances from cards to opponent)
-        set_rot("neck", -2.2 - w_neck * 1.2, w_neck * 1.6, w_neck * 0.8)
-        set_rot("head", -7.8 - w_head_p * 2.0, w_head_y * 3.8, w_head_y * 1.5)
+        # Neck & Head: alert card-sharp micro-shifts (chin & smirk framed cleanly above lowered fan)
+        set_rot("neck", -4.5 - w_neck * 1.2, w_neck * 1.6, w_neck * 0.8)
+        set_rot("head", -11.5 - w_head_p * 2.0, w_head_y * 3.8, w_head_y * 1.5)
         # Subtle hat follow-through and sly toothpick jaw micro-motion
         set_rot("hat", math.sin(tau - 0.9) * 1.0, math.sin(tau + 0.2) * 1.2, 0.0)
         set_rot("jaw", 0.8 + math.sin(2.0 * tau - 0.5) * 1.2, math.sin(tau + 0.3) * 0.9, 0.0)
 
-        # LEFT ARM: authentic 3-card fan pinch cradle in front of left-center chest!
-        # Smooth anatomical wrist line (~22 deg flex) + gentle vertical breath lift & card-peek tilt sway!
+        # LEFT ARM: lowered 3-card fan pinch cradle below the top HUD pill (~7-9cm lower, revealing chin & smirk!)
         aim_bone_world(
             "upper_arm.L",
-            (0.28 + w_arm_l * 0.015, -0.52 - w_arm_l * 0.02, -0.81 + w_arm_l * 0.022),
+            (0.26 + w_arm_l * 0.015, -0.44 - w_arm_l * 0.02, -0.86 + w_arm_l * 0.020),
         )
         aim_bone_world_with_up(
             "forearm.L",
-            (-0.52 + w_arm_l * 0.02, -0.70 - w_arm_l * 0.015, 0.49 + w_arm_l * 0.032),
+            (-0.48 + w_arm_l * 0.02, -0.82 - w_arm_l * 0.015, 0.31 + w_arm_l * 0.028),
             (0.50, -0.78, 0.37),
         )
-        # Hand palm (-Z) faces inward-up toward Don Renzo's face/chest:
-        # Dorsal (+Z) faces opponent (-Y, slightly +X, slightly -Z)
-        # Wrist->knuckles (+Y) angles smoothly inward-up (-X, -Y, +Z) with zero wrist kink
+        # Hand palm (-Z) faces inward-up toward Don Renzo's chest; dorsal (+Z) faces opponent
         aim_bone_world_with_up(
             "hand.L",
-            (-0.56 + w_hand_l * 0.03, -0.44 - w_hand_l * 0.02, 0.70 + w_hand_l * 0.035),
+            (-0.56 + w_hand_l * 0.03, -0.58 - w_hand_l * 0.02, 0.59 + w_hand_l * 0.030),
             (0.26 + w_hand_l * 0.03, -0.92, -0.28 + w_hand_l * 0.025),
         )
         pose_left_card_grip(
@@ -1807,19 +1989,19 @@ def build_actions(arm_ob):
             thumb_shift=math.sin(2.0 * tau - 0.6),
         )
 
-        # RIGHT ARM: relaxed card-sharp posture near table edge with subtle restless shift & finger micro-motion
+        # RIGHT ARM: poised ON TOP of the mahogany table rim (Z_blender >= 0.802m, zero rim clipping)
         aim_bone_world(
             "upper_arm.R",
-            (-0.30 - w_arm_r * 0.018, -0.52 - w_arm_r * 0.022, -0.80 + w_arm_r * 0.015),
+            (-0.32 - w_arm_r * 0.016, -0.56 - w_arm_r * 0.018, -0.76 + w_arm_r * 0.015),
         )
         aim_bone_world_with_up(
             "forearm.R",
-            (0.20 + w_arm_r * 0.022, -0.96, -0.17 + w_arm_r * 0.025),
+            (0.20 + w_arm_r * 0.022, -0.98, 0.06 + w_arm_r * 0.018),
             (-0.35, -0.18, 0.92),
         )
         aim_bone_world_with_up(
             "hand.R",
-            (0.16 + w_hand_r * 0.03, -0.97, -0.15 + w_hand_r * 0.04),
+            (0.16 + w_hand_r * 0.03, -0.99, 0.02 + w_hand_r * 0.022),
             (-0.22 - w_hand_r * 0.05, -0.16, 0.96),
         )
         pose_right_relaxed_hand(
@@ -2243,7 +2425,13 @@ def build_don_renzo_v4(save_blend=None):
             add_uv_projection(ob, scale=5.0)
 
     # Add facial shape keys BEFORE armature bind (correct modifier order!)
-    add_facial_shape_keys(head, face_objs["eyelids"], face_objs["brows"])
+    add_facial_shape_keys(
+        head,
+        face_objs["eyelids"],
+        face_objs["brows"],
+        face_objs["nose"],
+        face_objs["toothpick"],
+    )
 
     # Build clean 62-bone game skeleton
     arm_ob = build_armature(char_col)
@@ -2304,5 +2492,10 @@ def build_don_renzo_v4(save_blend=None):
 
 
 if __name__ == "__main__":
+    import sys
     out = r"c:\Users\bauti\Desktop\PROYECTOS\truco3d\assets-src\blender\el_zorro_v4_wip.blend"
+    if "--" in sys.argv:
+        extra = sys.argv[sys.argv.index("--") + 1:]
+        if "--out" in extra:
+            out = extra[extra.index("--out") + 1]
     print(build_don_renzo_v4(save_blend=out))

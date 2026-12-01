@@ -78,4 +78,20 @@ describe("LT103 spectator transport recovery", () => {
     expect(useGameStore.getState().lastError).toContain("no encontrada");
   }, 10000);
 
+  it("renders only validated public visual state and ignores legacy private hints", async () => {
+    const room=server.roomManager.createRoom({mode:"2V2",targetScore:15});
+    for(let index=0;index<4;index++) room.addPlayer(`visual-p${index}`,`P${index}`,`visual-s${index}`,`visual-t${index}`);
+    room.startGame();
+    await client.joinAsSpectator(room.roomId,"Visual observer");
+    await vi.waitFor(()=>expect(useGameStore.getState().gameState?.roomId).toBe(room.roomId));
+    const gesture={eventId:globalThis.crypto.randomUUID(),roomId:room.roomId,matchGeneration:0,roundNumber:1,actorPlayerId:"visual-p0",gesture:"WINK",issuedAt:Date.now(),durationMs:1800};
+    server.io.to(room.roomId).emit("teammate_signal",{senderPlayerId:"visual-p0",senderDisplayName:"P0",signal:"WINK",timestamp:Date.now()});
+    server.io.to(room.roomId).emit("signal_gesture",gesture);
+    await vi.waitFor(()=>expect(useGameStore.getState().signalGestures["visual-p0"]).toEqual(gesture));
+    expect(useGameStore.getState().activeTeammateSignal).toBeNull();
+    await vi.waitFor(()=>expect(useGameStore.getState().signalGestures).toEqual({}),{timeout:3000});
+    expect(useGameStore.getState().gameState?.myHand).toEqual([]);
+    room.dispose();
+  });
+
 });

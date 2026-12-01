@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { SpectatorSeats } from "./spectator-seats.js";
 import {
   BotSkillProfile,
+  SignalGestureEvent,
   buildSpectatorView,
   Card,
   GameCommand,
@@ -83,6 +85,7 @@ export class GameRoom {
   private readonly botSignalRetryTimers = new Map<PlayerId, NodeJS.Timeout>();
   private readonly botSignals = new Map<PlayerId, TeammateSignalEvent>();
   private readonly botSignalRecipients = new Map<PlayerId, string>();
+  private readonly pendingSignalGestures = new Map<PlayerId,SignalGestureEvent>();
   private readonly signalTimestamps: Map<PlayerId, number> = new Map();
   private readonly emoteTimestamps: Map<PlayerId, number> = new Map();
   private roundAdvanceTimer: NodeJS.Timeout | null = null;
@@ -253,7 +256,7 @@ export class GameRoom {
     senderPlayerId: PlayerId,
     signal: SignalType
   ): { teammateSocketId: string; event: TeammateSignalEvent } {
-    if (this.status !== "PLAYING" || this.engine?.getState().phase !== "PLAYING_HAND") {
+    if (this.isDisposed || this.status !== "PLAYING" || this.engine?.getState().phase !== "PLAYING_HAND") {
       throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Match is not in active play");
     }
 
@@ -285,7 +288,15 @@ export class GameRoom {
     this.signalTimestamps.set(senderPlayerId, now);
     const event: TeammateSignalEvent = { senderPlayerId: sender.id, senderDisplayName: sender.displayName, signal, timestamp: now };
     this.botPlayers.find(bot => bot.id === teammate.id)?.receiveTeammateSignal(event);
+    const state=this.engine!.getState();
+    this.pendingSignalGestures.set(sender.id,{eventId:randomUUID(),roomId:this.roomId,matchGeneration:this.matchGeneration,roundNumber:state.roundNumber,actorPlayerId:sender.id,gesture:signal,issuedAt:now,durationMs:1800});
     return { teammateSocketId: teammate.socketId, event };
+  }
+
+  public drainSignalGestures(): SignalGestureEvent[] {
+    const state=this.engine?.getState();const gestures=[...this.pendingSignalGestures.values()];this.pendingSignalGestures.clear();
+    if(this.isDisposed || this.status!=="PLAYING" || state?.phase!=="PLAYING_HAND")return [];
+    return gestures.filter(event=>event.matchGeneration===this.matchGeneration && event.roundNumber===state.roundNumber && Date.now()-event.issuedAt<event.durationMs);
   }
 
   public collectBotSignals(onDeferredDelivery?: (delivery: BotSignalDelivery) => void): BotSignalDelivery[] {
@@ -304,7 +315,7 @@ export class GameRoom {
     const deliveries: { teammateSocketId: string; event: TeammateSignalEvent }[] = [];
     for (const bot of this.botPlayers) {
       const self = this.players.find(player => player.id === bot.id);
-      const teammate = this.players.find(player => player.teamId === self?.teamId && player.id !== bot.id && player.connected && !this.botPlayers.some(candidate => candidate.id === player.id));
+      const teammate = this.players.find(player => player.teamId === self?.teamId && player.id !== bot.id && player.connected );
       if (!teammate) continue;
       const recipientKey = bot.id;
       if (this.botSignalRecipients.get(recipientKey) === teammate.socketId) continue;
@@ -410,6 +421,7 @@ export class GameRoom {
   public dispose(): void {
     this.isDisposed = true;
     this.invitedSpectatorSeats.clear();
+    this.pendingSignalGestures.clear();
     this.clearTimers();
     this.bluffMemory.clear();
     this.botSignalPlans.clear(); this.botSignals.clear(); this.botSignalRecipients.clear();

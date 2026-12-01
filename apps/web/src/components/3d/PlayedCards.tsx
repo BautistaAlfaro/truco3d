@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useGameStore } from "../../store/game-store";
 import { cardReleaseHints, sampleCardThrow } from "./card-kinematics";
 import { getTrucoRank, PlayerPublicDto, TrickCard, TrickResult } from "@liars-truco/shared";
 import { Card3D } from "./Card3D";
+import { localCardThrowState } from "./LocalPlayerHand";
+import { playedCardRestX } from "./played-card-layout";
 import { PLAY_SECTOR_TRANSFORMS } from "./PlayZone";
 
 interface PlayedCardsProps {
@@ -67,6 +69,16 @@ const AnimatedTrickCard: React.FC<AnimatedTrickCardProps> = ({
 
   useFrame((_, delta) => {
     if (!groupRef.current) return;
+    if (
+      releaseKey &&
+      localCardThrowState.active &&
+      localCardThrowState.cardId === trickCard.card.id &&
+      performance.now() < localCardThrowState.releaseAt
+    ) {
+      groupRef.current.visible = false;
+      return;
+    }
+    groupRef.current.visible = true;
     age.current += Math.max(0, delta);
     sampleCardThrow(sample.current, age.current, launch, targetPos, spin, strong, reduceEffects);
     const pose = sample.current;
@@ -128,6 +140,8 @@ export const PlayedCards: React.FC<PlayedCardsProps> = ({
   localPlayerId,
   players
 }) => {
+  const { size } = useThree();
+  const aspect = size.height > 0 ? size.width / size.height : 16 / 9;
   const roomId = useGameStore(state => state.roomId);
   const roundNumber = useGameStore(state => state.gameState?.roundNumber ?? 0);
   const localPlayer = players.find((p) => p.id === localPlayerId);
@@ -179,7 +193,7 @@ export const PlayedCards: React.FC<PlayedCardsProps> = ({
         trickCard: tc,
         originPos: origin,
         targetPos: [
-          sector.pos[0] + slotIndex * dx,
+          playedCardRestX(sectorKey, sector.pos[0], aspect) + slotIndex * dx,
           0.003 + slotIndex * 0.0045,
           sector.pos[2] + slotIndex * dz
         ],
@@ -202,7 +216,7 @@ export const PlayedCards: React.FC<PlayedCardsProps> = ({
     });
 
     return items;
-  }, [tricks, currentTrickCards, getSectorForPlayer]);
+  }, [tricks, currentTrickCards, getSectorForPlayer, aspect]);
 
   return (
     <group name="PlayedCardsRoot">

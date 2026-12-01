@@ -11,12 +11,8 @@ vi.mock("../../store/game-store", () => ({ useGameStore: (selector: (value: type
 vi.mock("../../presentation/AudioManager", () => ({ audioManager: { playSignalReceived: vi.fn() } }));
 beforeEach(() => { state.playerId = "me"; });
 describe("accessible private teammate signal", () => {
-  it("shows a readable text-only high-contrast cue without motion when effects are reduced", () => {
-    const html = renderToStaticMarkup(<TeammateSignalNotification />);
-    expect(html).toContain('role="status"');
-    expect(html).toContain("bg-black"); expect(html).toContain("text-white");
-    expect(html).toContain("1 de Espada / Basto");
-    expect(html).not.toContain("transition-opacity");
+  it("does not decode an ally signal into offscreen text, status or audio", () => {
+    expect(renderToStaticMarkup(<TeammateSignalNotification />)).toBe("");
   });
   it("never renders for spectators or opponents", () => {
     state.playerId = "spectator"; expect(renderToStaticMarkup(<TeammateSignalNotification />)).toBe("");

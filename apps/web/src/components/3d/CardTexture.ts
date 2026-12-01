@@ -769,6 +769,25 @@ function drawMemeCardArtwork(
   ctx.restore();
 }
 
+/**
+ * Adds a crisp die-cut card border bevel and warm paper-edge toning aligned with Card3D's
+ * 5.6mm rounded corner geometry so procedural and SVG Spanish faces read as real card stock.
+ */
+function applyDieCutCardFinish(ctx: CanvasRenderingContext2D): void {
+  ctx.save();
+  // Subtle rounded inner bevel hairline matching the 5.6mm die-cut margin
+  ctx.strokeStyle = "rgba(92, 68, 38, 0.24)";
+  ctx.lineWidth = 3;
+  roundRectPath(ctx, 8, 8, CARD_W - 16, CARD_H - 16, 32);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255, 249, 236, 0.42)";
+  ctx.lineWidth = 1.5;
+  roundRectPath(ctx, 11, 11, CARD_W - 22, CARD_H - 22, 30);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawCardFrontCanvas(card: Card, highContrast: boolean): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = CARD_W;
@@ -899,6 +918,7 @@ function drawCardFrontCanvas(card: Card, highContrast: boolean): HTMLCanvasEleme
     }
   }
 
+  applyDieCutCardFinish(ctx);
   return canvas;
 }
 
@@ -974,6 +994,7 @@ function drawCardBackCanvas(): HTMLCanvasElement {
   ctx.arc(CARD_W / 2, CARD_H / 2, 14, 0, Math.PI * 2);
   ctx.fill();
 
+  applyDieCutCardFinish(ctx);
   return canvas;
 }
 
@@ -998,6 +1019,7 @@ function loadSvgOntoTexture(
     ctx.fillStyle = "#f7f1e3";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    applyDieCutCardFinish(ctx);
     texture.needsUpdate = true;
   };
   img.src = svgUrl;

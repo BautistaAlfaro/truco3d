@@ -65,13 +65,16 @@ describe("Bot Match Simulation", () => {
     const createRes: any = await new Promise((resolve) => {
       socket.emit(
         "create_room_with_bot",
-        { displayName: "Gaucho Humano", targetScore: 15 },
+        // This test requires a card turn; high-tier Falta can legally end the match before any card.
+        { displayName: "Gaucho Humano", targetScore: 15, botTier: "ASTUTO" },
         (res: any) => resolve(res)
       );
     });
 
     expect(createRes.success).toBe(true);
     expect(createRes.roomId).toBeDefined();
+    expect(createRes.botProfiles).toHaveLength(1);
+    expect(createRes.botProfiles[0].tier).toBe("ASTUTO");
 
     // Wait for bot to play its turn
     await botTurnPromise;

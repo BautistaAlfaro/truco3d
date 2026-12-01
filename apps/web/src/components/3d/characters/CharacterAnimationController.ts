@@ -88,6 +88,189 @@ const smootherstep = (edge0: number, edge1: number, x: number): number => {
   return t * t * t * (t * (t * 6 - 15) + 10);
 };
 
+export const createEmptyAdditivePose = (): AdditiveEmotePose => ({
+  headPitch: 0,
+  headYaw: 0,
+  chestPitch: 0,
+  leftArmX: 0,
+  leftForearmY: 0,
+  leftHandPitch: 0,
+  rightArmX: 0,
+  rightArmZ: 0,
+  rightForearmX: 0,
+  rightHandPitch: 0
+});
+
+const resetAdditivePose = (pose: AdditiveEmotePose): void => {
+  pose.headPitch = 0;
+  pose.headYaw = 0;
+  pose.chestPitch = 0;
+  pose.leftArmX = 0;
+  pose.leftForearmY = 0;
+  pose.leftHandPitch = 0;
+  pose.rightArmX = 0;
+  pose.rightArmZ = 0;
+  pose.rightForearmX = 0;
+  pose.rightHandPitch = 0;
+};
+
+const copyAdditivePose = (dst: AdditiveEmotePose, src: Readonly<AdditiveEmotePose>): void => {
+  dst.headPitch = src.headPitch;
+  dst.headYaw = src.headYaw;
+  dst.chestPitch = src.chestPitch;
+  dst.leftArmX = src.leftArmX;
+  dst.leftForearmY = src.leftForearmY;
+  dst.leftHandPitch = src.leftHandPitch;
+  dst.rightArmX = src.rightArmX;
+  dst.rightArmZ = src.rightArmZ;
+  dst.rightForearmX = src.rightForearmX;
+  dst.rightHandPitch = src.rightHandPitch;
+};
+
+const addScaledAdditivePose = (
+  dst: AdditiveEmotePose,
+  src: Readonly<AdditiveEmotePose>,
+  scale: number
+): void => {
+  if (scale === 0) return;
+  dst.headPitch += src.headPitch * scale;
+  dst.headYaw += src.headYaw * scale;
+  dst.chestPitch += src.chestPitch * scale;
+  dst.leftArmX += src.leftArmX * scale;
+  dst.leftForearmY += src.leftForearmY * scale;
+  dst.leftHandPitch += src.leftHandPitch * scale;
+  dst.rightArmX += src.rightArmX * scale;
+  dst.rightArmZ += src.rightArmZ * scale;
+  dst.rightForearmX += src.rightForearmX * scale;
+  dst.rightHandPitch += src.rightHandPitch * scale;
+};
+
+/** Frame-rate independent exponential smoothing across all additive bone channels. */
+export const dampAdditivePose = (
+  current: AdditiveEmotePose,
+  target: Readonly<AdditiveEmotePose>,
+  scale: number,
+  alpha: number
+): void => {
+  current.headPitch = THREE.MathUtils.lerp(current.headPitch, target.headPitch * scale, alpha);
+  current.headYaw = THREE.MathUtils.lerp(current.headYaw, target.headYaw * scale, alpha);
+  current.chestPitch = THREE.MathUtils.lerp(current.chestPitch, target.chestPitch * scale, alpha);
+  current.leftArmX = THREE.MathUtils.lerp(current.leftArmX, target.leftArmX * scale, alpha);
+  current.leftForearmY = THREE.MathUtils.lerp(current.leftForearmY, target.leftForearmY * scale, alpha);
+  current.leftHandPitch = THREE.MathUtils.lerp(current.leftHandPitch, target.leftHandPitch * scale, alpha);
+  current.rightArmX = THREE.MathUtils.lerp(current.rightArmX, target.rightArmX * scale, alpha);
+  current.rightArmZ = THREE.MathUtils.lerp(current.rightArmZ, target.rightArmZ * scale, alpha);
+  current.rightForearmX = THREE.MathUtils.lerp(current.rightForearmX, target.rightForearmX * scale, alpha);
+  current.rightHandPitch = THREE.MathUtils.lerp(current.rightHandPitch, target.rightHandPitch * scale, alpha);
+};
+
+export const normalizeBoneName = (name: string): string =>
+  name.toLowerCase().replace(/[._\-\s]/g, "");
+
+/**
+ * Shifts AnimationClip keyframe timestamps so the earliest keyframe starts at t=0.0s.
+ * Blender exports starting at Frame 1 (t=0.0417s) otherwise repeat values identically during
+ * [0, 0.0417s] on loop wrap, causing Three.js PropertyMixer to skip writing bone quaternions.
+ */
+export const normalizeClipStartZero = (clip: THREE.AnimationClip): THREE.AnimationClip => {
+  let minStart = Infinity;
+  for (let i = 0; i < clip.tracks.length; i++) {
+    const times = clip.tracks[i].times;
+    if (times && times.length > 0 && times[0] < minStart) {
+      minStart = times[0];
+    }
+  }
+  if (!Number.isFinite(minStart) || minStart <= 0.0001) {
+    return clip;
+  }
+
+  const cloned = clip.clone();
+  for (let i = 0; i < cloned.tracks.length; i++) {
+    const times = cloned.tracks[i].times;
+    for (let j = 0; j < times.length; j++) {
+      times[j] = Math.max(0, times[j] - minStart);
+    }
+  }
+  cloned.resetDuration();
+  return cloned;
+};
+
+export interface OneShotSlotState {
+  elapsed: number;
+  duration: number;
+  fadeInSec: number;
+  fadeOutSec: number;
+  aborting: boolean;
+  abortElapsed: number;
+  abortDuration: number;
+  abortStartWeight: number;
+  weight: number;
+  done: boolean;
+}
+
+export interface OneShotStepResult {
+  idleWeight: number;
+  totalOneShotWeight: number;
+}
+
+/**
+ * Advances active one-shot AnimationAction weight envelopes using smooth C2 ramps
+ * and writes the complementary Sitting base weight into `out` so idleWeight + sum(slotWeights) === 1.0
+ * on every single frame (zero allocations, mathematically preventing bind-pose pops).
+ */
+export const stepOneShotSlotEnvelopes = (
+  slots: OneShotSlotState[],
+  dt: number,
+  out: OneShotStepResult
+): OneShotStepResult => {
+  let totalWeight = 0;
+
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    if (slot.done) {
+      slot.weight = 0;
+      continue;
+    }
+
+    if (slot.aborting) {
+      slot.abortElapsed += dt;
+      const k =
+        slot.abortDuration > 0 ? smootherstep(0, 1, slot.abortElapsed / slot.abortDuration) : 1;
+      slot.weight = Math.max(0, slot.abortStartWeight * (1 - k));
+      if (slot.abortElapsed >= slot.abortDuration || slot.weight <= 0.0005) {
+        slot.weight = 0;
+        slot.done = true;
+      }
+    } else {
+      const rem = Math.max(0, slot.duration - slot.elapsed);
+      if (rem <= 0.0005) {
+        slot.weight = 0;
+        slot.done = true;
+      } else {
+        const fadeIn =
+          slot.fadeInSec > 0 ? smootherstep(0, slot.fadeInSec, slot.elapsed) : 1;
+        const fadeOut =
+          slot.fadeOutSec > 0 ? smootherstep(0, slot.fadeOutSec, rem) : 1;
+        slot.weight = clamp01(fadeIn * fadeOut);
+      }
+    }
+
+    totalWeight += slot.weight;
+  }
+
+  if (totalWeight > 1) {
+    const inv = 1 / totalWeight;
+    for (let i = 0; i < slots.length; i++) {
+      slots[i].weight *= inv;
+    }
+    totalWeight = 1;
+  }
+
+  out.idleWeight = Math.max(0, 1 - totalWeight);
+  out.totalOneShotWeight = totalWeight;
+  return out;
+};
+
 /** Smooth C2 attack -> sustain -> release envelope in [0, 1]. */
 const bellEnvelope = (progress: number, attackEnd: number, releaseStart: number): number => {
   if (progress <= 0 || progress >= 1) return 0;
@@ -124,18 +307,55 @@ export class CharacterAnimationController {
   private transientDuration: number = 0;
   private lastUpdateTime: number = 0;
 
+  // Snapshot buffers for C2 interruption cross-blending (zero per-frame heap allocations)
+  private readonly lastTransientDelta: AdditiveEmotePose = createEmptyAdditivePose();
+  private readonly blendFromDelta: AdditiveEmotePose = createEmptyAdditivePose();
+  private readonly evalDeltaScratch: AdditiveEmotePose = createEmptyAdditivePose();
+  private blendStartTime: number = 0;
+  private blendDurationMs: number = 280;
+  private lastTransientStrength: number = 0;
+  private blendFromStrength: number = 0;
+
   // Procedural Look-At Overrides (e.g. Card landing on table, Turn shift, Truco shout)
   private proceduralLookTarget: { yaw: number; pitch: number } | null = null;
   private proceduralLookExpiry: number = 0;
 
-  public triggerState(state: CharacterMotionState, durationMs: number = 700): void {
+  public triggerState(
+    state: CharacterMotionState,
+    durationMs: number = 700,
+    now: number = performance.now()
+  ): void {
+    if (this.lastTransientStrength > 0.001) {
+      copyAdditivePose(this.blendFromDelta, this.lastTransientDelta);
+      this.blendFromStrength = this.lastTransientStrength;
+      this.blendStartTime = now;
+      this.blendDurationMs = 280;
+    }
     this.currentState = state;
-    this.stateStartTime = performance.now();
+    this.stateStartTime = now;
     this.transientDuration = durationMs;
   }
 
-  public hasActiveTransient(): boolean {
-    return this.transientDuration > 0 && performance.now() - this.stateStartTime < this.transientDuration;
+  /**
+   * Smoothly decays any active procedural transient pose back to baseline (used when an
+   * embedded AnimationClip takes over so arm poses melt rather than teleporting on frame 0).
+   */
+  public fadeOutTransient(
+    durationMs: number = 280,
+    now: number = performance.now()
+  ): void {
+    if (this.hasActiveTransient(now) || this.lastTransientStrength > 0.001) {
+      copyAdditivePose(this.blendFromDelta, this.lastTransientDelta);
+      this.blendFromStrength = Math.max(this.blendFromStrength, this.lastTransientStrength);
+      this.blendStartTime = now;
+      this.blendDurationMs = Math.max(120, durationMs);
+    }
+    this.transientDuration = 0;
+    this.currentState = CharacterMotionState.SIT_IDLE_HOLDING_CARDS;
+  }
+
+  public hasActiveTransient(now: number = performance.now()): boolean {
+    return this.transientDuration > 0 && now - this.stateStartTime < this.transientDuration;
   }
 
   public getActiveMotionState(now: number = performance.now()): CharacterMotionState {
@@ -157,22 +377,47 @@ export class CharacterAnimationController {
   /**
    * Computes continuous living idle micro-motion plus smooth additive bone offsets
    * over an embedded Sitting AnimationClip (applied via quaternion multiply in GLBCharacterLoader).
-   * Returns true when an active transient gameplay/emote pose is layered on top of idle.
+   * Returns true when an active or cross-fading transient gameplay/emote pose is layered on top of idle.
    */
   public populateEmbeddedAdditivePose(
     pt: number,
     out: AdditiveEmotePose,
-    cardCount: number = 3
+    cardCount: number = 3,
+    now: number = performance.now()
   ): boolean {
-    const now = performance.now();
     const elapsed = now - this.stateStartTime;
-    const hasTransient =
+    const hasActive =
       this.transientDuration > 0 && elapsed >= 0 && elapsed < this.transientDuration;
-    const progress = hasTransient ? clamp01(elapsed / this.transientDuration) : 0;
+    const progress = hasActive ? clamp01(elapsed / this.transientDuration) : 0;
 
-    // 1. Continuous living idle micro-motion (desynchronized multi-harmonic organics)
-    // Attenuate slightly during strong transient gestures so poses stay crisp.
-    const idleScale = hasTransient ? 0.35 : 1.0;
+    resetAdditivePose(this.evalDeltaScratch);
+    const activeActivity = hasActive
+      ? this.evaluateTransientDelta(this.currentState, progress, pt, this.evalDeltaScratch)
+      : 0;
+
+    const blendElapsed = now - this.blendStartTime;
+    const carryFactor =
+      this.blendFromStrength > 0.001 &&
+      this.blendDurationMs > 0 &&
+      blendElapsed >= 0 &&
+      blendElapsed < this.blendDurationMs
+        ? 1 - smootherstep(0, 1, blendElapsed / this.blendDurationMs)
+        : 0;
+
+    if (carryFactor === 0) {
+      this.blendFromStrength = 0;
+    } else {
+      addScaledAdditivePose(this.evalDeltaScratch, this.blendFromDelta, carryFactor);
+    }
+
+    const combinedActivity = clamp01(
+      Math.max(activeActivity, carryFactor * this.blendFromStrength)
+    );
+    copyAdditivePose(this.lastTransientDelta, this.evalDeltaScratch);
+    this.lastTransientStrength = combinedActivity;
+
+    // 1. Continuous living idle micro-motion (smoothly attenuated by transient activity — never binary)
+    const idleScale = 1.0 - 0.65 * combinedActivity;
     const cardScale = cardCount > 0 ? 1.0 : 0.45;
 
     // Natural chest/head breathing phase-offset from Sitting clip to break loop predictability
@@ -212,10 +457,17 @@ export class CharacterAnimationController {
     out.rightForearmX = rightForearmIdle;
     out.rightHandPitch = rightHandIdle;
 
-    if (!hasTransient) return false;
+    addScaledAdditivePose(out, this.lastTransientDelta, 1);
+    return hasActive || carryFactor > 0.01;
+  }
 
-    // 2. Smooth gameplay & emote additive envelopes layered over living idle
-    switch (this.currentState) {
+  private evaluateTransientDelta(
+    state: CharacterMotionState,
+    progress: number,
+    pt: number,
+    out: AdditiveEmotePose
+  ): number {
+    switch (state) {
       case CharacterMotionState.THINKING_CHIN: {
         const env = bellEnvelope(progress, 0.24, 0.72);
         const stroke = Math.sin(pt * 4.4) * 0.035 * env;
@@ -229,7 +481,7 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.24 * env;
         out.rightForearmX += 0.46 * env + stroke * 0.6;
         out.rightHandPitch += 0.12 * env + stroke;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.CALL_TRUCO_CHALLENGE: {
@@ -246,7 +498,7 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.14 * strike;
         out.rightForearmX += 0.24 * wind - 0.14 * strike;
         out.rightHandPitch += 0.18 * wind - 0.16 * strike;
-        return true;
+        return clamp01(Math.max(bell, Math.abs(strike), wind));
       }
 
       case CharacterMotionState.CALL_RETRUCO_INTENSE: {
@@ -264,7 +516,7 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.18 * strike;
         out.rightForearmX += 0.30 * wind - 0.22 * strike;
         out.rightHandPitch += 0.24 * wind - 0.26 * strike;
-        return true;
+        return clamp01(Math.max(bell, Math.abs(strike), wind));
       }
 
       case CharacterMotionState.CALL_ENVIDO_CASUAL: {
@@ -279,7 +531,7 @@ export class CharacterAnimationController {
         out.rightArmZ += 0.22 * env;
         out.rightForearmX += 0.18 * env;
         out.rightHandPitch += 0.22 * env;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.CALL_NO_QUIERO: {
@@ -295,7 +547,7 @@ export class CharacterAnimationController {
         out.rightArmZ += 0.16 * env + wave * 0.12;
         out.rightForearmX += 0.22 * env;
         out.rightHandPitch += 0.16 * env + Math.cos(progress * Math.PI * 4.0) * 0.14 * env;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.PLAY_CARD_FORWARD: {
@@ -311,7 +563,7 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.16 * strike;
         out.rightForearmX += 0.24 * wind - 0.18 * strike;
         out.rightHandPitch += 0.24 * wind - 0.28 * strike;
-        return true;
+        return clamp01(Math.max(bell, Math.abs(strike), wind));
       }
 
       case CharacterMotionState.PLAY_CARD_SLAM: {
@@ -326,7 +578,7 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.14 * slam;
         out.rightForearmX += 0.52 * wind - 0.34 * slam;
         out.rightHandPitch += 0.30 * wind - 0.36 * slam;
-        return true;
+        return clamp01(Math.max(Math.abs(slam), wind));
       }
 
       case CharacterMotionState.REORGANIZE_FAN: {
@@ -342,7 +594,7 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.30 * env;
         out.rightForearmX += 0.30 * env;
         out.rightHandPitch += Math.sin(pt * 9.2) * 0.12 * env;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.LOOK_OWN_CARDS: {
@@ -355,7 +607,7 @@ export class CharacterAnimationController {
         out.leftHandPitch += -0.14 * env;
         out.rightArmX += 0.06 * env;
         out.rightHandPitch += 0.05 * env;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.DISCARD_FOLD: {
@@ -369,7 +621,7 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.14 * env;
         out.rightForearmX += -0.18 * env;
         out.rightHandPitch += -0.18 * env;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.WIN_CELEBRATE: {
@@ -381,7 +633,7 @@ export class CharacterAnimationController {
         out.rightArmZ += 0.10 * env;
         out.rightForearmX += 0.44 * env;
         out.rightHandPitch += 0.16 * env;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.LOSE_DISAPPOINT: {
@@ -394,7 +646,7 @@ export class CharacterAnimationController {
         out.rightArmX += -0.08 * env;
         out.rightForearmX += -0.12 * env;
         out.rightHandPitch += -0.10 * env;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.EMOTE_LAUGH: {
@@ -409,7 +661,7 @@ export class CharacterAnimationController {
         out.rightArmZ += 0.08 * env;
         out.rightForearmX += (0.30 + chuckle * 0.08) * env;
         out.rightHandPitch += 0.12 * env;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.EMOTE_TABLE_SLAM: {
@@ -423,7 +675,7 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.10 * slam;
         out.rightForearmX += 0.50 * wind - 0.34 * slam;
         out.rightHandPitch += 0.26 * wind - 0.34 * slam;
-        return true;
+        return clamp01(Math.max(Math.abs(slam), wind));
       }
 
       case CharacterMotionState.EMOTE_IRONIC_APPLAUSE: {
@@ -438,7 +690,7 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.28 * env + clap * 0.14;
         out.rightForearmX += 0.36 * env;
         out.rightHandPitch += clap * 0.16;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.EMOTE_RAISE_GLASS: {
@@ -451,7 +703,7 @@ export class CharacterAnimationController {
         out.rightArmZ += 0.12 * env;
         out.rightForearmX += 0.42 * env;
         out.rightHandPitch += 0.18 * env;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.EMOTE_TIP_HAT: {
@@ -463,7 +715,7 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.10 * env;
         out.rightForearmX += 0.56 * env;
         out.rightHandPitch += -0.16 * env;
-        return true;
+        return env;
       }
 
       case CharacterMotionState.EMOTE_POINT_RIVAL: {
@@ -476,11 +728,11 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.14 * env;
         out.rightForearmX += -0.14 * env;
         out.rightHandPitch += -0.08 * env + jab * 1.4;
-        return true;
+        return env;
       }
 
       default:
-        return false;
+        return 0;
     }
   }
 

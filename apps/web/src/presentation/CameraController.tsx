@@ -1,4 +1,5 @@
 "use client";
+import { cameraPolicy, firstPersonLookHeight, ordinaryObserverPose } from "./camera-policy";
 import { spectatorSeatPose } from "./spectator-seat-pose";
 
 import { shouldIgnoreGameShortcut } from "../lib/game-shortcuts";
@@ -49,7 +50,7 @@ export const POV_PRESETS: Record<number, PovPreset> = {
     shortName: "Jugador",
     description: "Primera persona frente a la mesa; laterales fuera del encuadre base.",
     baseCam: [0, 0.50, 1.00],
-    baseLook: [0, -0.02, -0.44],
+    baseLook: [0, 0.08, -0.44],
     fov: 48
   },
   2: {
@@ -82,8 +83,21 @@ export const CameraController: React.FC = () => {
   const setCurrentScreen = useGameStore((s) => s.setCurrentScreen);
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
+  const spectatorSession = useGameStore(state => state.spectatorSession);
   const invitedSeat = useGameStore(state => state.spectatorSession?.seat);
   const fixedSpectatorPose = useMemo(() => invitedSeat ? spectatorSeatPose(invitedSeat, gameState?.config.mode ?? "2V2") : null, [invitedSeat, gameState?.config.mode]);
+  const isSeatedPlayer = useMemo(
+    () => Boolean(gameState?.players.some((player) => player.id === playerId)),
+    [gameState?.players, playerId]
+  );
+  const resolvedPolicy = useMemo(
+    () => cameraPolicy(isSeatedPlayer, Boolean(spectatorSession), Boolean(invitedSeat), activePov),
+    [isSeatedPlayer, spectatorSession, invitedSeat, activePov]
+  );
+  const publicObserverPose = useMemo(
+    () => ordinaryObserverPose(isSeatedPlayer, Boolean(spectatorSession), Boolean(invitedSeat)),
+    [isSeatedPlayer, spectatorSession, invitedSeat]
+  );
   const reduceEffects = useGameStore((s) => s.accessibilitySettings.reduceEffects);
 
   const directorStateRef = useRef<CameraDirectorState>("DEFAULT");
@@ -92,7 +106,7 @@ export const CameraController: React.FC = () => {
   const prevPovRef = useRef<number>(activePov);
   const povSwitchedRef = useRef<boolean>(false);
 
-  const [currentLookAt] = useState(() => new THREE.Vector3(0, -0.02, -0.44));
+  const [currentLookAt] = useState(() => new THREE.Vector3(0, 0.08, -0.44));
   const [currentCamPos] = useState(() => new THREE.Vector3(0, 0.50, 0.98));
   const targetFov = useRef<number>(52);
   const lastEmittedLook = useRef<string>("1,1");
@@ -342,6 +356,26 @@ export const CameraController: React.FC = () => {
       camera.lookAt(...fixedSpectatorPose.lookAt);
       const perspective=camera as THREE.PerspectiveCamera;
       if(perspective.fov!==fixedSpectatorPose.fov){perspective.fov=fixedSpectatorPose.fov;perspective.updateProjectionMatrix();}
+      return;
+    }
+    if (gameState && publicObserverPose) {
+      camera.position.set(...publicObserverPose.position);
+      camera.lookAt(...publicObserverPose.lookAt);
+      const perspective = camera as THREE.PerspectiveCamera;
+      if (perspective.fov !== publicObserverPose.fov) { perspective.fov = publicObserverPose.fov; perspective.updateProjectionMatrix(); }
+      return;
+    }
+    if (gameState && (resolvedPolicy.fixed || resolvedPolicy.pov === 1)) {
+      // The seat never translates or follows calls. Only intentional head turns change gaze.
+      camera.position.set(0, 0.50, 1.00);
+      const col = resolvedPolicy.fixed ? 1 : currentLook.col;
+      const row = resolvedPolicy.fixed ? 1 : currentLook.row;
+      _targetLook.set(col === 0 ? -1.11 : col === 2 ? 1.11 : 0, firstPersonLookHeight(row, col, resolvedPolicy.fixed, size.height > 0 ? size.width / size.height : 16 / 9), col === 1 ? -0.44 : 0);
+      if (reduceEffects || resolvedPolicy.fixed) currentLookAt.copy(_targetLook);
+      else currentLookAt.lerp(_targetLook, 1 - Math.exp(-CAMERA_LOOK_LAMBDA * Math.min(delta, 0.05)));
+      camera.lookAt(currentLookAt);
+      const perspective = camera as THREE.PerspectiveCamera;
+      if (perspective.fov !== 48) { perspective.fov = 48; perspective.updateProjectionMatrix(); }
       return;
     }
     const dt = Math.min(delta, 0.05);

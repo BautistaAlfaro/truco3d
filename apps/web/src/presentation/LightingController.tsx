@@ -182,6 +182,13 @@ export const LightingController: React.FC = () => {
         intensity={1.05}
       />
 
+      {/* Soft Shadowless Rim Light behind the bar to separate character silhouettes */}
+      <directionalLight
+        position={[0.5, 2.2, -3.2]}
+        color="#7a98c8"
+        intensity={0.65}
+      />
+
       {/* Subtle Warm Key Fill from South-East to keep Don Renzo's face, eyes & cards crisp */}
       <directionalLight
         position={[1.8, 1.9, 2.6]}

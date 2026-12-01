@@ -706,10 +706,11 @@ export class SocketGateway {
         if (!room) throw new GameError(GameErrorCode.ROOM_NOT_FOUND, "Room not found");
         const parsed = SendSignalPayloadSchema.parse(payload);
         const { teammateSocketId, event } = await room.enqueueCommand(() => {
-          if (this.socketSessions.get(socket.id) !== session || !room.players.some(player => player.id === session.playerId && player.socketId === socket.id && player.connected)) throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Seat session changed");
+          if (this.roomManager.findRoom(session.roomId) !== room || this.socketSessions.get(socket.id) !== session || !room.players.some(player => player.id === session.playerId && player.socketId === socket.id && player.connected)) throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Seat session changed");
           return room.handleSignal(session.playerId, parsed.signal);
         });
         this.io.to(teammateSocketId).emit("teammate_signal", event);
+        this.emitSignalGestures(room);
         ack?.({ success: true });
       } catch (error) {
         ack?.({ success: false, code: error instanceof GameError ? error.code : GameErrorCode.INVALID_SIGNAL, message: error instanceof Error ? error.message : "Invalid signal" });
@@ -1096,6 +1097,10 @@ export class SocketGateway {
     });
   }
 
+  private emitSignalGestures(room: GameRoom): void {
+    for(const event of room.drainSignalGestures())this.io.to(room.roomId).emit("signal_gesture",event);
+  }
+
   private broadcastSpectators(room: GameRoom): void {
     this.io.to(room.roomId).emit("spectators_updated", {
       roomId: room.roomId,
@@ -1150,6 +1155,7 @@ export class SocketGateway {
 
     const emitBotSignal = (delivery: { teammateSocketId: string; event: import("@liars-truco/shared").TeammateSignalEvent }) => {
       this.io.to(delivery.teammateSocketId).emit("teammate_signal", delivery.event);
+      this.emitSignalGestures(room);
     };
     for (const delivery of room.collectBotSignals(emitBotSignal)) emitBotSignal(delivery);
 

@@ -476,6 +476,15 @@ export class TrucoEngine {
       throw new GameError(GameErrorCode.CANNOT_CALL_ENVIDO, "A player cannot call Envido after playing their first card");
     }
 
+    if (this.state.players.length === 4) {
+      const manoIdx = this.state.players.findIndex(p => p.id === this.state.manoPlayerId);
+      const playerIdx = this.state.players.findIndex(p => p.id === playerId);
+      const roundOffset = (playerIdx - manoIdx + 4) % 4;
+      if (roundOffset < 2) {
+        throw new GameError(GameErrorCode.CANNOT_CALL_ENVIDO, "In 2v2, only the last two players (pies) can call Envido");
+      }
+    }
+
     const isInterruptingTruco = this.state.pendingCall?.type === "TRUCO";
     if (this.state.envido.status !== "IDLE" || (this.state.pendingCall && !isInterruptingTruco)) {
       throw new GameError(GameErrorCode.CANNOT_CALL_ENVIDO, "Envido cannot be called while another call is pending or after Envido has resolved");

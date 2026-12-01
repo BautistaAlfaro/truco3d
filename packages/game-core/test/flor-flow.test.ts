@@ -20,7 +20,16 @@ describe("documented Flor baseline and explicit team adaptation", () => {
     for (const count of [0, 1, 2, 3, 4])
         it(`resolves ${count} eligible participants with disclosed-only totals and mano ties`, () => { const engine = fixture(count); declarations(engine, count); if (count === 0) {
             expect(engine.getState().pendingCall).toBeNull();
-            expect(engine.getPlayerView("p1").availableActions.canCallEnvido).toBe(true);
+            expect(engine.getState().currentTurnPlayerId).toBe("p1");
+            // With the current 2v2 pie policy, passing Flor restores Envido only for an eligible turn.
+            expect(engine.getPlayerView("p1").availableActions.canCallEnvido).toBe(false);
+            engine.playCard("p1", engine.getState().hands.p1[0].id);
+            expect(engine.getPlayerView("p2").availableActions.canCallEnvido).toBe(false);
+            engine.playCard("p2", engine.getState().hands.p2[0].id);
+            expect(engine.getPlayerView("p3").availableActions.canCallEnvido).toBe(true);
+            engine.callEnvido("p3", "ENVIDO");
+            expect(engine.getState().pendingCall?.type).toBe("ENVIDO");
+            return;
         }
         else if (count === 1) {
             expect(engine.getState().teams[0].score).toBe(3);

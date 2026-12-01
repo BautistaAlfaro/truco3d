@@ -1,11 +1,12 @@
 "use client";
 import { SpectatorChairs } from "./SpectatorChairs";
 
-import React, { useEffect, useRef } from "react";
+import React, { Suspense, useEffect, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useGameStore } from "../../store/game-store";
 import { audioManager } from "../../presentation/AudioManager";
 import { AvatarLayer } from "./AvatarLayer";
+import { FirstPersonArms } from "./FirstPersonArms";
 import { GameTable } from "./GameTable";
 import { LocalPlayerHand } from "./LocalPlayerHand";
 import { PlayedCards } from "./PlayedCards";
@@ -112,9 +113,11 @@ const WebGLTelemetrySampler: React.FC<{
 export const GameScene: React.FC<{ showTelemetry?: boolean }> = ({ showTelemetry = true }) => {
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
+  const spectatorSession = useGameStore((s) => s.spectatorSession);
   const telemetryBadgeRef = useRef<HTMLDivElement | null>(null);
 
   const players = gameState?.players || [];
+  const localSeatedPlayer = Boolean(playerId && players.some((p) => p.id === playerId));
   const currentRound = gameState?.currentRound;
   const myHand = gameState?.myHand || [];
   const availableActions = gameState?.availableActions;
@@ -153,6 +156,7 @@ export const GameScene: React.FC<{ showTelemetry?: boolean }> = ({ showTelemetry
         style={{ touchAction: "none" }}
       >
         <color attach="background" args={["#090706"]} />
+        <fogExp2 attach="fog" args={["#0d0a08", 0.08]} />
 
         <WebGLTelemetrySampler badgeRef={telemetryBadgeRef} />
 
@@ -181,12 +185,21 @@ export const GameScene: React.FC<{ showTelemetry?: boolean }> = ({ showTelemetry
             />
           )}
 
-          {/* Local Player's 3D Hand */}
+          {/* Local Player's 3D Hand & First-Person Fox Arms */}
           <LocalPlayerHand
             cards={myHand}
             canPlay={availableActions?.canPlayCard ?? false}
             playableCardIds={availableActions?.playableCardIds ?? []}
           />
+          {gameState && localSeatedPlayer && !spectatorSession && (
+            <Suspense fallback={null}>
+              <FirstPersonArms
+                cardCount={myHand.length}
+                localPlayerId={playerId}
+                isMyTurn={isMyTurn}
+              />
+            </Suspense>
+          )}
 
           {/* Opponents & Partner Avatars */}
           <AvatarLayer

@@ -32,6 +32,8 @@ Thumbs.db
 scratch/
 *.blend1
 __pycache__/
+*.tsbuildinfo
+assets-src/blender/backups/
 
 # 3D GLB assets: ignore legacy/heavy files, track essential production & fallback models
 *.glb

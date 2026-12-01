@@ -282,11 +282,13 @@ describe("Pulpería Noir UI Components (SSR & State Contracts)", () => {
     expect(html).toContain("Envido Nos (+2)");
   });
 
-  it("PovSwitcher renders POV 1 Jugador, POV 2 Cinematográfica, POV 3 Mesa", () => {
+  it("PovSwitcher exposes only seated first-person guidance", () => {
     const html = renderToStaticMarkup(<PovSwitcher />);
-    expect(html).toContain("Jugador");
-    expect(html).toContain("Cinematográfica");
-    expect(html).toContain("Mesa");
+    expect(html).toContain("Primera persona");
+    expect(html).toContain("hidden sm:block");
+    expect(html).not.toContain("<button");
+    expect(html).not.toContain("Cinematográfica");
+    expect(html).not.toContain("Táctica");
   });
 
   it("SignalRadialMenu stays hidden in 1V1 even if flag is set, and renders in 2V2", () => {

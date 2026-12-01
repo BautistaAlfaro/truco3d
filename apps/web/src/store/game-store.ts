@@ -1,7 +1,7 @@
 import { setTouchHaptics } from "../lib/touch-gameplay";
 import { setHighContrastCards } from "../lib/card-accessibility";
 import { create } from "zustand";
-import { InvitedSpectatorSeat, PlayerGameView, RematchVoteSnapshot, SpectatorRosterSnapshot, PublicEmoteEvent, TeammateSignalEvent } from "@liars-truco/shared";
+import { SignalGestureEvent, InvitedSpectatorSeat, PlayerGameView, RematchVoteSnapshot, SpectatorRosterSnapshot, PublicEmoteEvent, TeammateSignalEvent } from "@liars-truco/shared";
 
 export interface LobbyPlayer {
   id: string;
@@ -53,6 +53,8 @@ interface GameStoreState {
   selectedCardId: string | null;
   isSignalMenuOpen: boolean;
   signalCooldownUntil: number;
+  signalGestures: Record<string, SignalGestureEvent>;
+  setSignalGestures: (events: Record<string, SignalGestureEvent>) => void;
   activeTeammateSignal: TeammateSignalEvent | null;
   isEmoteWheelOpen: boolean;
   emoteCooldownUntil: number;
@@ -169,6 +171,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   selectedCardId: null,
   isSignalMenuOpen: false,
   signalCooldownUntil: 0,
+  signalGestures: {},
   activeTeammateSignal: null,
   isEmoteWheelOpen: false,
   emoteCooldownUntil: 0,
@@ -218,14 +221,14 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setLobbyCameraFocus: (lobbyCameraFocus) => set({ lobbyCameraFocus }),
   setPreviewCharacterId: (previewCharacterId) => set({ previewCharacterId }),
   setRobotScale: (robotScale) => set({ robotScale }),
-  setActivePov: (activePov) => set(state => state.spectatorSession?.seat ? {} : { activePov }),
+  setActivePov: (activePov) => set(state => state.spectatorSession ? {} : { activePov: state.gameState ? 1 : activePov }),
 
   setConnected: (connected) => set({ connected }),
   setLatencyMs: (latencyMs) => set({ latencyMs }),
   setSession: (session) => set(session),
   setSpectatorSession: (spectatorSession) => set({ spectatorSession }),
   setSpectatorRoster: (spectatorRoster) => set({ spectatorRoster }),
-  setRematchVote: (rematchVote) => set({ rematchVote }),
+  setRematchVote: (rematchVote) => set(state => ({ rematchVote, signalGestures: state.rematchVote?.matchGeneration === rematchVote?.matchGeneration ? state.signalGestures : {} })),
   setLobbyInfo: (lobbyInfo) => set({ lobbyInfo }),
   setGameState: (gameState) => {
     set((prev) => {
@@ -233,17 +236,18 @@ export const useGameStore = create<GameStoreState>((set) => ({
       if (prev.gameState && gameState.version <= prev.gameState.version) {
         return prev;
       }
-      return { gameState, pendingActionId: null, activeTeammateSignal: prev.gameState?.roundNumber === gameState.roundNumber ? prev.activeTeammateSignal : null };
+      return { gameState, activePov: 1, signalGestures: prev.gameState?.roundNumber === gameState.roundNumber ? prev.signalGestures : {}, pendingActionId: null, activeTeammateSignal: prev.gameState?.roundNumber === gameState.roundNumber ? prev.activeTeammateSignal : null };
     });
   },
   setSelectedCardId: (selectedCardId) => set({ selectedCardId }),
   setSignalMenuOpen: (isSignalMenuOpen) => set({ isSignalMenuOpen }),
   setSignalCooldownUntil: (signalCooldownUntil) => set({ signalCooldownUntil }),
+  setSignalGestures: (signalGestures) => set({ signalGestures }),
   setTeammateSignal: (activeTeammateSignal) => set({ activeTeammateSignal }),
   setEmoteWheelOpen: (isEmoteWheelOpen) => set({ isEmoteWheelOpen }),
   setEmoteCooldownUntil: (emoteCooldownUntil) => set({ emoteCooldownUntil }),
   setActivePublicEmote: (activePublicEmote) => set({ activePublicEmote }),
-  setCurrentLook: (currentLook) => set(state => state.spectatorSession?.seat ? {} : { currentLook }),
+  setCurrentLook: (currentLook) => set(state => state.spectatorSession ? {} : { currentLook }),
   setPlayerLook: (playerId, look) =>
     set((prev) => ({
       playerLooks: { ...prev.playerLooks, [playerId]: look }
@@ -302,6 +306,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
       spectatorSession: null,
       selectedCardId: null,
       isSignalMenuOpen: false,
+      signalGestures: {},
       activeTeammateSignal: null,
       isEmoteWheelOpen: false,
       activePublicEmote: null,

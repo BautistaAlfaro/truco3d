@@ -14,11 +14,12 @@ export function signalForHand(hand: readonly Card[]): SignalType | null {
   return null;
 }
 export function chooseCoordinatedCard(hand: readonly Card[], plays: readonly TrickCard[], promisedRank: number | null, teammateId: string | null, ownTeamId: string): Card | null {
-  if (promisedRank === null || !teammateId || hand.length === 0) return null;
+  if (!teammateId || hand.length === 0) return null;
   const sorted = [...hand].sort((a, b) => getTrucoRank(a) - getTrucoRank(b));
   const opponentTop = Math.max(-1, ...plays.filter(play => play.teamId !== ownTeamId).map(play => getTrucoRank(play.card)));
   const teammatePlay = plays.find(play => play.playerId === teammateId);
   if (teammatePlay && getTrucoRank(teammatePlay.card) > opponentTop) return sorted[0];
+  if (promisedRank === null) return null;
   if (!teammatePlay && promisedRank > opponentTop) return sorted[0];
   return sorted.find(card => getTrucoRank(card) > opponentTop) ?? sorted[0];
 }

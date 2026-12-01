@@ -37,8 +37,6 @@ export const KeyboardShortcutsModal: React.FC = () => {
 
   const shortcuts = useMemo(
     () => [
-      { keys: "1 / 2 / 3", desc: "Cambiar cámara (POV Jugador / Saloon / Mesa)" },
-      { keys: "C", desc: "Colapsar o expandir el selector de cámaras" },
       { keys: `[${keybindings.truco.toUpperCase()}]`, desc: "Cantar Truco / Retruco / Vale Cuatro" },
       { keys: `[${keybindings.envido.toUpperCase()}]`, desc: "Cantar Envido" },
       { keys: `[${keybindings.fold.toUpperCase()}]`, desc: "Irse al Mazo" },

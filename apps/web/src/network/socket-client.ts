@@ -1,3 +1,4 @@
+import { VisualGestureBuffer } from "../lib/visual-gestures";
 import { HapticGate } from "../lib/touch-gameplay";
 import { io, Socket } from "socket.io-client";
 import { getConfirmActiveLeave, requestLeaveConfirmation } from "../lib/leave-confirmation";
@@ -20,7 +21,7 @@ import {
   RematchVoteResponse,
   LeaveRoomResponse,
   SignalType,
-  TeammateSignalEvent,
+  SignalGestureEventSchema,
   TournamentBracket,
   TrucoCall
 } from "@liars-truco/shared";
@@ -138,6 +139,7 @@ class SocketClient {
   private matchmakingToken: string | undefined;
   private pendingSearch: { searchId: string; finish: (session?: RoomSessionResponse, error?: string) => void } | null = null;
   private readonly serverUrl: string;
+  private readonly visualGestures = new VisualGestureBuffer();
   private readonly signalTimers: Set<ReturnType<typeof setTimeout>> = new Set();
   private readonly emoteTimers: Set<ReturnType<typeof setTimeout>> = new Set();
   private readonly pendingClearTimers: Set<ReturnType<typeof setTimeout>> = new Set();
@@ -149,6 +151,8 @@ class SocketClient {
   }
 
   private clearActiveTimers(): void {
+    this.visualGestures.reset();
+    useGameStore.getState().setSignalGestures({});
     this.signalTimers.forEach((timerId) => clearTimeout(timerId));
     this.signalTimers.clear();
     this.emoteTimers.forEach((timerId) => clearTimeout(timerId));
@@ -395,17 +399,23 @@ class SocketClient {
       }
     });
 
-    this.socket.on("teammate_signal", (event: TeammateSignalEvent) => {
-      useGameStore.getState().setTeammateSignal(event);
-
-      const timerId = setTimeout(() => {
-        this.signalTimers.delete(timerId);
-        const current = useGameStore.getState().activeTeammateSignal;
-        if (current && current.timestamp === event.timestamp) {
-          useGameStore.getState().setTeammateSignal(null);
-        }
-      }, 1200);
-      this.signalTimers.add(timerId);
+    // Tactical teammate packets are intentionally not interpreted by human clients.
+    this.socket.on("signal_gesture", (payload: unknown) => {
+      const store = useGameStore.getState();
+      const state = store.gameState;
+      if (!state) return;
+      const context = { roomId: state.roomId, matchGeneration: store.rematchVote?.matchGeneration ?? 0, roundNumber: state.roundNumber, actors: state.players.map(player => player.id) };
+      if (!this.visualGestures.receive(payload, context, Date.now())) return;
+      const visible = this.visualGestures.snapshot(Date.now());
+      store.setSignalGestures(visible);
+      const accepted = SignalGestureEventSchema.parse(payload);
+      const expiresIn = Math.max(0, accepted.issuedAt + accepted.durationMs - Date.now());
+      const timer = setTimeout(() => {
+        this.signalTimers.delete(timer);
+        const current = useGameStore.getState();
+        if (current.gameState?.roomId === context.roomId && current.gameState.roundNumber === context.roundNumber && (current.rematchVote?.matchGeneration ?? 0) === context.matchGeneration) current.setSignalGestures(this.visualGestures.snapshot(Date.now()));
+      }, expiresIn);
+      this.signalTimers.add(timer);
     });
 
     this.socket.on("public_emote", (event: PublicEmoteEvent) => {

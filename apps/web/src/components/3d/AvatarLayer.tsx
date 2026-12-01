@@ -46,7 +46,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
   localPlayerId,
   currentTurnPlayerId
 }) => {
-  const activeSignal = useGameStore((s) => s.activeTeammateSignal);
+  const gestures = useGameStore((s) => s.signalGestures);
   const playerLooks = useGameStore((s) => s.playerLooks);
   const seatCharacters = useGameStore((s) => s.seatCharacters);
   const previewCharacterId = useGameStore((s) => s.previewCharacterId);
@@ -115,8 +115,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
           selectedCharId = resolveActiveCharacterId(seatCharacters.partner);
         }
 
-        const isSignalingPlayer = activeSignal && activeSignal.senderPlayerId === opp.id;
-        const signalToPlay = isSignalingPlayer ? activeSignal.signal : null;
+        const signalToPlay = gestures[opp.id]?.gesture ?? null;
         const playerLook = playerLooks[opp.id] || null;
 
         return (
