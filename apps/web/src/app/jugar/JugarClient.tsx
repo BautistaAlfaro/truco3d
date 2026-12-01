@@ -6,6 +6,7 @@ import { socketClient } from "../../network/socket-client";
 import { useGameStore } from "../../store/game-store";
 import { ConnectedRadialActionMenu } from "../../components/ui/RadialActionMenu";
 import { ChatSidebar } from "../../components/ui/ChatSidebar";
+import { FreeRoamHud } from "../../components/ui/FreeRoamHud";
 import { LobbyView } from "../../components/ui/LobbyView";
 import { RoundOutcomeBanner } from "../../components/ui/RoundOutcomeBanner";
 import { RussianRouletteOverlay } from "../../components/ui/RussianRouletteOverlay";
@@ -30,6 +31,7 @@ const GameScene = dynamic(
 export function JugarClient() {
   const gameState = useGameStore((s) => s.gameState);
   const roomCode = useGameStore((s) => s.roomCode);
+  const freeRoamMode = useGameStore((s) => s.freeRoamMode);
   const setCurrentScreen = useGameStore((s) => s.setCurrentScreen);
 
   useEffect(() => {
@@ -93,8 +95,9 @@ export function JugarClient() {
       <SettingsModal />
       <CharacterSelectorModal />
 
-      {/* Start Screen (LANDING) & Room Lobby (MENU) */}
-      {(!isPlaying || !roomCode) && <LobbyView />}
+      {/* Start Screen (LANDING), Room Lobby (MENU), or Grand Hall Free-Roam */}
+      {(!isPlaying || !roomCode) && !freeRoamMode && <LobbyView />}
+      {(!isPlaying || !roomCode) && freeRoamMode && <FreeRoamHud />}
     </main>
   );
 }

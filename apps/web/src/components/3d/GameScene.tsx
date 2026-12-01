@@ -17,6 +17,10 @@ import { TableDeck3D } from "./TableDeck3D";
 import { TableProps } from "./TableProps";
 import { TableScoreNotebook } from "./TableScoreNotebook";
 import { SaloonEnvironment } from "./environment/SaloonEnvironment";
+import { BarPatronsInstanced } from "./environment/BarPatronsInstanced";
+import { HallTablesInstanced } from "./environment/HallTablesInstanced";
+import { HallInteractiveStations } from "./environment/HallInteractiveStations";
+import { FreeRoamController } from "./FreeRoamController";
 
 // Decoupled Presentation Layer
 import { PresentationDirector } from "../../presentation/PresentationDirector";
@@ -114,6 +118,7 @@ export const GameScene: React.FC<{ showTelemetry?: boolean }> = ({ showTelemetry
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
   const spectatorSession = useGameStore((s) => s.spectatorSession);
+  const freeRoamMode = useGameStore((s) => s.freeRoamMode);
   const telemetryBadgeRef = useRef<HTMLDivElement | null>(null);
 
   const players = gameState?.players || [];
@@ -156,13 +161,19 @@ export const GameScene: React.FC<{ showTelemetry?: boolean }> = ({ showTelemetry
         style={{ touchAction: "none" }}
       >
         <color attach="background" args={["#090706"]} />
-        <fogExp2 attach="fog" args={["#0d0a08", 0.08]} />
+        <fogExp2
+          attach="fog"
+          args={["#0d0a08", freeRoamMode && !gameState && !spectatorSession ? 0.042 : 0.062]}
+        />
 
         <WebGLTelemetrySampler badgeRef={telemetryBadgeRef} />
 
         {/* ================= Layer 1: Environment Root ================= */}
         <group name="EnvironmentRoot">
           <SaloonEnvironment />
+          <BarPatronsInstanced />
+          <HallTablesInstanced />
+          <HallInteractiveStations />
         </group>
 
         {/* ================= Layer 2: Gameplay Root ================= */}
@@ -219,6 +230,7 @@ export const GameScene: React.FC<{ showTelemetry?: boolean }> = ({ showTelemetry
         {/* ================= Layer 3: Presentation Root ================= */}
         <group name="PresentationRoot">
           <CameraController />
+          <FreeRoamController />
           <LightingController />
           <GameEffectsDirector />
           <PostProcessingLayer />

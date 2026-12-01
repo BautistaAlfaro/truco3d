@@ -12,6 +12,8 @@ import {
   GameActionResponse,
   GameDomainEvent,
   GameErrorCode,
+  HallChatMessageEvent,
+  LobbyHallSnapshot,
   PlayerGameView,
   PublicEmoteEvent,
   PublicEmoteType,
@@ -22,6 +24,7 @@ import {
   LeaveRoomResponse,
   SignalType,
   SignalGestureEventSchema,
+  TableActivityPulse,
   TournamentBracket,
   TrucoCall
 } from "@liars-truco/shared";
@@ -443,6 +446,18 @@ class SocketClient {
       useGameStore.getState().addChatMessage(msg);
     });
 
+    this.socket.on("lobby_hall_snapshot", (snapshot: LobbyHallSnapshot) => {
+      useGameStore.getState().setHallSnapshot(snapshot);
+    });
+
+    this.socket.on("table_activity_pulse", (pulse: TableActivityPulse) => {
+      useGameStore.getState().pushHallPulse(pulse);
+    });
+
+    this.socket.on("hall_chat_message", (message: HallChatMessageEvent) => {
+      useGameStore.getState().pushHallChatMessage(message);
+    });
+
     this.socket.on("domain_event", (event: GameDomainEvent) => {
       this.handleDomainEvent(event);
     });
@@ -464,6 +479,76 @@ class SocketClient {
   public sendChat(text: string): void {
     if (!this.socket?.connected || !text.trim()) return;
     this.socket.emit("send_chat", { text: text.trim() });
+  }
+
+  public async subscribeHall(subscribe: boolean): Promise<LobbyHallSnapshot | null> {
+    const s = this.connect();
+    return new Promise((resolve) => {
+      s.timeout(5000).emit(
+        "subscribe_hall",
+        { subscribe },
+        (error: Error | null, res?: { success?: boolean; snapshot?: LobbyHallSnapshot }) => {
+          if (error || !res?.success) {
+            resolve(null);
+            return;
+          }
+          if (res.snapshot) {
+            useGameStore.getState().setHallSnapshot(res.snapshot);
+            resolve(res.snapshot);
+            return;
+          }
+          resolve(null);
+        }
+      );
+    });
+  }
+
+  public async getHallSnapshot(): Promise<LobbyHallSnapshot | null> {
+    const s = this.connect();
+    return new Promise((resolve) => {
+      s.timeout(5000).emit(
+        "get_hall_snapshot",
+        (error: Error | null, res?: { success?: boolean; snapshot?: LobbyHallSnapshot }) => {
+          if (error || !res?.success || !res.snapshot) {
+            resolve(null);
+            return;
+          }
+          useGameStore.getState().setHallSnapshot(res.snapshot);
+          resolve(res.snapshot);
+        }
+      );
+    });
+  }
+
+  public async sendHallChat(
+    text: string,
+    options?: { displayName?: string; barSeatIndex?: number }
+  ): Promise<{ success: boolean; message?: string }> {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      return { success: false, message: "Escribí un mensaje antes de enviarlo." };
+    }
+    const s = this.connect();
+    return new Promise((resolve) => {
+      s.timeout(5000).emit(
+        "send_hall_chat",
+        {
+          text: trimmed,
+          ...(options?.displayName?.trim() ? { displayName: options.displayName.trim().slice(0, 24) } : {}),
+          ...(options?.barSeatIndex !== undefined ? { barSeatIndex: options.barSeatIndex } : {})
+        },
+        (error: Error | null, res?: { success?: boolean; message?: string }) => {
+          if (error) {
+            resolve({ success: false, message: "No se pudo enviar el mensaje en la barra." });
+            return;
+          }
+          resolve({
+            success: Boolean(res?.success),
+            message: typeof res?.message === "string" ? res.message : undefined
+          });
+        }
+      );
+    });
   }
 
   public sendLook(row: number, col: number): void {

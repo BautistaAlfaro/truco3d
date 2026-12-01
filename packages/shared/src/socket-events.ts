@@ -224,3 +224,96 @@ export interface LeaveRoomResponse {
   readonly abandonmentRegistered?: boolean;
   readonly message?: string;
 }
+
+// ---------------------------------------------------------------------------
+// LT-172 — Authoritative Gran Salón Live Feed & Bar Social Chat
+// ---------------------------------------------------------------------------
+
+export const HallSeatSummarySchema = z.object({
+  seat: z.number().int().min(0).max(3),
+  displayName: z.string().min(1).max(24),
+  teamId: z.string().min(1).max(16),
+  characterId: z.string().min(1).max(32),
+  isBot: z.boolean(),
+  connected: z.boolean()
+}).strict();
+export type HallSeatSummary = z.infer<typeof HallSeatSummarySchema>;
+
+export const HallTableSnapshotSchema = z.object({
+  roomId: z.string().min(1).max(64),
+  code: z.string().min(1).max(12),
+  status: z.enum(["WAITING", "IN_GAME"]),
+  mode: z.enum(["1V1", "2V2"]),
+  targetScore: z.union([z.literal(15), z.literal(30)]),
+  withFlor: z.boolean().optional(),
+  isVip: z.boolean().optional(),
+  playerCount: z.number().int().nonnegative(),
+  maxPlayers: z.number().int().positive(),
+  spectatorCount: z.number().int().nonnegative(),
+  scores: z.object({
+    team_a: z.number().int().nonnegative(),
+    team_b: z.number().int().nonnegative()
+  }).strict(),
+  phase: z.string().min(1).max(40),
+  roundNumber: z.number().int().nonnegative(),
+  seats: z.array(HallSeatSummarySchema).max(4),
+  createdAt: z.number().finite()
+}).strict();
+export type HallTableSnapshot = z.infer<typeof HallTableSnapshotSchema>;
+
+export const LobbyHallSnapshotSchema = z.object({
+  generatedAt: z.number().finite(),
+  totalActiveTables: z.number().int().nonnegative(),
+  totalOnlinePlayers: z.number().int().nonnegative(),
+  tables: z.array(HallTableSnapshotSchema).max(20)
+}).strict();
+export type LobbyHallSnapshot = z.infer<typeof LobbyHallSnapshotSchema>;
+
+export type TableActivityPulseType =
+  | "CARD_PLAYED"
+  | "TRUCO_CALLED"
+  | "ENVIDO_CALLED"
+  | "FLOR_CALLED"
+  | "ROULETTE_TRIGGERED"
+  | "ROUND_WON"
+  | "MATCH_WON";
+
+export const TableActivityPulseSchema = z.object({
+  pulseId: z.string().min(1).max(64),
+  roomId: z.string().min(1).max(64),
+  code: z.string().min(1).max(12),
+  type: z.enum([
+    "CARD_PLAYED",
+    "TRUCO_CALLED",
+    "ENVIDO_CALLED",
+    "FLOR_CALLED",
+    "ROULETTE_TRIGGERED",
+    "ROUND_WON",
+    "MATCH_WON"
+  ]),
+  actorSeat: z.number().int().min(0).max(3).optional(),
+  actorName: z.string().min(1).max(24).optional(),
+  label: z.string().min(1).max(80),
+  timestamp: z.number().finite()
+}).strict();
+export type TableActivityPulse = z.infer<typeof TableActivityPulseSchema>;
+
+export const SubscribeHallPayloadSchema = z.object({
+  subscribe: z.boolean()
+}).strict();
+export type SubscribeHallPayload = z.infer<typeof SubscribeHallPayloadSchema>;
+
+export const HallChatPayloadSchema = z.object({
+  text: z.string().trim().min(1).max(200),
+  displayName: z.string().trim().min(1).max(24).optional(),
+  barSeatIndex: z.number().int().min(0).max(9).optional()
+}).strict();
+export type HallChatPayload = z.infer<typeof HallChatPayloadSchema>;
+
+export interface HallChatMessageEvent {
+  readonly id: string;
+  readonly senderName: string;
+  readonly text: string;
+  readonly barSeatIndex?: number;
+  readonly timestamp: number;
+}

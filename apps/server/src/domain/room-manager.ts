@@ -1,5 +1,12 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { MatchConfig, PublicRoomSummary, RoomKind } from "@liars-truco/shared";
+import {
+  HallSeatSummary,
+  HallTableSnapshot,
+  LobbyHallSnapshot,
+  MatchConfig,
+  PublicRoomSummary,
+  RoomKind
+} from "@liars-truco/shared";
 import { GameRoom } from "./game-room.js";
 
 export class RoomManager {
@@ -162,5 +169,67 @@ export class RoomManager {
       }
     }
     return null;
+  }
+
+  /**
+   * LT-172: Safe authoritative snapshot of active/waiting public rooms for Gran Salón observers.
+   * Exposes ONLY public table counts, scores, phase, and seat labels — zero hands, deck, or tokens.
+   */
+  public buildLobbyHallSnapshot(now: number = Date.now()): LobbyHallSnapshot {
+    const tables: HallTableSnapshot[] = [];
+    let totalActiveTables = 0;
+    let totalOnlinePlayers = 0;
+
+    for (const room of this.rooms.values()) {
+      if (room.roomKind !== "STANDARD") continue;
+      if (room.status !== "LOBBY" && room.status !== "PLAYING") continue;
+
+      totalActiveTables += 1;
+      const connectedPlayers = room.players.filter((p) => p.connected && !p.id.startsWith("bot_")).length;
+      totalOnlinePlayers += connectedPlayers + room.spectators.length;
+
+      const engineState = room.engine?.getState();
+      const teams = engineState?.teams ?? room.teams;
+      const teamA = teams.find((t) => t.id === "team_a")?.score ?? 0;
+      const teamB = teams.find((t) => t.id === "team_b")?.score ?? 0;
+
+      const seats: HallSeatSummary[] = room.players.map((p) => ({
+        seat: p.seat,
+        displayName: p.displayName,
+        teamId: p.teamId,
+        characterId: p.seat % 2 === 0 ? "el_zorro" : "el_chancho",
+        isBot: p.id.startsWith("bot_"),
+        connected: p.connected
+      }));
+
+      tables.push({
+        roomId: room.roomId,
+        code: room.code,
+        status: room.status === "PLAYING" ? "IN_GAME" : "WAITING",
+        mode: room.config.mode,
+        targetScore: room.config.targetScore,
+        ...(room.config.withFlor ? { withFlor: true } : {}),
+        playerCount: room.players.length,
+        maxPlayers: room.getMaxPlayers(),
+        spectatorCount: room.spectators.length,
+        scores: { team_a: teamA, team_b: teamB },
+        phase: engineState?.phase ?? "LOBBY",
+        roundNumber: engineState?.currentRound?.roundNumber ?? 0,
+        seats,
+        createdAt: room.createdAt
+      });
+    }
+
+    tables.sort((a, b) => {
+      if (a.status !== b.status) return a.status === "IN_GAME" ? -1 : 1;
+      return b.createdAt - a.createdAt;
+    });
+
+    return {
+      generatedAt: now,
+      totalActiveTables,
+      totalOnlinePlayers,
+      tables: tables.slice(0, 20)
+    };
   }
 }

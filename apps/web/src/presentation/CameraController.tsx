@@ -116,6 +116,8 @@ export const CameraController: React.FC = () => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (shouldIgnoreGameShortcut(e)) return;
+      const store = useGameStore.getState();
+      if (store.freeRoamMode && !store.gameState && !store.spectatorSession) return;
       if (
         document.activeElement?.tagName === "INPUT" ||
         document.activeElement?.tagName === "TEXTAREA"
@@ -351,6 +353,9 @@ export const CameraController: React.FC = () => {
 
   // 5. Per-Frame Camera Damping (Zero allocations, frame-rate independent)
   useFrame((_, delta) => {
+    if (useGameStore.getState().freeRoamMode && !gameState && !spectatorSession) {
+      return;
+    }
     if (fixedSpectatorPose) {
       camera.position.set(...fixedSpectatorPose.position);
       camera.lookAt(...fixedSpectatorPose.lookAt);

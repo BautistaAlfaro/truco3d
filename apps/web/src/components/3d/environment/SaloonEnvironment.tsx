@@ -5,8 +5,11 @@ import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { DustMotes } from "./DustMotes";
 
+const PULPERIA_GRAND_HALL_PATH = "/models/pulperia_grand_hall.glb";
 const PULPERIA_NOIR_PATH = "/models/pulperia_noir.glb";
 const LEGACY_SALOON_PATH = "/models/saloon.glb";
+
+useGLTF.preload(PULPERIA_GRAND_HALL_PATH);
 
 class EnvironmentErrorBoundary extends React.Component<
   { fallback: React.ReactNode; children: React.ReactNode },
@@ -25,8 +28,8 @@ class EnvironmentErrorBoundary extends React.Component<
   }
 }
 
-const PulperiaNoirModel: React.FC = () => {
-  const { scene } = useGLTF(PULPERIA_NOIR_PATH);
+const PulperiaHallModel: React.FC<{ modelPath: string }> = ({ modelPath }) => {
+  const { scene } = useGLTF(modelPath);
 
   const clonedScene = useMemo(() => {
     const clone = scene.clone(true);
@@ -144,18 +147,26 @@ const ProceduralPulperiaFallback: React.FC = () => {
 export const SaloonEnvironment: React.FC = () => {
   return (
     <group name="SaloonEnvironmentRoot">
-      {/* Primary Pulpería Noir GLB with nested fallback to legacy saloon or procedural room */}
+      {/* Primary Gran Salón GLB (LT-171) with fallback to Pulpería Noir -> Legacy -> Procedural */}
       <EnvironmentErrorBoundary
         fallback={
-          <EnvironmentErrorBoundary fallback={<ProceduralPulperiaFallback />}>
+          <EnvironmentErrorBoundary
+            fallback={
+              <EnvironmentErrorBoundary fallback={<ProceduralPulperiaFallback />}>
+                <Suspense fallback={<ProceduralPulperiaFallback />}>
+                  <LegacySaloonModel />
+                </Suspense>
+              </EnvironmentErrorBoundary>
+            }
+          >
             <Suspense fallback={<ProceduralPulperiaFallback />}>
-              <LegacySaloonModel />
+              <PulperiaHallModel modelPath={PULPERIA_NOIR_PATH} />
             </Suspense>
           </EnvironmentErrorBoundary>
         }
       >
         <Suspense fallback={<ProceduralPulperiaFallback />}>
-          <PulperiaNoirModel />
+          <PulperiaHallModel modelPath={PULPERIA_GRAND_HALL_PATH} />
         </Suspense>
       </EnvironmentErrorBoundary>
 
@@ -180,13 +191,41 @@ export const SaloonEnvironment: React.FC = () => {
         decay={1.8}
       />
 
-      {/* Warm Kerosene Lantern over the Bar Counter (aligned with bar lantern at X=+0.85, Z=-3.65) */}
+      {/* Warm Kerosene Lanterns over the Extended Bar Counter, West Stations & VIP Alcove (no shadow cast) */}
       <pointLight
-        position={[0.85, 1.60, -3.65]}
+        position={[0.0, 1.75, -4.10]}
         color="#ffcf7a"
-        intensity={1.8}
-        distance={7.5}
-        decay={1.5}
+        intensity={2.0}
+        distance={9.0}
+        decay={1.4}
+      />
+      <pointLight
+        position={[-6.5, 1.75, -4.10]}
+        color="#ffcf7a"
+        intensity={1.7}
+        distance={8.5}
+        decay={1.4}
+      />
+      <pointLight
+        position={[6.5, 1.75, -4.10]}
+        color="#ffcf7a"
+        intensity={1.7}
+        distance={8.5}
+        decay={1.4}
+      />
+      <pointLight
+        position={[-12.0, 1.85, 0.0]}
+        color="#ffc971"
+        intensity={2.1}
+        distance={10.5}
+        decay={1.35}
+      />
+      <pointLight
+        position={[13.6, 1.85, 0.0]}
+        color="#f59e0b"
+        intensity={2.2}
+        distance={9.5}
+        decay={1.35}
       />
 
       {/* Subtle Cool Moonlight Rim from Left & Right Windows */}

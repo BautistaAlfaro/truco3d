@@ -1,7 +1,43 @@
 import { setTouchHaptics } from "../lib/touch-gameplay";
 import { setHighContrastCards } from "../lib/card-accessibility";
 import { create } from "zustand";
-import { SignalGestureEvent, InvitedSpectatorSeat, PlayerGameView, RematchVoteSnapshot, SpectatorRosterSnapshot, PublicEmoteEvent, TeammateSignalEvent } from "@liars-truco/shared";
+import {
+  HallChatMessageEvent,
+  LobbyHallSnapshot,
+  SignalGestureEvent,
+  InvitedSpectatorSeat,
+  PlayerGameView,
+  RematchVoteSnapshot,
+  SpectatorRosterSnapshot,
+  PublicEmoteEvent,
+  TableActivityPulse,
+  TeammateSignalEvent
+} from "@liars-truco/shared";
+
+export type HallStationId =
+  | "MOSTRADOR"
+  | "PIZARRA_TORNEOS"
+  | "MESA_MAESTRO"
+  | "CUADRO_HONOR"
+  | "EL_RESERVADO";
+
+export interface FreeRoamTarget {
+  x: number;
+  z: number;
+  yaw?: number;
+  barSeatIndex?: number;
+  stationId?: HallStationId;
+  tableRoomId?: string;
+}
+
+export interface NearestHallPrompt {
+  key: string;
+  kind: "BAR_STOOL" | "STATION" | "TABLE";
+  label: string;
+  seatIndex?: number;
+  stationId?: HallStationId;
+  tableRoomId?: string;
+}
 
 export interface LobbyPlayer {
   id: string;
@@ -106,7 +142,28 @@ interface GameStoreState {
   // 3 Selectable Camera POVs (Jugador, Saloon, Mesa)
   activePov: 1 | 2 | 3;
 
+  // Grand Hall Live Feed & Free-Roam State (LT-172 / LT-174 / LT-175)
+  hallSnapshot: LobbyHallSnapshot | null;
+  hallPulses: TableActivityPulse[];
+  hallChatMessages: HallChatMessageEvent[];
+  freeRoamMode: boolean;
+  activeBarSeat: number | null;
+  activeStation: HallStationId | null;
+  inspectedTableRoomId: string | null;
+  freeRoamTarget: FreeRoamTarget | null;
+  nearestHallPrompt: NearestHallPrompt | null;
+
   // Actions
+  setHallSnapshot: (snapshot: LobbyHallSnapshot | null) => void;
+  pushHallPulse: (pulse: TableActivityPulse) => void;
+  pushHallChatMessage: (message: HallChatMessageEvent) => void;
+  setFreeRoamMode: (enabled: boolean) => void;
+  setActiveBarSeat: (seatIndex: number | null) => void;
+  setActiveStation: (stationId: HallStationId | null) => void;
+  setInspectedTableRoomId: (roomId: string | null) => void;
+  setFreeRoamTarget: (target: FreeRoamTarget | null) => void;
+  setNearestHallPrompt: (prompt: NearestHallPrompt | null) => void;
+  exitFreeRoam: () => void;
   setCurrentScreen: (screen: "LANDING" | "MENU" | "GAME_TABLE") => void;
   setLobbyCameraFocus: (focus: "DEFAULT" | "CHAIR" | "TABLE_PROPS" | "PARROQUIANO") => void;
   setPreviewCharacterId: (id: string | null) => void;
@@ -217,6 +274,69 @@ export const useGameStore = create<GameStoreState>((set) => ({
   robotScale: 1.15,
   activePov: 1,
 
+  hallSnapshot: null,
+  hallPulses: [],
+  hallChatMessages: [],
+  freeRoamMode: false,
+  activeBarSeat: null,
+  activeStation: null,
+  inspectedTableRoomId: null,
+  freeRoamTarget: null,
+  nearestHallPrompt: null,
+
+  setHallSnapshot: (hallSnapshot) => set({ hallSnapshot }),
+  pushHallPulse: (pulse) =>
+    set((prev) => ({
+      hallPulses: [pulse, ...prev.hallPulses].slice(0, 24)
+    })),
+  pushHallChatMessage: (message) =>
+    set((prev) => ({
+      hallChatMessages: [...prev.hallChatMessages.slice(-39), message]
+    })),
+  setFreeRoamMode: (freeRoamMode) =>
+    set(
+      freeRoamMode
+        ? { freeRoamMode: true, currentScreen: "MENU" }
+        : {
+            freeRoamMode: false,
+            activeBarSeat: null,
+            activeStation: null,
+            inspectedTableRoomId: null,
+            freeRoamTarget: null,
+            nearestHallPrompt: null
+          }
+    ),
+  setActiveBarSeat: (activeBarSeat) =>
+    set((prev) => ({
+      activeBarSeat,
+      activeStation: activeBarSeat !== null ? null : prev.activeStation,
+      inspectedTableRoomId: activeBarSeat !== null ? null : prev.inspectedTableRoomId
+    })),
+  setActiveStation: (activeStation) =>
+    set((prev) => ({
+      activeStation,
+      inspectedTableRoomId: activeStation !== null ? null : prev.inspectedTableRoomId
+    })),
+  setInspectedTableRoomId: (inspectedTableRoomId) =>
+    set((prev) => ({
+      inspectedTableRoomId,
+      activeStation: inspectedTableRoomId !== null ? null : prev.activeStation
+    })),
+  setFreeRoamTarget: (freeRoamTarget) => set({ freeRoamTarget }),
+  setNearestHallPrompt: (nearestHallPrompt) =>
+    set((prev) =>
+      prev.nearestHallPrompt?.key === nearestHallPrompt?.key ? prev : { nearestHallPrompt }
+    ),
+  exitFreeRoam: () =>
+    set({
+      freeRoamMode: false,
+      activeBarSeat: null,
+      activeStation: null,
+      inspectedTableRoomId: null,
+      freeRoamTarget: null,
+      nearestHallPrompt: null
+    }),
+
   setCurrentScreen: (currentScreen) => set({ currentScreen }),
   setLobbyCameraFocus: (lobbyCameraFocus) => set({ lobbyCameraFocus }),
   setPreviewCharacterId: (previewCharacterId) => set({ previewCharacterId }),
@@ -225,8 +345,28 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   setConnected: (connected) => set({ connected }),
   setLatencyMs: (latencyMs) => set({ latencyMs }),
-  setSession: (session) => set(session),
-  setSpectatorSession: (spectatorSession) => set({ spectatorSession }),
+  setSession: (session) =>
+    set({
+      ...session,
+      freeRoamMode: false,
+      activeBarSeat: null,
+      activeStation: null,
+      inspectedTableRoomId: null,
+      freeRoamTarget: null
+    }),
+  setSpectatorSession: (spectatorSession) =>
+    set({
+      spectatorSession,
+      ...(spectatorSession
+        ? {
+            freeRoamMode: false,
+            activeBarSeat: null,
+            activeStation: null,
+            inspectedTableRoomId: null,
+            freeRoamTarget: null
+          }
+        : {})
+    }),
   setSpectatorRoster: (spectatorRoster) => set({ spectatorRoster }),
   setRematchVote: (rematchVote) => set(state => ({ rematchVote, signalGestures: state.rematchVote?.matchGeneration === rematchVote?.matchGeneration ? state.signalGestures : {} })),
   setLobbyInfo: (lobbyInfo) => set({ lobbyInfo }),
@@ -236,7 +376,18 @@ export const useGameStore = create<GameStoreState>((set) => ({
       if (prev.gameState && gameState.version <= prev.gameState.version) {
         return prev;
       }
-      return { gameState, activePov: 1, signalGestures: prev.gameState?.roundNumber === gameState.roundNumber ? prev.signalGestures : {}, pendingActionId: null, activeTeammateSignal: prev.gameState?.roundNumber === gameState.roundNumber ? prev.activeTeammateSignal : null };
+      return {
+        gameState,
+        activePov: 1,
+        freeRoamMode: false,
+        activeBarSeat: null,
+        activeStation: null,
+        inspectedTableRoomId: null,
+        freeRoamTarget: null,
+        signalGestures: prev.gameState?.roundNumber === gameState.roundNumber ? prev.signalGestures : {},
+        pendingActionId: null,
+        activeTeammateSignal: prev.gameState?.roundNumber === gameState.roundNumber ? prev.activeTeammateSignal : null
+      };
     });
   },
   setSelectedCardId: (selectedCardId) => set({ selectedCardId }),
@@ -314,6 +465,11 @@ export const useGameStore = create<GameStoreState>((set) => ({
       lastError: null,
       chatMessages: [],
       isChatOpen: false,
-      isCharacterModalOpen: false
+      isCharacterModalOpen: false,
+      freeRoamMode: false,
+      activeBarSeat: null,
+      activeStation: null,
+      inspectedTableRoomId: null,
+      freeRoamTarget: null
     })
 }));

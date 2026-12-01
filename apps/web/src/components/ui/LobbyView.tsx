@@ -8,6 +8,7 @@ import {
   Award,
   Bot,
   Check,
+  Compass,
   Copy,
   DoorOpen,
   KeyRound,
@@ -1020,6 +1021,21 @@ export const LobbyView: React.FC = () => {
                   className="w-full py-2.5 px-3 rounded-lg border border-[#C8A96A]/20 bg-[#140e0a]/45 hover:border-[#C8A96A]/55 hover:bg-[#1e150f]/75 text-[#f3e6cc] font-display text-base tracking-wider uppercase transition flex items-center justify-center"
                 >
                   <span>Explorar Mesas Abiertas</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="enter-freeroam-btn"
+                  disabled={loading}
+                  onClick={() => {
+                    setLastError(null);
+                    useGameStore.getState().setFreeRoamMode(true);
+                    void socketClient.subscribeHall(true);
+                  }}
+                  className="w-full py-2.5 px-3 rounded-lg border border-[#C8A96A]/45 bg-gradient-to-r from-[#2c1d11]/85 via-[#21150c]/85 to-[#140e0a]/80 hover:border-[#C8A96A] hover:brightness-110 text-[#f5e6ca] font-display text-base tracking-wider uppercase transition flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+                >
+                  <Compass className="w-4 h-4 text-[#C8A96A]" />
+                  <span>Caminar la Pulpería</span>
                 </button>
 
                 {showOpenTables && (

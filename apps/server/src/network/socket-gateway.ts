@@ -8,8 +8,11 @@ import {
   CreateRoomPayloadSchema,
   CreateTournamentPayloadSchema,
   GameActionResponse,
+  GameDomainEvent,
   GameError,
   GameErrorCode,
+  HallChatMessageEvent,
+  HallChatPayloadSchema,
   JoinAsSpectatorPayloadSchema,
   JoinRoomPayloadSchema,
   LeaveRoomPayloadSchema,
@@ -25,7 +28,9 @@ import {
   SendEmotePayloadSchema,
   SetReadyPayloadSchema,
   SendSignalPayloadSchema,
-  SignalType
+  SignalType,
+  SubscribeHallPayloadSchema,
+  TableActivityPulse
 } from "@liars-truco/shared";
 import { createPerfectDemoDeal } from "../domain/demo-bot-policy.js";
 import { GameRoom } from "../domain/game-room.js";
@@ -54,13 +59,122 @@ export class SocketGateway {
   private readonly spectatorRooms: Map<string, string> = new Map();
   private readonly chatCooldown = new ChatCooldown();
   private readonly gazeThrottle = new GazeThrottle();
+  private static readonly HALL_OBSERVERS_ROOM = "hall_observers";
+  private static readonly HALL_CHAT_COOLDOWN_MS = 2000;
+  private hallBroadcastTimer: NodeJS.Timeout | null = null;
+  private readonly hallChatCooldown = new Map<string, number>();
+  private readonly lastRoulettePulseRound = new Map<string, number>();
 
   constructor(io: SocketIOServer, roomManager: RoomManager) {
     this.io = io;
     this.roomManager = roomManager;
     this.sessionRatings = new SessionRatings({ protectedTokens: () => new Set([...this.roomManager.retainedSessionTokens(), ...this.searches.values().map(ticket => ticket.token)]) });
-    this.roomManager.onRoomDestroyed(room => this.sessionRatings.disposeRoom(room));
+    this.roomManager.onRoomDestroyed(room => {
+      this.sessionRatings.disposeRoom(room);
+      this.lastRoulettePulseRound.delete(room.roomId);
+      this.scheduleHallSnapshotBroadcast();
+    });
     this.registerHandlers();
+  }
+
+  private emitRoomDomainEvents(room: GameRoom, events: readonly GameDomainEvent[]): void {
+    for (const ev of events) {
+      this.io.to(room.roomId).emit("domain_event", ev);
+    }
+    this.emitHallActivityPulses(room, events);
+  }
+
+  private scheduleHallSnapshotBroadcast(): void {
+    if (this.hallBroadcastTimer) return;
+    this.hallBroadcastTimer = setTimeout(() => {
+      this.hallBroadcastTimer = null;
+      this.io.to(SocketGateway.HALL_OBSERVERS_ROOM).emit(
+        "lobby_hall_snapshot",
+        this.roomManager.buildLobbyHallSnapshot()
+      );
+    }, 350);
+    this.hallBroadcastTimer.unref();
+  }
+
+  private emitHallActivityPulses(room: GameRoom, events: readonly GameDomainEvent[]): void {
+    if (room.roomKind !== "STANDARD") return;
+    const now = Date.now();
+    for (const ev of events) {
+      let pulse: TableActivityPulse | null = null;
+      if (ev.type === "CARD_PLAYED") {
+        const actor = room.players.find((p) => p.id === ev.playerId);
+        pulse = {
+          pulseId: `pulse_${crypto.randomUUID().slice(0, 12)}`,
+          roomId: room.roomId,
+          code: room.code,
+          type: "CARD_PLAYED",
+          actorSeat: actor?.seat,
+          actorName: actor?.displayName,
+          label: `${actor?.displayName ?? "Jugador"} jugó carta`,
+          timestamp: now
+        };
+      } else if (ev.type === "TRUCO_CALLED") {
+        const actor = room.players.find((p) => p.id === ev.callerPlayerId);
+        const label = ev.call === "VALE_CUATRO" ? "¡Vale Cuatro!" : ev.call === "RETRUCO" ? "¡Retruco!" : "¡Truco!";
+        pulse = {
+          pulseId: `pulse_${crypto.randomUUID().slice(0, 12)}`,
+          roomId: room.roomId,
+          code: room.code,
+          type: "TRUCO_CALLED",
+          actorSeat: actor?.seat,
+          actorName: actor?.displayName,
+          label,
+          timestamp: now
+        };
+      } else if (ev.type === "ENVIDO_CALLED") {
+        const actor = room.players.find((p) => p.id === ev.callerPlayerId);
+        const label = ev.call === "FALTA_ENVIDO" ? "¡Falta Envido!" : ev.call === "REAL_ENVIDO" ? "¡Real Envido!" : "¡Envido!";
+        pulse = {
+          pulseId: `pulse_${crypto.randomUUID().slice(0, 12)}`,
+          roomId: room.roomId,
+          code: room.code,
+          type: "ENVIDO_CALLED",
+          actorSeat: actor?.seat,
+          actorName: actor?.displayName,
+          label,
+          timestamp: now
+        };
+      } else if (ev.type === "FLOR_CALLED") {
+        const actor = room.players.find((p) => p.id === ev.callerPlayerId);
+        pulse = {
+          pulseId: `pulse_${crypto.randomUUID().slice(0, 12)}`,
+          roomId: room.roomId,
+          code: room.code,
+          type: "FLOR_CALLED",
+          actorSeat: actor?.seat,
+          actorName: actor?.displayName,
+          label: "¡Flor!",
+          timestamp: now
+        };
+      } else if (ev.type === "ROUND_COMPLETED") {
+        pulse = {
+          pulseId: `pulse_${crypto.randomUUID().slice(0, 12)}`,
+          roomId: room.roomId,
+          code: room.code,
+          type: "ROUND_WON",
+          label: `Mano #${ev.roundNumber} cerrada`,
+          timestamp: now
+        };
+      } else if (ev.type === "MATCH_COMPLETED") {
+        pulse = {
+          pulseId: `pulse_${crypto.randomUUID().slice(0, 12)}`,
+          roomId: room.roomId,
+          code: room.code,
+          type: "MATCH_WON",
+          label: "Partida finalizada",
+          timestamp: now
+        };
+      }
+
+      if (pulse) {
+        this.io.to(SocketGateway.HALL_OBSERVERS_ROOM).emit("table_activity_pulse", pulse);
+      }
+    }
   }
 
   private rememberSearch(socketId: string, searchId: string, result: { status: "cancelled" | "matched"; session?: Record<string, unknown> }): void {
@@ -325,6 +439,62 @@ export class SocketGateway {
       }
     });
 
+    // 1.3b Grand Hall Live Observer Feed & Bar Chat (LT-172 / LT-174)
+    socket.on("subscribe_hall", (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const parsed = SubscribeHallPayloadSchema.parse(payload ?? { subscribe: true });
+        if (parsed.subscribe) {
+          socket.join(SocketGateway.HALL_OBSERVERS_ROOM);
+          const snapshot = this.roomManager.buildLobbyHallSnapshot();
+          socket.emit("lobby_hall_snapshot", snapshot);
+          ack?.({ success: true, snapshot });
+        } else {
+          socket.leave(SocketGateway.HALL_OBSERVERS_ROOM);
+          ack?.({ success: true });
+        }
+      } catch (err: any) {
+        ack?.({ success: false, message: err instanceof Error ? err.message : "Suscripción al salón inválida." });
+      }
+    });
+
+    socket.on("get_hall_snapshot", (ack?: (res: any) => void) => {
+      const snapshot = this.roomManager.buildLobbyHallSnapshot();
+      ack?.({ success: true, snapshot });
+    });
+
+    socket.on("send_hall_chat", (payload: unknown, ack?: (res: any) => void) => {
+      try {
+        const parsed = HallChatPayloadSchema.parse(payload);
+        const text = parsed.text.trim();
+        if (!text) {
+          ack?.({ success: false, message: "El mensaje no puede estar vacío." });
+          return;
+        }
+        const now = Date.now();
+        const lastSent = this.hallChatCooldown.get(socket.id) ?? 0;
+        if (now - lastSent < SocketGateway.HALL_CHAT_COOLDOWN_MS) {
+          ack?.({ success: false, message: "Esperá un momento antes de hablar de nuevo en la barra." });
+          return;
+        }
+        this.hallChatCooldown.set(socket.id, now);
+        const session = this.socketSessions.get(socket.id);
+        const sessionRoom = session ? this.roomManager.findRoom(session.roomId) : undefined;
+        const seatedName = session && sessionRoom ? sessionRoom.players.find((p) => p.id === session.playerId)?.displayName : undefined;
+        const senderName = (parsed.displayName ?? seatedName ?? "Parroquiano").trim();
+        const message: HallChatMessageEvent = {
+          id: crypto.randomUUID(),
+          senderName,
+          text,
+          ...(parsed.barSeatIndex !== undefined ? { barSeatIndex: parsed.barSeatIndex } : {}),
+          timestamp: now
+        };
+        this.io.to(SocketGateway.HALL_OBSERVERS_ROOM).emit("hall_chat_message", message);
+        ack?.({ success: true, message });
+      } catch (err: any) {
+        ack?.({ success: false, message: err instanceof Error ? err.message : "No se pudo enviar el mensaje en la barra." });
+      }
+    });
+
     // 1.4 Quick Matchmaking (LT-076)
     socket.on("quick_match", async (payload: unknown, ack?: (res: any) => void) => {
       try {
@@ -536,6 +706,7 @@ export class SocketGateway {
         for (const ev of events) {
           this.io.to(room.roomId).emit("domain_event", ev);
         }
+        this.emitHallActivityPulses(room, events);
 
         return parsed.actionId;
       });
@@ -546,7 +717,7 @@ export class SocketGateway {
         await this.handleGameAction(socket,ack,async(room,session)=>{
           const parsed=BaseActionPayloadSchema.parse(payload);room.checkAndRegisterActionId(parsed.actionId);
           const {events}=room.executeGameCommand({type,playerId:session.playerId,actionId:parsed.actionId});
-          for(const event of events)this.io.to(room.roomId).emit("domain_event",event);
+          this.emitRoomDomainEvents(room, events);
           return parsed.actionId;
         });
       });
@@ -564,7 +735,7 @@ export class SocketGateway {
           actionId: parsed.actionId
         });
 
-        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        this.emitRoomDomainEvents(room, events);
         return parsed.actionId;
       });
     });
@@ -580,7 +751,7 @@ export class SocketGateway {
           actionId: parsed.actionId
         });
 
-        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        this.emitRoomDomainEvents(room, events);
         return parsed.actionId;
       });
     });
@@ -596,7 +767,7 @@ export class SocketGateway {
           actionId: parsed.actionId
         });
 
-        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        this.emitRoomDomainEvents(room, events);
         return parsed.actionId;
       });
     });
@@ -612,7 +783,7 @@ export class SocketGateway {
           actionId: parsed.actionId
         });
 
-        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        this.emitRoomDomainEvents(room, events);
         return parsed.actionId;
       });
     });
@@ -628,7 +799,7 @@ export class SocketGateway {
           actionId: parsed.actionId
         });
 
-        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        this.emitRoomDomainEvents(room, events);
         return parsed.actionId;
       });
     });
@@ -644,7 +815,7 @@ export class SocketGateway {
           actionId: parsed.actionId
         });
 
-        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        this.emitRoomDomainEvents(room, events);
         return parsed.actionId;
       });
     });
@@ -660,7 +831,7 @@ export class SocketGateway {
           actionId: parsed.actionId
         });
 
-        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        this.emitRoomDomainEvents(room, events);
         return parsed.actionId;
       });
     });
@@ -676,7 +847,7 @@ export class SocketGateway {
           actionId: parsed.actionId
         });
 
-        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        this.emitRoomDomainEvents(room, events);
         return parsed.actionId;
       });
     });
@@ -692,7 +863,7 @@ export class SocketGateway {
           actionId: parsed.actionId
         });
 
-        for (const ev of events) this.io.to(room.roomId).emit("domain_event", ev);
+        this.emitRoomDomainEvents(room, events);
         return parsed.actionId;
       });
     });
@@ -989,6 +1160,7 @@ export class SocketGateway {
     socket.on("disconnect", () => {
       this.cancelQueuedSearch(socket.id);
       this.searchResults.delete(socket.id);
+      this.hallChatCooldown.delete(socket.id);
       const specRoomId = this.spectatorRooms.get(socket.id);
       if (specRoomId) {
         this.spectatorRooms.delete(socket.id);
@@ -1095,6 +1267,7 @@ export class SocketGateway {
         ready: p.ready
       }))
     });
+    this.scheduleHallSnapshotBroadcast();
   }
 
   private emitSignalGestures(room: GameRoom): void {
@@ -1106,11 +1279,27 @@ export class SocketGateway {
       roomId: room.roomId,
       spectators: room.spectators.map(({ id, displayName }) => ({ id, displayName }))
     });
+    this.scheduleHallSnapshotBroadcast();
   }
 
   private broadcastGameState(room: GameRoom): void {
     if (!room.engine) return;
     const state = room.engine.getState();
+    if (
+      room.roomKind === "STANDARD" &&
+      state.phase === "RUSSIAN_ROULETTE_PUNISHMENT" &&
+      this.lastRoulettePulseRound.get(room.roomId) !== state.roundNumber
+    ) {
+      this.lastRoulettePulseRound.set(room.roomId, state.roundNumber);
+      this.io.to(SocketGateway.HALL_OBSERVERS_ROOM).emit("table_activity_pulse", {
+        pulseId: `pulse_${crypto.randomUUID().slice(0, 12)}`,
+        roomId: room.roomId,
+        code: room.code,
+        type: "ROULETTE_TRIGGERED",
+        label: "¡Ruleta Rusa en curso!",
+        timestamp: Date.now()
+      } satisfies TableActivityPulse);
+    }
     if (state.phase === "MATCH_END" && state.winnerTeamId) {
       const generation = room.getRematchVote().matchGeneration;
       const teams = room.teams.map(team => room.players.filter(p => p.teamId === team.id).map(p => p.sessionToken));
@@ -1139,17 +1328,13 @@ export class SocketGateway {
 
     // Anti-AFK configurable turn timer (LT-081)
     room.scheduleTurnTimeoutIfNeeded((events) => {
-      for (const ev of events) {
-        this.io.to(room.roomId).emit("domain_event", ev);
-      }
+      this.emitRoomDomainEvents(room, events);
       this.broadcastGameState(room);
     });
 
     // Advance between rounds deterministically for human-only and mixed rooms
     room.scheduleRoundAdvanceIfNeeded((events) => {
-      for (const ev of events) {
-        this.io.to(room.roomId).emit("domain_event", ev);
-      }
+      this.emitRoomDomainEvents(room, events);
       this.broadcastGameState(room);
     });
 
@@ -1162,11 +1347,11 @@ export class SocketGateway {
     // Trigger AI bot reactions for all bots in room
     for (const bot of room.botPlayers) {
       bot.notifyStateChange((events) => {
-        for (const ev of events) {
-          this.io.to(room.roomId).emit("domain_event", ev);
-        }
+        this.emitRoomDomainEvents(room, events);
         this.broadcastGameState(room);
       });
     }
+
+    this.scheduleHallSnapshotBroadcast();
   }
 }
