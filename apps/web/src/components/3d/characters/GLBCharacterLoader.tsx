@@ -28,6 +28,7 @@ import { CHARACTER_REGISTRY } from "../../../config/character-registry";
 import { getHandCardAnchor } from "./hand-card-anchor";
 
 useGLTF.preload("/models/el_zorro_v4.glb");
+useGLTF.preload("/models/el_chancho_v4.glb");
 
 const ZORRO_HELD_CARDS_POSITION: [number, number, number] = [0.10, 0.76, 0.075];
 const ZORRO_HELD_CARDS_ROTATION: [number, number, number] = [-0.14, -0.22, 0.08];
@@ -181,8 +182,10 @@ const GLBMeshRenderer: React.FC<{
 
   const lowerModelUrl = modelUrl.toLowerCase();
   const isZorroV4 = lowerModelUrl.includes("el_zorro_v4");
+  const isChanchoV4 = lowerModelUrl.includes("el_chancho_v4");
+  const isPulperiaV4 = isZorroV4 || isChanchoV4;
   const isZorroV3 = lowerModelUrl.includes("el_zorro_v3");
-  const isZorroModern = isZorroV3 || isZorroV4;
+  const isZorroModern = isZorroV3 || isPulperiaV4;
 
   const hasEmbeddedSitting = useMemo(() => {
     return animations.some((a) => a.name.toLowerCase().includes("sit"));
@@ -404,8 +407,8 @@ const GLBMeshRenderer: React.FC<{
 
     if (isZorroModern) {
       clone.scale.setScalar(0.83);
-      // V4 sits flush on the Y=-0.230m chair cushion via pelvis offset; keep legacy -0.25 Y drop for V3 only.
-      clone.position.set(0, isZorroV4 ? 0.0 : -0.25, 0);
+      // V4 characters sit flush on the Y=-0.230m chair cushion via pelvis offset; keep legacy -0.25 Y drop for V3 only.
+      clone.position.set(0, isPulperiaV4 ? 0.0 : -0.25, 0);
       clone.rotation.y = 0;
       clone.updateMatrixWorld(true);
       return {
@@ -465,7 +468,7 @@ const GLBMeshRenderer: React.FC<{
       detectedMorphMeshes: morphMeshes,
       detectedLeftHand: leftHand
     };
-  }, [scene, robotScale, lowerModelUrl, hasEmbeddedSitting, isZorroModern, isZorroV4]);
+  }, [scene, robotScale, lowerModelUrl, hasEmbeddedSitting, isZorroModern, isPulperiaV4]);
 
   useLayoutEffect(() => {
     rigRefs.current = detectedRigRefs;
@@ -508,7 +511,7 @@ const GLBMeshRenderer: React.FC<{
     idleActionRef.current = idleAction ?? null;
     const animatedSet = new Set<string>();
     // V4 Sitting clip is authored as an 81-frame 3.375s seamless loop at 1.0x tempo
-    const idleTimeScale = isZorroV4 ? 1.0 : 0.65;
+    const idleTimeScale = isPulperiaV4 ? 1.0 : 0.65;
 
     if (idleAction) {
       const clip = idleAction.getClip();
@@ -565,12 +568,12 @@ const GLBMeshRenderer: React.FC<{
     hasEmbeddedSitting,
     detectedRigRefs,
     phaseOffset,
-    isZorroV4
+    isPulperiaV4
   ]);
 
   useLayoutEffect(() => {
     // Legacy V3 derives hand-local card placement from seat space; V4 uses direct hand.L pinch props.
-    if (!isZorroV3 || isZorroV4 || !detectedLeftHand || !groupRef.current || !handCardGroupRef.current) return;
+    if (!isZorroV3 || isPulperiaV4 || !detectedLeftHand || !groupRef.current || !handCardGroupRef.current) return;
 
     const anchor = getHandCardAnchor(
       groupRef.current,
@@ -581,7 +584,7 @@ const GLBMeshRenderer: React.FC<{
     handCardGroupRef.current.position.fromArray(anchor.position);
     handCardGroupRef.current.quaternion.fromArray(anchor.quaternion);
     handCardGroupRef.current.scale.fromArray(anchor.scale);
-  }, [isZorroV3, isZorroV4, detectedLeftHand, normalizedScene, phaseOffset]);
+  }, [isZorroV3, isPulperiaV4, detectedLeftHand, normalizedScene, phaseOffset]);
 
   const triggerEmbeddedClip = useMemo(() => {
     return (clipCandidates: string[]): boolean => {
@@ -939,7 +942,7 @@ const GLBMeshRenderer: React.FC<{
         restQuats
       );
 
-      if (isZorroV4) {
+      if (isPulperiaV4) {
         // Verified RIG_DonRenzo_V4 local bone axes in Sitting pose (post hand/finger roll alignment):
         // hand.L local +X = wrist pitch; forearm.R/hand.R local +X = flex/lift up, local +Z = inward swing
         applyAdditiveBoneRotation(
@@ -1205,7 +1208,7 @@ const GLBMeshRenderer: React.FC<{
   return (
     <group ref={groupRef} position={position} rotation={rotation}>
       <primitive object={normalizedScene} />
-      {isZorroV4 && detectedLeftHand
+      {isPulperiaV4 && detectedLeftHand
         ? createPortal(
             <group
               ref={handCardGroupRef}
@@ -1222,14 +1225,14 @@ const GLBMeshRenderer: React.FC<{
         : cardCount > 0 && (
             <group
               position={
-                isZorroV4
+                isPulperiaV4
                   ? ZORRO_V4_FALLBACK_CARDS_POSITION
                   : isZorroV3
                   ? ZORRO_HELD_CARDS_POSITION
                   : [0, 0.76, 0.42]
               }
               rotation={
-                isZorroV4
+                isPulperiaV4
                   ? ZORRO_V4_FALLBACK_CARDS_ROTATION
                   : isZorroV3
                   ? ZORRO_HELD_CARDS_ROTATION

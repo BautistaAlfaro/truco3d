@@ -187,8 +187,8 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   seatCharacters: {
     partner: "el_zorro",
-    rivalLeft: "el_zorro",
-    rivalRight: "el_zorro"
+    rivalLeft: "el_chancho",
+    rivalRight: "el_chancho"
   },
   isCharacterModalOpen: false,
 

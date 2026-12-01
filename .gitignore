@@ -38,6 +38,7 @@ assets-src/blender/backups/
 # 3D GLB assets: ignore legacy/heavy files, track essential production & fallback models
 *.glb
 !apps/web/public/models/el_zorro_v4.glb
+!apps/web/public/models/el_chancho_v4.glb
 !apps/web/public/models/el_zorro_v3.glb
 !apps/web/public/models/el_zorro_v2.glb
 !apps/web/public/models/el_zorro_prototype.glb

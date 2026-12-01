@@ -62,7 +62,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
     return (
       <group>
         <GLBCharacterLoader
-          character="EL_ZORRO"
+          character={previewChar.id}
           displayName={previewChar.name}
           isCurrentTurn={false}
           activeSignal={null}

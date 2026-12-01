@@ -373,13 +373,15 @@ describe("Pulpería Noir UI Components (SSR & State Contracts)", () => {
       currentScreen: "GAME_TABLE",
       seatCharacters: {
         partner: "el_zorro",
-        rivalLeft: "el_zorro",
-        rivalRight: "el_zorro"
+        rivalLeft: "el_chancho",
+        rivalRight: "el_chancho"
       }
     });
 
     const html = renderToStaticMarkup(<CharacterSelectorModal />);
     expect(html).toContain("Don Renzo V3");
+    expect(html).toContain("Don Carmelo");
+    expect(html).toContain("El Chancho");
     expect(html).toContain("Próximamente");
     expect(html).not.toContain("Goku");
     expect(html).not.toContain("Spider-Man");

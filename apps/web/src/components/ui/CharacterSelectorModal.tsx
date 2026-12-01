@@ -24,6 +24,14 @@ const PULPERIA_ROSTER: RosterEntry[] = [
     available: true
   },
   {
+    id: "el_chancho",
+    name: "Don Carmelo",
+    moniker: "El Chancho",
+    subtitle: "Carnicero de pulpería · Modelo 3D activo",
+    color: "#9f4a3c",
+    available: true
+  },
+  {
     id: "el_carpincho",
     name: "Don Severo Morales",
     moniker: "El Carpincho",
@@ -79,7 +87,7 @@ export const CharacterSelectorModal: React.FC = () => {
           type="button"
           onClick={() => setIsOpen(true)}
           className="hidden md:flex fixed top-3 left-3 z-20 bg-[#140e0a]/95 backdrop-blur-md border border-[#C8A96A]/45 hover:border-[#C8A96A] px-3 py-2 rounded-xl items-center gap-2 transition active:scale-95 group shadow-lg"
-          title="Elenco de la Mesa (Don Renzo V3)"
+          title="Elenco de la Mesa (Don Renzo y Don Carmelo)"
         >
           <Users className="w-4 h-4 text-[#ff9b54] group-hover:scale-110 transition-transform" />
           <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-[#f5e6ca]">
@@ -107,7 +115,7 @@ export const CharacterSelectorModal: React.FC = () => {
                 Elenco Pulpería Noir
               </h2>
               <p className="text-[10px] text-[#bfa984]">
-                Don Renzo V3 disponible en mesa
+                Don Renzo y Don Carmelo disponibles en mesa
               </p>
             </div>
           </div>
