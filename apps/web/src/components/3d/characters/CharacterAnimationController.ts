@@ -34,6 +34,8 @@ export enum CharacterMotionState {
 
   // 6. Ruleta Rusa / Clímax
   RUSSIAN_ROULETTE_AIM = "RUSSIAN_ROULETTE_AIM",
+  WATCHING_ROULETTE = "WATCHING_ROULETTE",
+  ELIMINATED_SLUMP = "ELIMINATED_SLUMP",
 
   // 7. Resultados y Reacciones
   WIN_CELEBRATE = "WIN_CELEBRATE",
@@ -728,6 +730,44 @@ export class CharacterAnimationController {
         out.rightArmZ += -0.14 * env;
         out.rightForearmX += -0.14 * env;
         out.rightHandPitch += -0.08 * env + jab * 1.4;
+        return env;
+      }
+
+      case CharacterMotionState.RUSSIAN_ROULETTE_AIM: {
+        const env = bellEnvelope(progress, 0.16, 0.85);
+        const tremor = Math.sin(pt * 24.0) * 0.015 * env;
+        out.chestPitch += -0.06 * env;
+        out.headPitch += -0.10 * env + tremor;
+        out.headYaw += 0.18 * env;
+        out.rightArmX += 0.62 * env + tremor * 1.4;
+        out.rightArmZ += -0.22 * env;
+        out.rightForearmX += 0.72 * env;
+        out.rightHandPitch += -0.24 * env;
+        return env;
+      }
+
+      case CharacterMotionState.WATCHING_ROULETTE: {
+        const env = bellEnvelope(progress, 0.15, 0.85);
+        const wince = Math.sin(pt * 6.5) * 0.03 * env;
+        out.chestPitch += -0.10 * env;
+        out.headPitch += (-0.08 + wince) * env;
+        out.headYaw += 0.12 * env;
+        out.leftArmX += 0.24 * env;
+        out.leftForearmY += -0.28 * env;
+        out.leftHandPitch += -0.18 * env;
+        out.rightArmX += 0.34 * env;
+        out.rightForearmX += 0.42 * env;
+        out.rightHandPitch += -0.20 * env;
+        return env;
+      }
+
+      case CharacterMotionState.ELIMINATED_SLUMP: {
+        const env = bellEnvelope(progress, 0.10, 0.92);
+        out.chestPitch += 0.42 * env;
+        out.headPitch += 0.36 * env;
+        out.headYaw += 0.22 * env;
+        out.leftArmX += -0.18 * env;
+        out.rightArmX += -0.20 * env;
         return env;
       }
 

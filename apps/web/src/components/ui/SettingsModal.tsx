@@ -34,6 +34,8 @@ export const SettingsModal: React.FC = () => {
   const setDeckStyle = useGameStore((s) => s.setDeckStyle);
   const accessibilitySettings = useGameStore((s) => s.accessibilitySettings);
   const setAccessibilitySettings = useGameStore((s) => s.setAccessibilitySettings);
+  const voiceMuted = useGameStore((s) => s.voiceMuted);
+  const setVoiceMuted = useGameStore((s) => s.setVoiceMuted);
 
   const [volumes, setVolumes] = useState<Record<AudioBusType, number>>({
     MASTER: 0.85,
@@ -106,6 +108,7 @@ export const SettingsModal: React.FC = () => {
     audioManager.setMemeVolume(0.38);
     setGraphicsSettings({ bloom: true, vignette: true, highQuality: true });
     setAccessibilitySettings({ reduceEffects: false, mutePublicEmotes: false, highContrastCards: false, touchHaptics: false });
+    setVoiceMuted(false);
     setKeybindingsState(resetKeybindings());
     setListeningAction(null);
   };
@@ -234,6 +237,38 @@ export const SettingsModal: React.FC = () => {
                 className="w-full accent-[#c59b4f] h-1.5 bg-[#120a06] rounded-lg cursor-pointer"
               />
             </div>
+
+            <div>
+              <div className="flex justify-between text-xs text-[#f3e6cc]/90 mb-1">
+                <span>Volumen de Voz</span>
+                <span className="font-mono text-[#e3be74]">
+                  {Math.round(volumes.VOICE * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                aria-label="Volumen de Voz"
+                min="0"
+                max="1"
+                step="0.01"
+                value={volumes.VOICE}
+                onChange={(e) =>
+                  handleVolumeChange("VOICE", parseFloat(e.target.value))
+                }
+                className="w-full accent-[#c59b4f] h-1.5 bg-[#120a06] rounded-lg cursor-pointer"
+              />
+            </div>
+
+            <label className="flex items-center justify-between gap-2 text-xs text-[#f3e6cc]/90 cursor-pointer py-1">
+              <span>Silenciar micrófonos en mesa</span>
+              <input
+                type="checkbox"
+                aria-label="Silenciar micrófonos en mesa"
+                checked={voiceMuted}
+                onChange={(e) => setVoiceMuted(e.target.checked)}
+                className="accent-[#c59b4f] w-4 h-4 rounded cursor-pointer"
+              />
+            </label>
 
             <div>
               <div className="flex justify-between items-center text-xs text-[#f3e6cc] mb-1">

@@ -270,7 +270,7 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
     };
   }, [handlePlayCard, clearSuppressNextClickSoon, reduceEffects, releaseWorld, canPlay, pendingActionId]);
 
-  // Converged single-hand radial pinch fan with monotonic Z-shingling (zero z-fighting)
+  // Converged single-hand radial pinch fan (-6°, 0°, +6°) with monotonic Z-shingling (LT-212)
   const getCardFanTransform = useCallback(
     (index: number, total: number) => {
       if (total === 1) {
@@ -279,9 +279,9 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
       const offset = index - centerIndex;
       const posX = offset * 0.044;
       const posY = -Math.abs(offset) * 0.011;
-      const posZ = offset * 0.0024;
-      const rotZ = -offset * 0.175;
-      const rotY = offset * 0.03;
+      const posZ = offset * 0.0028;
+      const rotZ = -offset * 0.1047;
+      const rotY = offset * 0.032;
       return { posX, posY, posZ, rotZ, rotY };
     },
     [centerIndex]
@@ -425,11 +425,12 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
       const targetPosX = fan.posX;
       const targetPosY = fan.posY + (isHovered ? 0.028 : 0);
       const targetPosZ = fan.posZ + (isHovered ? 0.016 : 0);
+      const targetHoverRotX = isHovered ? 0.11 : 0;
 
       cardGroup.position.x = THREE.MathUtils.lerp(cardGroup.position.x, targetPosX, cardLerp);
       cardGroup.position.y = THREE.MathUtils.lerp(cardGroup.position.y, targetPosY, cardLerp);
       cardGroup.position.z = THREE.MathUtils.lerp(cardGroup.position.z, targetPosZ, cardLerp);
-      cardGroup.rotation.x = THREE.MathUtils.lerp(cardGroup.rotation.x, 0, cardLerp);
+      cardGroup.rotation.x = THREE.MathUtils.lerp(cardGroup.rotation.x, targetHoverRotX, cardLerp);
       cardGroup.rotation.y = THREE.MathUtils.lerp(cardGroup.rotation.y, fan.rotY, cardLerp);
       cardGroup.rotation.z = THREE.MathUtils.lerp(cardGroup.rotation.z, fan.rotZ, cardLerp);
       cardGroup.scale.setScalar(1);

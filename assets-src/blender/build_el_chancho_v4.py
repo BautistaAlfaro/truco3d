@@ -1285,6 +1285,43 @@ def add_chancho_shape_keys(head, eyelids, brows, snout, tusks, cigar):
             co.y += jaw_m * 0.008 + cavity_m * 0.015
         return co
 
+    def sk_chancho_viseme(drop_z, upper_lift_z=0.0, width_scale=0.0, forward_pucker=0.0):
+        def fn(co):
+            lz = co.z - 1.545
+            ax = abs(co.x)
+            seam_lz = -0.046 + 0.010 * ((ax / 0.060) ** 2)
+            lip_band = (
+                math.exp(-(((lz - seam_lz) / 0.018) ** 2))
+                * _smoothstep(-0.080, -0.150, co.y)
+                * math.exp(-((ax / 0.072) ** 2))
+            )
+            if co.y < -0.070 and lz < seam_lz + 0.004:
+                cavity_m = (
+                    math.exp(-(((lz - (seam_lz - 0.004)) / 0.007) ** 2))
+                    * _smoothstep(-0.095, -0.150, co.y)
+                    * math.exp(-((ax / 0.058) ** 2))
+                )
+                jaw_m = (
+                    _smoothstep(seam_lz + 0.003, seam_lz - 0.018, lz)
+                    * _smoothstep(-0.070, -0.130, co.y)
+                    * math.exp(-((ax / 0.084) ** 2))
+                )
+                co.z -= jaw_m * drop_z
+                co.y += jaw_m * (drop_z * 0.30) + cavity_m * 0.015
+            if upper_lift_z != 0.0 and co.y < -0.090 and lz >= seam_lz - 0.003 and lz < seam_lz + 0.026:
+                up_m = (
+                    math.exp(-(((lz - (seam_lz + 0.009)) / 0.012) ** 2))
+                    * _smoothstep(-0.090, -0.150, co.y)
+                    * math.exp(-((ax / 0.066) ** 2))
+                )
+                co.z += up_m * upper_lift_z
+            if forward_pucker != 0.0:
+                co.y -= lip_band * forward_pucker
+            if width_scale != 0.0:
+                co.x *= (1.0 + lip_band * width_scale)
+            return co
+        return fn
+
     make_key(head, "browRaise", sk_brow_raise)
     make_key(head, "winkLeft", sk_head_wink_left)
     make_key(head, "smirk", sk_smirk)
@@ -1292,6 +1329,11 @@ def add_chancho_shape_keys(head, eyelids, brows, snout, tusks, cigar):
     make_key(head, "mouthRight", sk_mouth_side(-1.0))
     make_key(head, "kissPout", sk_kiss_pout)
     make_key(head, "jawOpen", sk_jaw_open)
+    make_key(head, "mouthOpen", sk_chancho_viseme(0.030, upper_lift_z=0.004))
+    make_key(head, "viseme_AA", sk_chancho_viseme(0.038, upper_lift_z=0.007, width_scale=-0.06))
+    make_key(head, "viseme_OO", sk_chancho_viseme(0.018, upper_lift_z=0.002, width_scale=-0.30, forward_pucker=0.019))
+    make_key(head, "viseme_EE", sk_chancho_viseme(0.013, upper_lift_z=0.006, width_scale=0.20))
+    make_key(head, "talk_chatter", sk_chancho_viseme(0.022, upper_lift_z=0.005, forward_pucker=0.005))
 
     # --- EYELIDS (Clip-free spherical chord clearance for boar eyes) ---
     eyelids.shape_key_add(name="Basis", from_mix=False)
@@ -1365,6 +1407,11 @@ def add_chancho_shape_keys(head, eyelids, brows, snout, tusks, cigar):
     # --- TUSKS & CIGAR ---
     tusks.shape_key_add(name="Basis", from_mix=False)
     make_key(tusks, "jawOpen", lambda co: Vector((co.x, co.y + 0.008, co.z - 0.025)))
+    make_key(tusks, "mouthOpen", lambda co: Vector((co.x, co.y + 0.008, co.z - 0.026)))
+    make_key(tusks, "viseme_AA", lambda co: Vector((co.x, co.y + 0.010, co.z - 0.032)))
+    make_key(tusks, "viseme_OO", lambda co: Vector((co.x * 0.90, co.y - 0.010, co.z - 0.014)))
+    make_key(tusks, "viseme_EE", lambda co: Vector((co.x * 1.08, co.y + 0.004, co.z - 0.009)))
+    make_key(tusks, "talk_chatter", lambda co: Vector((co.x, co.y + 0.005, co.z - 0.018)))
     make_key(tusks, "mouthLeft", lambda co: Vector((co.x + 0.014, co.y, co.z)))
     make_key(tusks, "mouthRight", lambda co: Vector((co.x - 0.014, co.y, co.z)))
     make_key(tusks, "smirk", lambda co: Vector((co.x - 0.004, co.y + 0.004, co.z + 0.009 if co.x < 0 else co.z)))
@@ -1375,6 +1422,11 @@ def add_chancho_shape_keys(head, eyelids, brows, snout, tusks, cigar):
     make_key(cigar, "mouthRight", lambda co: Vector((co.x - 0.016, co.y + 0.002, co.z + 0.004)))
     make_key(cigar, "kissPout", lambda co: Vector((co.x + 0.010, co.y - 0.015, co.z)))
     make_key(cigar, "jawOpen", lambda co: Vector((co.x, co.y + 0.008, co.z - 0.024)))
+    make_key(cigar, "mouthOpen", lambda co: Vector((co.x, co.y + 0.008, co.z - 0.025)))
+    make_key(cigar, "viseme_AA", lambda co: Vector((co.x, co.y + 0.010, co.z - 0.031)))
+    make_key(cigar, "viseme_OO", lambda co: Vector((co.x + 0.007, co.y - 0.012, co.z - 0.013)))
+    make_key(cigar, "viseme_EE", lambda co: Vector((co.x - 0.006, co.y + 0.004, co.z - 0.009)))
+    make_key(cigar, "talk_chatter", lambda co: Vector((co.x, co.y + 0.005, co.z - 0.017)))
 
 
 def build_el_chancho_v4(save_blend=None):

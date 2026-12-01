@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import { AlertTriangle, CheckCircle2, ShieldCheck, Trophy, XCircle } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, Film, ShieldCheck, Trophy, XCircle } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { useGameStore } from "../../store/game-store";
 import {
@@ -11,6 +11,7 @@ import {
 } from "../../network/socket-client";
 import { trackEvent } from "../../lib/analytics";
 import { recordMatchOutcome } from "../../lib/player-stats";
+import { viralClipRecorder } from "../../lib/viral-clip-recorder";
 import { pickTrucoQuip } from "../../presentation/truco-quips";
 import { RematchControls } from "./RematchControls";
 import { AuthModal } from "./AuthModal";
@@ -28,6 +29,7 @@ export const RoundOutcomeBanner: React.FC = () => {
   const resetGame = useGameStore((s) => s.resetGame);
   const { user, openAuthModal } = useAuth();
   const recordedMatchKeyRef = useRef<string | null>(null);
+  const [clipStatus, setClipStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (!gameState || gameState.phase !== "MATCH_END") return;
@@ -342,6 +344,23 @@ export const RoundOutcomeBanner: React.FC = () => {
         {isMatchEnd && (
           <div className="mt-4 pt-3 border-t border-[#c59b4f]/25 flex flex-col gap-2">
             <RematchControls />
+            <button
+              type="button"
+              onClick={() => {
+                const caption = wonMatch ? "¡VICTORIA EN LA PULPERÍA!" : "¡PARTIDA DE INFARTO!";
+                setClipStatus("Procesando clip 9:16...");
+                void viralClipRecorder.exportVerticalClip(caption).then((ok) => {
+                  setClipStatus(ok ? "Clip 9:16 descargado." : "Sin buffer de video disponible.");
+                });
+              }}
+              className="w-full py-2 px-4 rounded-xl bg-[#26160d] hover:bg-[#382114] border border-[#c59b4f]/45 text-[#e3be74] font-mono text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <Film className="w-3.5 h-3.5" />
+              <span>Guardar Clip Viral 9:16 (15s)</span>
+            </button>
+            {clipStatus && (
+              <p className="text-center text-[10px] font-mono text-[#e3be74]/85">{clipStatus}</p>
+            )}
             <button
               type="button"
               onClick={handleReturnToLobby}

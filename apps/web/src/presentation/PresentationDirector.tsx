@@ -19,6 +19,18 @@ export const PresentationDirector: React.FC = () => {
   const prevRoundWinnerRef = useRef<string | null>(null);
   const prevMatchWinnerRef = useRef<string | null>(null);
   const prevPunishmentStageRef = useRef<string | null>(null);
+  const prevValeCuatroAcceptedRef = useRef<boolean>(false);
+  const prevEnvido33RoundRef = useRef<number | null>(null);
+  const clipCueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (clipCueTimerRef.current) {
+        clearTimeout(clipCueTimerRef.current);
+        clipCueTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!gameState) return;
@@ -35,6 +47,7 @@ export const PresentationDirector: React.FC = () => {
       prevEnvidoCallsLengthRef.current = 0;
       prevEnvidoStatusRef.current = "IDLE";
       prevRoundWinnerRef.current = null;
+      prevValeCuatroAcceptedRef.current = false;
 
       presentationBus.emit("ROUND_STARTED", {
         roundNumber: gameState.roundNumber,
@@ -181,6 +194,42 @@ export const PresentationDirector: React.FC = () => {
         stage: gameState.punishment.animationStage,
         result: gameState.punishment.result
       });
+      if (gameState.punishment.animationStage === "TRIGGER_PULLED") {
+        const caption =
+          gameState.punishment.result === "ELIMINATED"
+            ? "¡RULETA RUSA FATAL!"
+            : "¡SOBREVIÓ AL TAMBOR!";
+        if (clipCueTimerRef.current) clearTimeout(clipCueTimerRef.current);
+        clipCueTimerRef.current = setTimeout(() => {
+          useGameStore.getState().setViralClipCue({ caption, triggeredAt: Date.now() });
+        }, 3000);
+      }
+    }
+
+    // 10. Viral Clip Peak Triggers (3s delayed cue for Vale Cuatro accepted & Envido 33)
+    const valeCuatroAccepted =
+      gameState.truco?.level === "VALE_CUATRO" && gameState.truco?.status === "ACCEPTED";
+    if (valeCuatroAccepted && !prevValeCuatroAcceptedRef.current) {
+      prevValeCuatroAcceptedRef.current = true;
+      if (clipCueTimerRef.current) clearTimeout(clipCueTimerRef.current);
+      clipCueTimerRef.current = setTimeout(() => {
+        useGameStore
+          .getState()
+          .setViralClipCue({ caption: "¡QUIERO VALE CUATRO!", triggeredAt: Date.now() });
+      }, 3000);
+    }
+
+    const declared33 =
+      gameState.envido?.declaredValues &&
+      Object.values(gameState.envido.declaredValues).some((v) => v === 33);
+    if (declared33 && prevEnvido33RoundRef.current !== gameState.roundNumber) {
+      prevEnvido33RoundRef.current = gameState.roundNumber;
+      if (clipCueTimerRef.current) clearTimeout(clipCueTimerRef.current);
+      clipCueTimerRef.current = setTimeout(() => {
+        useGameStore
+          .getState()
+          .setViralClipCue({ caption: "¡33 DE ENVIDO!", triggeredAt: Date.now() });
+      }, 3000);
     }
   }, [gameState, localPlayerId]);
 

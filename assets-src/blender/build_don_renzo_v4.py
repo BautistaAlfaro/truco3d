@@ -1654,6 +1654,43 @@ def add_facial_shape_keys(head, eyelids, brows, nose, toothpick):
             co.y += jaw_m * 0.009 + cavity_m * 0.014
         return co
 
+    def sk_mouth_viseme(drop_z, upper_lift_z=0.0, width_scale=0.0, forward_pucker=0.0):
+        def fn(co):
+            lz = co.z - 1.545
+            ax = abs(co.x)
+            seam_lz = -0.035 + 0.012 * ((ax / 0.048) ** 2)
+            lip_band = (
+                math.exp(-(((lz - seam_lz) / 0.016) ** 2))
+                * _smoothstep(-0.085, -0.155, co.y)
+                * math.exp(-((ax / 0.056) ** 2))
+            )
+            if co.y < -0.075 and lz < seam_lz + 0.004:
+                cavity_m = (
+                    math.exp(-(((lz - (seam_lz - 0.004)) / 0.0065) ** 2))
+                    * _smoothstep(-0.10, -0.155, co.y)
+                    * math.exp(-((ax / 0.046) ** 2))
+                )
+                jaw_m = (
+                    _smoothstep(seam_lz + 0.002, seam_lz - 0.016, lz)
+                    * _smoothstep(-0.075, -0.135, co.y)
+                    * math.exp(-((ax / 0.068) ** 2))
+                )
+                co.z -= jaw_m * drop_z
+                co.y += jaw_m * (drop_z * 0.34) + cavity_m * 0.015
+            if upper_lift_z != 0.0 and co.y < -0.095 and lz >= seam_lz - 0.003 and lz < seam_lz + 0.024:
+                up_m = (
+                    math.exp(-(((lz - (seam_lz + 0.008)) / 0.011) ** 2))
+                    * _smoothstep(-0.095, -0.155, co.y)
+                    * math.exp(-((ax / 0.050) ** 2))
+                )
+                co.z += up_m * upper_lift_z
+            if forward_pucker != 0.0:
+                co.y -= lip_band * forward_pucker
+            if width_scale != 0.0:
+                co.x *= (1.0 + lip_band * width_scale)
+            return co
+        return fn
+
     make_key(head, "browRaise", sk_brow_raise)
     make_key(head, "winkLeft", sk_head_wink_left)
     make_key(head, "smirk", sk_smirk)
@@ -1661,6 +1698,11 @@ def add_facial_shape_keys(head, eyelids, brows, nose, toothpick):
     make_key(head, "mouthRight", sk_mouth_side(-1.0))
     make_key(head, "kissPout", sk_kiss_pout)
     make_key(head, "jawOpen", sk_jaw_open)
+    make_key(head, "mouthOpen", sk_mouth_viseme(0.028, upper_lift_z=0.004))
+    make_key(head, "viseme_AA", sk_mouth_viseme(0.036, upper_lift_z=0.007, width_scale=-0.06))
+    make_key(head, "viseme_OO", sk_mouth_viseme(0.017, upper_lift_z=0.002, width_scale=-0.34, forward_pucker=0.020))
+    make_key(head, "viseme_EE", sk_mouth_viseme(0.012, upper_lift_z=0.007, width_scale=0.22))
+    make_key(head, "talk_chatter", sk_mouth_viseme(0.020, upper_lift_z=0.005, forward_pucker=0.005))
 
     # --- EYELIDS: blink, winkLeft, browRaise (full clip-free spherical closure + wide-eyed flash) ---
     eyelids.shape_key_add(name="Basis", from_mix=False)
@@ -1750,6 +1792,11 @@ def add_facial_shape_keys(head, eyelids, brows, nose, toothpick):
     make_key(toothpick, "mouthRight", lambda co: Vector((co.x - 0.016, co.y + 0.002, co.z + 0.004)))
     make_key(toothpick, "kissPout", lambda co: Vector((co.x + 0.010, co.y - 0.016, co.z)))
     make_key(toothpick, "jawOpen", lambda co: Vector((co.x, co.y + 0.009, co.z - 0.022)))
+    make_key(toothpick, "mouthOpen", lambda co: Vector((co.x, co.y + 0.009, co.z - 0.023)))
+    make_key(toothpick, "viseme_AA", lambda co: Vector((co.x, co.y + 0.011, co.z - 0.029)))
+    make_key(toothpick, "viseme_OO", lambda co: Vector((co.x + 0.008, co.y - 0.012, co.z - 0.012)))
+    make_key(toothpick, "viseme_EE", lambda co: Vector((co.x - 0.006, co.y + 0.004, co.z - 0.008)))
+    make_key(toothpick, "talk_chatter", lambda co: Vector((co.x, co.y + 0.005, co.z - 0.015)))
 
 
 # ============================================================================

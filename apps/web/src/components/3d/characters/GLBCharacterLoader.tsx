@@ -23,6 +23,7 @@ import {
   stepOneShotSlotEnvelopes
 } from "./CharacterAnimationController";
 import { presentationBus } from "../../../presentation/presentation-bus";
+import { getActiveVoiceSample, triggerSyntheticSpeechBurst } from "../../../presentation/voice-telemetry";
 import { useGameStore } from "../../../store/game-store";
 import { CHARACTER_REGISTRY } from "../../../config/character-registry";
 import { getHandCardAnchor } from "./hand-card-anchor";
@@ -102,6 +103,7 @@ interface ExtraRigRefs {
   earL: THREE.Object3D | null;
   earR: THREE.Object3D | null;
   tailTip: THREE.Object3D | null;
+  jaw: THREE.Object3D | null;
 }
 
 const GLBMeshRenderer: React.FC<{
@@ -150,7 +152,8 @@ const GLBMeshRenderer: React.FC<{
   const extraRigRefs = useRef<ExtraRigRefs>({
     earL: null,
     earR: null,
-    tailTip: null
+    tailTip: null,
+    jaw: null
   });
   const restQuatsRef = useRef<Map<THREE.Object3D, THREE.Quaternion>>(new Map());
   const restEntriesRef = useRef<
@@ -232,7 +235,8 @@ const GLBMeshRenderer: React.FC<{
     const detectedExtra: ExtraRigRefs = {
       earL: null,
       earR: null,
-      tailTip: null
+      tailTip: null,
+      jaw: null
     };
     const morphMeshes: THREE.Mesh[] = [];
     let leftHand: THREE.Bone | null = null;
@@ -318,6 +322,7 @@ const GLBMeshRenderer: React.FC<{
 
       if (isBone && (norm === "earl" || norm === "leftear")) detectedExtra.earL = obj;
       if (isBone && (norm === "earr" || norm === "rightear")) detectedExtra.earR = obj;
+      if (isBone && norm === "jaw") detectedExtra.jaw = obj;
       if (isBone && (norm === "tail03" || norm === "tail04")) {
         detectedExtra.tailTip = obj;
       } else if (isBone && norm === "tail02" && !detectedExtra.tailTip) {
@@ -390,6 +395,7 @@ const GLBMeshRenderer: React.FC<{
     captureRest(detectedExtra.earL);
     captureRest(detectedExtra.earR);
     captureRest(detectedExtra.tailTip);
+    captureRest(detectedExtra.jaw);
 
     if (!hasEmbeddedSitting) {
       if (detected.leftUpperLeg) detected.leftUpperLeg.rotation.x = -1.48;
@@ -679,6 +685,7 @@ const GLBMeshRenderer: React.FC<{
             : CharacterMotionState.CALL_TRUCO_CHALLENGE,
           1550
         );
+        triggerSyntheticSpeechBurst(playerId, isHighCall ? "LOW" : "MID", 1100);
         reactionMorphUntilRef.current = {
           smirk: 0.85,
           browRaise: 0.45,
@@ -693,6 +700,7 @@ const GLBMeshRenderer: React.FC<{
     const unsubEnvido = presentationBus.on("ENVIDO_CALLED", (data) => {
       if (data.callerPlayerId === playerId) {
         animController.triggerState(CharacterMotionState.CALL_ENVIDO_CASUAL, 1350);
+        triggerSyntheticSpeechBurst(playerId, "MID", 900);
         reactionMorphUntilRef.current = {
           smirk: 0.45,
           browRaise: 0.35,
@@ -706,6 +714,7 @@ const GLBMeshRenderer: React.FC<{
 
     const unsubCallResponse = presentationBus.on("CALL_RESPONSE", (data) => {
       if (data.responderPlayerId === playerId) {
+        triggerSyntheticSpeechBurst(playerId, data.accepted ? "HIGH" : "LOW", 800);
         if (data.accepted) {
           animController.triggerState(CharacterMotionState.CALL_TRUCO_CHALLENGE, 1000);
           reactionMorphUntilRef.current = {
@@ -786,6 +795,31 @@ const GLBMeshRenderer: React.FC<{
       }
     });
 
+    const unsubPunishment = presentationBus.on("PUNISHMENT_TRIGGERED", (data) => {
+      if (!playerId) return;
+      if (data.targetPlayerId === playerId) {
+        if (data.stage === "AIMING") {
+          animController.triggerState(CharacterMotionState.RUSSIAN_ROULETTE_AIM, 3400);
+        } else if (data.stage === "TRIGGER_PULLED") {
+          if (data.result === "ELIMINATED") {
+            animController.triggerState(CharacterMotionState.ELIMINATED_SLUMP, 4500);
+          } else {
+            animController.triggerState(CharacterMotionState.WIN_CELEBRATE, 1800);
+          }
+        }
+      } else if (data.stage === "AIMING") {
+        animController.triggerState(CharacterMotionState.WATCHING_ROULETTE, 3200);
+        animController.lookAtOpponent(0, 2600);
+      } else if (data.stage === "TRIGGER_PULLED") {
+        animController.triggerState(
+          data.result === "ELIMINATED"
+            ? CharacterMotionState.EMOTE_LAUGH
+            : CharacterMotionState.LOSE_DISAPPOINT,
+          1600
+        );
+      }
+    });
+
     return () => {
       unsubCard();
       unsubDealt();
@@ -796,6 +830,7 @@ const GLBMeshRenderer: React.FC<{
       unsubRound();
       unsubMatch();
       unsubEmote();
+      unsubPunishment();
     };
   }, [playerId, teamId, animController, triggerEmbeddedClip]);
 
@@ -871,12 +906,16 @@ const GLBMeshRenderer: React.FC<{
       const animatedBones = animatedIdleBonesRef.current;
       const restQuats = restQuatsRef.current;
 
-      // Resolve gaze priority: procedural event glance > manual look matrix > living idle saccades
+      // Resolve gaze priority: procedural event glance > continuous free gaze > manual look matrix > living idle saccades
+      const freeGaze = playerId ? useGameStore.getState().playerFreeGazes[playerId] : undefined;
       let targetYaw = 0;
       let targetPitch = 0.03;
       if (animController.getProceduralLookTarget(now, _lookScratch)) {
         targetYaw = _lookScratch.yaw;
         targetPitch = _lookScratch.pitch;
+      } else if (freeGaze) {
+        targetYaw = THREE.MathUtils.clamp(-freeGaze.yaw * 0.55, -0.45, 0.45);
+        targetPitch = THREE.MathUtils.clamp(-freeGaze.pitch * 0.5, -0.25, 0.25);
       } else if (look) {
         targetYaw = (look.col - 1) * -0.28;
         targetPitch = (look.row - 1) * 0.18;
@@ -1096,6 +1135,18 @@ const GLBMeshRenderer: React.FC<{
       const tailSway = (Math.sin(pt * 0.95) * 0.075 + Math.sin(pt * 2.1 + 0.8) * 0.025) * tailEnergy;
       const tailLift = Math.cos(pt * 0.72 + 0.3) * 0.035 * tailEnergy;
       applyAdditiveBoneRotation(extra.tailTip, tailLift, 0, tailSway, animatedBones, restQuats);
+
+      // Articulated jaw bone driven smoothly by live voice RMS or call reactions (LT-127)
+      const speechSample = playerId ? getActiveVoiceSample(playerId, Date.now()) : null;
+      const speechMod = speechSample ? speechSample.rms * (0.65 + 0.35 * Math.abs(Math.sin(pt * 14.0))) : 0;
+      if (extra.jaw && !activeSignal) {
+        const jawRad = speechMod > 0.02
+          ? speechMod * 0.22
+          : (now < reactionMorphUntilRef.current.expiresAt && reactionMorphUntilRef.current.jawOpen > 0
+            ? reactionMorphUntilRef.current.jawOpen * 0.16 * (0.55 + 0.45 * Math.abs(Math.sin(pt * 9.5)))
+            : 0);
+        applyAdditiveBoneRotation(extra.jaw, jawRad, 0, 0, animatedBones, restQuats);
+      }
     } else if (totalOneShotWeight < 0.5) {
       animController.update(t, rigRefs.current, look, activeSignal, cardCount, kinematicsOptionsRef.current);
 
@@ -1153,14 +1204,24 @@ const GLBMeshRenderer: React.FC<{
           : isCurrentTurn && !activeSignal
           ? 0.22
           : 0.0;
+      const liveVoice = playerId ? getActiveVoiceSample(playerId, Date.now()) : null;
+      const voiceAmp = !activeSignal && liveVoice ? liveVoice.rms * (0.6 + 0.4 * Math.abs(Math.sin(pt * 14.5))) : 0;
+      const mouthOpenTarget = voiceAmp > 0.03 ? voiceAmp * 0.85 : 0.0;
+      const visemeAATarget = !activeSignal && liveVoice?.pitchBand === "LOW" ? voiceAmp : 0.0;
+      const visemeOOTarget = !activeSignal && liveVoice?.pitchBand === "MID" ? voiceAmp * 0.92 : 0.0;
+      const visemeEETarget = !activeSignal && liveVoice?.pitchBand === "HIGH" ? voiceAmp * 0.92 : 0.0;
+      const talkChatterTarget = voiceAmp > 0.03 ? Math.min(1, voiceAmp * (0.45 + 0.55 * Math.abs(Math.cos(pt * 18.0)))) : 0.0;
+
       const jawOpenTarget =
-        hasActiveReaction && reactionMorphUntilRef.current.jawOpen > 0 && !activeSignal
+        voiceAmp > 0.03
+          ? voiceAmp * 0.75
+          : hasActiveReaction && reactionMorphUntilRef.current.jawOpen > 0 && !activeSignal
           ? reactionMorphUntilRef.current.jawOpen * (0.55 + 0.45 * Math.abs(Math.sin(pt * 9.5)))
           : 0.0;
 
       const morphLerp = 1 - Math.exp(-8 * dt);
       const winkLerp = 1 - Math.exp(-18 * dt);
-      const jawLerp = jawOpenTarget > 0 ? winkLerp : morphLerp;
+      const jawLerp = jawOpenTarget > 0 || mouthOpenTarget > 0 ? winkLerp : morphLerp;
       const meshes = morphMeshesRef.current;
 
       for (let m = 0; m < meshes.length; m++) {
@@ -1180,6 +1241,11 @@ const GLBMeshRenderer: React.FC<{
         setMorphTarget(dict, influences, "smirk", smirkTarget, morphLerp);
         setMorphTarget(dict, influences, "kissPout", kissTarget, morphLerp);
         setMorphTarget(dict, influences, "jawOpen", jawOpenTarget, jawLerp);
+        setMorphTarget(dict, influences, "mouthOpen", mouthOpenTarget, jawLerp);
+        setMorphTarget(dict, influences, "viseme_AA", visemeAATarget, jawLerp);
+        setMorphTarget(dict, influences, "viseme_OO", visemeOOTarget, jawLerp);
+        setMorphTarget(dict, influences, "viseme_EE", visemeEETarget, jawLerp);
+        setMorphTarget(dict, influences, "talk_chatter", talkChatterTarget, jawLerp);
 
         setMorphTarget(dict, influences, "wink_L", winkTarget, winkLerp);
         setMorphTarget(dict, influences, "brow_raise_both", browTarget, morphLerp);

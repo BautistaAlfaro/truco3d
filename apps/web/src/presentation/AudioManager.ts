@@ -59,9 +59,15 @@ export class AudioManager {
   private isRandomMemeSchedulerRunning: boolean = false;
 
   private ambientSource: AudioBufferSourceNode | null = null;
+  private ambientFilter: BiquadFilterNode | null = null;
   private ambientInterval: any = null;
   private isAmbientRunning = false;
   private isSubscribed = false;
+  private rouletteTensionActive = false;
+  private rouletteHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private tinnitusOsc: OscillatorNode | null = null;
+  private tinnitusGain: GainNode | null = null;
+  private masterStreamDest: MediaStreamAudioDestinationNode | null = null;
 
   public static getInstance(): AudioManager {
     if (!AudioManager.instance) {
@@ -643,6 +649,189 @@ export class AudioManager {
     osc.stop(now + 0.6);
   }
 
+  public playBulletLoad(): void {
+    const ctx = this.initContext();
+    const bus = this.busGains.SFX;
+    if (!ctx || !bus) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(980, now + 0.055);
+    gain.gain.setValueAtTime(0.28, now);
+    gain.gain.exponentialRampToValueAtTime(0.008, now + 0.08);
+    osc.connect(gain);
+    gain.connect(bus);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
+  public playCylinderSpin(): void {
+    const ctx = this.initContext();
+    const bus = this.busGains.SFX;
+    if (!ctx || !bus) return;
+
+    const now = ctx.currentTime;
+    for (let i = 0; i < 6; i++) {
+      const start = now + i * 0.065;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(1600 - i * 95, start);
+      osc.frequency.exponentialRampToValueAtTime(620, start + 0.025);
+      gain.gain.setValueAtTime(0.11, start);
+      gain.gain.exponentialRampToValueAtTime(0.005, start + 0.028);
+      osc.connect(gain);
+      gain.connect(bus);
+      osc.start(start);
+      osc.stop(start + 0.03);
+    }
+  }
+
+  public setRouletteTension(active: boolean): void {
+    if (this.rouletteTensionActive === active) return;
+    this.rouletteTensionActive = active;
+
+    const ctx = this.initContext();
+    const ambGain = this.busGains.AMBIENT;
+    const sfxBus = this.busGains.SFX;
+
+    if (active) {
+      if (ctx && this.ambientFilter) {
+        this.ambientFilter.frequency.setTargetAtTime(135, ctx.currentTime, 0.25);
+      }
+      if (ctx && ambGain) {
+        ambGain.gain.setTargetAtTime(Math.max(0.04, this.volumes.AMBIENT * 0.18), ctx.currentTime, 0.25);
+      }
+      if (!this.rouletteHeartbeatTimer) {
+        this.playHeartbeat();
+        this.rouletteHeartbeatTimer = setInterval(() => this.playHeartbeat(), 640);
+      }
+      if (ctx && sfxBus && !this.tinnitusOsc) {
+        try {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(3400, ctx.currentTime);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0.014, ctx.currentTime + 0.8);
+          osc.connect(gain);
+          gain.connect(sfxBus);
+          osc.start();
+          this.tinnitusOsc = osc;
+          this.tinnitusGain = gain;
+        } catch {
+          // Ignore oscillator failures
+        }
+      }
+      return;
+    }
+
+    if (ctx && this.ambientFilter) {
+      this.ambientFilter.frequency.setTargetAtTime(380, ctx.currentTime, 0.35);
+    }
+    if (ctx && ambGain) {
+      ambGain.gain.setTargetAtTime(this.volumes.AMBIENT, ctx.currentTime, 0.35);
+    }
+    if (this.rouletteHeartbeatTimer) {
+      clearInterval(this.rouletteHeartbeatTimer);
+      this.rouletteHeartbeatTimer = null;
+    }
+    if (this.tinnitusOsc) {
+      try {
+        this.tinnitusOsc.stop();
+        this.tinnitusOsc.disconnect();
+      } catch {}
+      this.tinnitusOsc = null;
+    }
+    if (this.tinnitusGain) {
+      try {
+        this.tinnitusGain.disconnect();
+      } catch {}
+      this.tinnitusGain = null;
+    }
+  }
+
+  public syncListenerOrientation(
+    posX: number,
+    posY: number,
+    posZ: number,
+    fwdX: number,
+    fwdY: number,
+    fwdZ: number,
+    upX: number,
+    upY: number,
+    upZ: number
+  ): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const listener = ctx.listener;
+    const t = ctx.currentTime;
+    if ("positionX" in listener && listener.positionX) {
+      listener.positionX.setValueAtTime(posX, t);
+      listener.positionY.setValueAtTime(posY, t);
+      listener.positionZ.setValueAtTime(posZ, t);
+      listener.forwardX.setValueAtTime(fwdX, t);
+      listener.forwardY.setValueAtTime(fwdY, t);
+      listener.forwardZ.setValueAtTime(fwdZ, t);
+      listener.upX.setValueAtTime(upX, t);
+      listener.upY.setValueAtTime(upY, t);
+      listener.upZ.setValueAtTime(upZ, t);
+    } else if (typeof (listener as any).setPosition === "function") {
+      (listener as any).setPosition(posX, posY, posZ);
+      (listener as any).setOrientation(fwdX, fwdY, fwdZ, upX, upY, upZ);
+    }
+  }
+
+  public createSpatialVoiceNode(
+    seatPosition: readonly [number, number, number]
+  ): { input: GainNode; dispose: () => void } | null {
+    const ctx = this.initContext();
+    const voiceBus = this.busGains.VOICE;
+    if (!ctx || !voiceBus) return null;
+
+    const input = ctx.createGain();
+    input.gain.setValueAtTime(1.0, ctx.currentTime);
+
+    const panner = ctx.createPanner();
+    panner.panningModel = "HRTF";
+    panner.distanceModel = "inverse";
+    panner.refDistance = 1.1;
+    panner.maxDistance = 12;
+    panner.rolloffFactor = 1.25;
+    panner.positionX.setValueAtTime(seatPosition[0], ctx.currentTime);
+    panner.positionY.setValueAtTime(seatPosition[1], ctx.currentTime);
+    panner.positionZ.setValueAtTime(seatPosition[2], ctx.currentTime);
+
+    input.connect(panner);
+    panner.connect(voiceBus);
+
+    return {
+      input,
+      dispose: () => {
+        try {
+          input.disconnect();
+          panner.disconnect();
+        } catch {}
+      }
+    };
+  }
+
+  public getMasterMediaStream(): MediaStream | null {
+    const ctx = this.initContext();
+    const masterGain = this.busGains.MASTER;
+    if (!ctx || !masterGain || typeof ctx.createMediaStreamDestination !== "function") {
+      return null;
+    }
+    if (!this.masterStreamDest) {
+      this.masterStreamDest = ctx.createMediaStreamDestination();
+      masterGain.connect(this.masterStreamDest);
+    }
+    return this.masterStreamDest.stream;
+  }
+
   public playUiClick(): void {
     const ctx = this.initContext();
     const bus = this.busGains.UI;
@@ -913,6 +1102,7 @@ export class AudioManager {
       whiteNoise.start();
 
       this.ambientSource = whiteNoise;
+      this.ambientFilter = filter;
       this.isAmbientRunning = true;
 
       // Schedule periodic living pulpería micro-events
@@ -936,6 +1126,7 @@ export class AudioManager {
   }
 
   public stopAmbientTavern(): void {
+    this.setRouletteTension(false);
     this.stopRandomMemeScheduler();
     if (this.ambientInterval) {
       clearInterval(this.ambientInterval);
@@ -947,6 +1138,12 @@ export class AudioManager {
         this.ambientSource.disconnect();
       } catch (_) {}
       this.ambientSource = null;
+    }
+    if (this.ambientFilter) {
+      try {
+        this.ambientFilter.disconnect();
+      } catch (_) {}
+      this.ambientFilter = null;
     }
     this.isAmbientRunning = false;
   }
@@ -990,12 +1187,17 @@ export class AudioManager {
     });
 
     presentationBus.on("PUNISHMENT_TRIGGERED", (data) => {
-      if (data.stage === "AIMING" || data.stage === "TRIGGER_PULL") {
-        this.playHeartbeat();
-      } else if (data.stage === "BLANK" || data.stage === "BOOM") {
-        if (data.stage === "BLANK") this.playHammerClick();
-        else this.playGunBlast();
+      if (data.stage === "AIMING") {
+        this.playBulletLoad();
+        setTimeout(() => this.playCylinderSpin(), 280);
+        this.setRouletteTension(true);
+      } else if (data.stage === "TRIGGER_PULLED") {
+        this.setRouletteTension(false);
+        if (data.result === "ELIMINATED") this.playGunBlast();
+        else this.playHammerClick();
         setTimeout(() => this.playSituationalMeme("ROULETTE"), 420);
+      } else if (data.stage === "FINISHED") {
+        this.setRouletteTension(false);
       }
     });
 

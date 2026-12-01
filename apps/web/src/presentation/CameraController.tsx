@@ -10,10 +10,14 @@ import * as THREE from "three";
 import { socketClient } from "../network/socket-client";
 import { useGameStore } from "../store/game-store";
 import { presentationBus } from "./presentation-bus";
+import { audioManager } from "./AudioManager";
+import { getTrucoRank } from "@liars-truco/shared";
 
-// Pre-allocated scratch vectors for zero-allocation useFrame camera evaluation
+// Pre-allocated scratch vectors for zero-allocation useFrame camera & HRTF evaluation
 const _targetPos = new THREE.Vector3();
 const _targetLook = new THREE.Vector3();
+const _listenerFwd = new THREE.Vector3();
+const _listenerUp = new THREE.Vector3();
 
 const CAMERA_POS_LAMBDA = 6.0;
 const CAMERA_LOOK_LAMBDA = 7.5;
@@ -111,6 +115,8 @@ export const CameraController: React.FC = () => {
   const targetFov = useRef<number>(52);
   const lastEmittedLook = useRef<string>("1,1");
   const throttleTimer = useRef<number>(0);
+  const slamShakeTimerRef = useRef<number>(0);
+  const freeGazeRef = useRef<{ yaw: number; pitch: number }>({ yaw: 0, pitch: 0 });
 
   // 1. Keyboard Controls (Numpad 1-9, Arrows, Space)
   useEffect(() => {
@@ -205,6 +211,29 @@ export const CameraController: React.FC = () => {
       const isLeftEdge = xRatio < EDGE_THRESHOLD && yRatio >= CORNER_MARGIN && yRatio <= 1 - CORNER_MARGIN;
       const isRightEdge = xRatio > 1 - EDGE_THRESHOLD && yRatio >= CORNER_MARGIN && yRatio <= 1 - CORNER_MARGIN;
 
+      // Continuous clamped free look (LT-213: ±45° H = ±0.785 rad, ±25° V = ±0.436 rad)
+      const centeredX = (xRatio - 0.5) * 2;
+      const centeredY = (yRatio - 0.5) * 2;
+      const deadX = Math.abs(centeredX) < 0.22 ? 0 : (centeredX - Math.sign(centeredX) * 0.22) / 0.78;
+      const deadY = Math.abs(centeredY) < 0.22 ? 0 : (centeredY - Math.sign(centeredY) * 0.22) / 0.78;
+      freeGazeRef.current.yaw = THREE.MathUtils.clamp(deadX * 0.785, -0.785, 0.785);
+      freeGazeRef.current.pitch = THREE.MathUtils.clamp(-deadY * 0.436, -0.436, 0.436);
+
+      const nowMs = performance.now();
+      if (nowMs - throttleTimer.current > 110 && useGameStore.getState().gameState) {
+        throttleTimer.current = nowMs;
+        useGameStore.getState().setFreeGaze({
+          yaw: freeGazeRef.current.yaw,
+          pitch: freeGazeRef.current.pitch
+        });
+        socketClient.sendLook(
+          currentLook.row,
+          currentLook.col,
+          Number(freeGazeRef.current.yaw.toFixed(3)),
+          Number(freeGazeRef.current.pitch.toFixed(3))
+        );
+      }
+
       let targetRow = 1;
       let targetCol = 1;
       let isAtEdge = false;
@@ -283,6 +312,12 @@ export const CameraController: React.FC = () => {
 
   // 4. Presentation Bus Event Listeners (Cinematic State Transitions)
   useEffect(() => {
+    const unsubCard = presentationBus.on("CARD_PLAYED", (data) => {
+      if (data.card && getTrucoRank(data.card) >= 11) {
+        slamShakeTimerRef.current = 0.15;
+      }
+    });
+
     const unsubDealt = presentationBus.on("CARD_DEALT", () => {
       directorStateRef.current = "DEALING";
       stateTimerRef.current = performance.now() + 1200;
@@ -334,6 +369,7 @@ export const CameraController: React.FC = () => {
     });
 
     return () => {
+      unsubCard();
       unsubDealt();
       unsubTruco();
       unsubTurn();
@@ -375,12 +411,52 @@ export const CameraController: React.FC = () => {
       camera.position.set(0, 0.50, 1.00);
       const col = resolvedPolicy.fixed ? 1 : currentLook.col;
       const row = resolvedPolicy.fixed ? 1 : currentLook.row;
-      _targetLook.set(col === 0 ? -1.11 : col === 2 ? 1.11 : 0, firstPersonLookHeight(row, col, resolvedPolicy.fixed, size.height > 0 ? size.width / size.height : 16 / 9), col === 1 ? -0.44 : 0);
+      const baseLookX = col === 0 ? -1.11 : col === 2 ? 1.11 : 0;
+      const baseLookY = firstPersonLookHeight(row, col, resolvedPolicy.fixed, size.height > 0 ? size.width / size.height : 16 / 9);
+      const baseLookZ = col === 1 ? -0.44 : 0;
+
+      if (!resolvedPolicy.fixed && col === 1 && row === 1) {
+        // Layer continuous mouse look (±45° H, ±25° V) onto POV 1 without breaking card view
+        const radius = 1.44;
+        const gYaw = freeGazeRef.current.yaw;
+        const gPitch = freeGazeRef.current.pitch;
+        _targetLook.set(
+          Math.sin(gYaw) * radius,
+          baseLookY + Math.sin(gPitch) * 0.9,
+          1.00 - Math.cos(gYaw) * radius
+        );
+      } else {
+        _targetLook.set(baseLookX, baseLookY, baseLookZ);
+      }
+
+      if (slamShakeTimerRef.current > 0) {
+        slamShakeTimerRef.current = Math.max(0, slamShakeTimerRef.current - Math.min(delta, 0.05));
+        if (!reduceEffects) {
+          const shakeAmp = (slamShakeTimerRef.current / 0.15) * 0.015;
+          _targetLook.x += Math.sin(performance.now() * 0.085) * shakeAmp;
+          _targetLook.y += Math.cos(performance.now() * 0.11) * shakeAmp;
+        }
+      }
+
       if (reduceEffects || resolvedPolicy.fixed) currentLookAt.copy(_targetLook);
       else currentLookAt.lerp(_targetLook, 1 - Math.exp(-CAMERA_LOOK_LAMBDA * Math.min(delta, 0.05)));
       camera.lookAt(currentLookAt);
       const perspective = camera as THREE.PerspectiveCamera;
       if (perspective.fov !== 48) { perspective.fov = 48; perspective.updateProjectionMatrix(); }
+
+      camera.getWorldDirection(_listenerFwd);
+      _listenerUp.copy(camera.up).applyQuaternion(camera.quaternion);
+      audioManager.syncListenerOrientation(
+        camera.position.x,
+        camera.position.y,
+        camera.position.z,
+        _listenerFwd.x,
+        _listenerFwd.y,
+        _listenerFwd.z,
+        _listenerUp.x,
+        _listenerUp.y,
+        _listenerUp.z
+      );
       return;
     }
     const dt = Math.min(delta, 0.05);

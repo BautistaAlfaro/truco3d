@@ -4,9 +4,15 @@ import cors from "cors";
 import express, { Express } from "express";
 import { Server as SocketIOServer } from "socket.io";
 import { z } from "zod";
+import {
+  AuthRevokeRequestSchema,
+  AuthSessionRequestSchema
+} from "@liars-truco/shared";
 import { RoomManager } from "./domain/room-manager.js";
 import { SocketGateway } from "./network/socket-gateway.js";
 import { isAllowedBrowserOrigin, parseAllowedOrigins } from "./origin-policy.js";
+import { InMemoryPersistenceStore, PersistenceStore } from "./persistence/persistence-store.js";
+import { PostgresPersistenceStore } from "./persistence/postgres-persistence-store.js";
 
 export interface ServerInstance {
   app: Express;
@@ -14,6 +20,7 @@ export interface ServerInstance {
   io: SocketIOServer;
   roomManager: RoomManager;
   socketGateway: SocketGateway;
+  persistenceStore: PersistenceStore;
 }
 
 export { parseAllowedOrigins } from "./origin-policy.js";
@@ -58,7 +65,7 @@ function computeRankLabel(points: number): string {
   return "Parroquiano";
 }
 
-export function createServer(): ServerInstance {
+export function createServer(options: { persistenceStore?: PersistenceStore } = {}): ServerInstance {
   const app = express();
   // Do not disclose the framework and bound unauthenticated JSON uploads.
   app.disable("x-powered-by");
@@ -72,6 +79,18 @@ export function createServer(): ServerInstance {
 
   const roomManager = new RoomManager();
   const migratedAccounts = new Map<string, MigratedAccountRecord>();
+  const persistenceStore: PersistenceStore =
+    options.persistenceStore ??
+    (process.env.DATABASE_URL
+      ? new PostgresPersistenceStore({
+          connectionString: process.env.DATABASE_URL,
+          ssl: process.env.DATABASE_SSL === "true"
+        })
+      : new InMemoryPersistenceStore());
+
+  void persistenceStore.init().catch((err) => {
+    console.error("[PersistenceStore] failed to initialize:", err);
+  });
 
   app.get("/health", (_req, res) => {
     // Never cache a status response that can become stale between requests.
@@ -80,16 +99,21 @@ export function createServer(): ServerInstance {
       status: "ok",
       version: "0.2.0-beta",
       activeRooms: roomManager.getActiveRoomCount(),
+      persistence: persistenceStore.kind,
+      pendingClosures: persistenceStore.pendingClosuresCount,
       uptimeSeconds: Math.floor(process.uptime()),
       timestamp: Date.now()
     });
   });
 
-  // Readiness is deliberately separate from /health for deployment health checks.
-  // In-memory game state does not depend on a database; do not claim external
-  // services are ready here.
-  app.get("/ready", (_req, res) => {
+  // Readiness verifies persistence connectivity when Postgres is configured.
+  app.get("/ready", async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
+    const dbReady = await persistenceStore.checkReady();
+    if (!dbReady) {
+      res.status(503).json({ ready: false, service: "liars-truco-server" });
+      return;
+    }
     res.status(200).json({ ready: true, service: "liars-truco-server" });
   });
 
@@ -98,7 +122,74 @@ export function createServer(): ServerInstance {
     res.json({ rooms: roomManager.listPublicRooms() });
   });
 
-  app.post("/auth/migrate", (req, res) => {
+  app.post("/auth/session", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const parsed = AuthSessionRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ success: false, message: "Solicitud de sesión inválida." });
+      return;
+    }
+    try {
+      const issued = await persistenceStore.issueAuthSession(parsed.data);
+      res.status(200).json({
+        success: true,
+        sessionToken: issued.sessionToken,
+        user: {
+          id: issued.userId,
+          displayName: issued.displayName,
+          provider: issued.provider,
+          isGuest: issued.isGuest,
+          points: issued.rating,
+          rankLabel: computeRankLabel(issued.rating),
+          expiresAt: issued.expiresAt
+        }
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : "No se pudo emitir la sesión."
+      });
+    }
+  });
+
+  app.post("/auth/revoke", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const parsed = AuthRevokeRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ success: false, message: "Token inválido." });
+      return;
+    }
+    const revoked = await persistenceStore.revokeAuthSession(parsed.data.sessionToken);
+    res.status(200).json({ success: true, revoked });
+  });
+
+  app.get("/api/leaderboard", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const limit = Number(req.query.limit ?? 20);
+    const entries = await persistenceStore.getLeaderboard(Number.isFinite(limit) ? limit : 20);
+    res.status(200).json({ entries });
+  });
+
+  app.get("/api/profile/history", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const authHeader = req.headers.authorization;
+    const rawToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    const session = await persistenceStore.verifyAuthSession(rawToken);
+    if (!session) {
+      res.status(401).json({ success: false, message: "Sesión requerida o revocada." });
+      return;
+    }
+    const limit = Number(req.query.limit ?? 20);
+    const offset = Number(req.query.offset ?? 0);
+    const page = await persistenceStore.getProfileHistory(
+      session.userId,
+      Number.isFinite(limit) ? limit : 20,
+      Number.isFinite(offset) ? offset : 0
+    );
+    res.status(200).json({ success: true, ...page });
+  });
+
+  app.post("/auth/migrate", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const parsed = AuthMigratePayloadSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -111,23 +202,27 @@ export function createServer(): ServerInstance {
     }
 
     const { guestId, provider, displayName, email, stats } = parsed.data;
-    const identityKey = email
-      ? `${provider}:${email.toLowerCase()}`
-      : `${provider}:${guestId}`;
-    const accountId = `usr_${crypto
-      .createHash("sha256")
-      .update(identityKey)
-      .digest("hex")
-      .slice(0, 12)}`;
+    const issued = await persistenceStore.issueAuthSession({
+      provider,
+      displayName,
+      email,
+      guestId
+    });
+    if (stats) {
+      // Quarantined as unverified local history; competitive ELO remains 1000.
+      await persistenceStore.quarantineUnverifiedStats(issued.userId, {
+        matchesPlayed: stats.matchesPlayed,
+        matchesWon: stats.matchesWon,
+        envidos33Count: stats.envidos33Count
+      });
+    }
 
-    const matchesWon = stats?.matchesWon ?? 0;
-    const envidos33Count = stats?.envidos33Count ?? 0;
-    const points = 1000 + matchesWon * 25 + envidos33Count * 15;
+    const points = issued.rating;
     const rankLabel = computeRankLabel(points);
 
     const record: MigratedAccountRecord = {
-      id: accountId,
-      displayName,
+      id: issued.userId,
+      displayName: issued.displayName,
       provider,
       points,
       rankLabel,
@@ -135,16 +230,17 @@ export function createServer(): ServerInstance {
       updatedAt: Date.now()
     };
 
-    if (!migratedAccounts.has(accountId) && migratedAccounts.size >= MAX_MIGRATED_ACCOUNTS) {
+    if (!migratedAccounts.has(issued.userId) && migratedAccounts.size >= MAX_MIGRATED_ACCOUNTS) {
       const oldestKey = migratedAccounts.keys().next().value;
       if (oldestKey) {
         migratedAccounts.delete(oldestKey);
       }
     }
-    migratedAccounts.set(accountId, record);
+    migratedAccounts.set(issued.userId, record);
 
     res.status(200).json({
       success: true,
+      sessionToken: issued.sessionToken,
       user: record
     });
   });
@@ -166,13 +262,14 @@ export function createServer(): ServerInstance {
     pingTimeout: 5000
   });
 
-  const socketGateway = new SocketGateway(io, roomManager);
+  const socketGateway = new SocketGateway(io, roomManager, persistenceStore);
 
   return {
     app,
     httpServer,
     io,
     roomManager,
-    socketGateway
+    socketGateway,
+    persistenceStore
   };
 }

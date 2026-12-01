@@ -22,6 +22,10 @@ import { PovSwitcher } from "../../components/ui/PovSwitcher";
 import { KeyboardShortcutsModal } from "../../components/ui/KeyboardShortcutsModal";
 import { CharacterSelectorModal } from "../../components/ui/CharacterSelectorModal";
 import { TurnCountdownBar } from "../../components/ui/TurnCountdownBar";
+import { VoiceBurstControl } from "../../components/ui/VoiceBurstControl";
+import { SignalAccusationControl } from "../../components/ui/SignalAccusationControl";
+import { voiceChatManager } from "../../presentation/VoiceChatManager";
+import { viralClipRecorder } from "../../lib/viral-clip-recorder";
 
 const GameScene = dynamic(
   () => import("../../components/3d/GameScene").then((mod) => mod.GameScene),
@@ -33,9 +37,12 @@ export function JugarClient() {
   const roomCode = useGameStore((s) => s.roomCode);
   const freeRoamMode = useGameStore((s) => s.freeRoamMode);
   const setCurrentScreen = useGameStore((s) => s.setCurrentScreen);
+  const viralClipCue = useGameStore((s) => s.viralClipCue);
+  const setViralClipCue = useGameStore((s) => s.setViralClipCue);
 
   useEffect(() => {
     socketClient.connect();
+    socketClient.setVoiceBurstHandler((ev) => voiceChatManager.receiveRemoteBurst(ev));
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const invitation=new URLSearchParams(window.location.hash.slice(1));
@@ -51,6 +58,9 @@ export function JugarClient() {
         useGameStore.getState().setSeatCharacter("rivalRight", char);
       }
     }
+    return () => {
+      socketClient.setVoiceBurstHandler(null);
+    };
   }, []);
 
   const isPlaying = Boolean(gameState && gameState.phase !== "LOBBY");
@@ -82,9 +92,41 @@ export function JugarClient() {
           <SignalRadialMenu />
           <PublicEmoteWheel />
           <TeammateSignalNotification />
+          <VoiceBurstControl />
+          <SignalAccusationControl />
           <RussianRouletteOverlay />
           <KeyboardShortcutsModal />
         </>
+      )}
+
+      {viralClipCue && (
+        <div
+          role="status"
+          className="fixed top-20 right-4 z-40 flex items-center gap-2 rounded-xl border border-[#c59b4f]/65 bg-[#140b07]/95 px-3 py-2 shadow-2xl"
+        >
+          <span className="text-[11px] font-serif text-[#f3e6cc] max-w-[160px] truncate">
+            {viralClipCue.caption}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const caption = viralClipCue.caption;
+              setViralClipCue(null);
+              void viralClipRecorder.exportVerticalClip(caption);
+            }}
+            className="px-2 py-1 rounded-lg bg-[#c59b4f] hover:bg-[#e3be74] text-[#140b07] text-[10px] font-mono font-bold cursor-pointer transition"
+          >
+            Guardar Clip 9:16
+          </button>
+          <button
+            type="button"
+            aria-label="Cerrar aviso de clip"
+            onClick={() => setViralClipCue(null)}
+            className="text-xs font-mono text-[#bfa984] hover:text-[#f3e6cc] px-1 cursor-pointer"
+          >
+            ×
+          </button>
+        </div>
       )}
 
       {/* Global Settings & Character Modals */}

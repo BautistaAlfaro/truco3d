@@ -12,7 +12,8 @@ export enum SignalType {
 export const JoinRoomPayloadSchema = z.object({
   roomId: z.string().trim().min(1).max(32),
   displayName: z.string().trim().min(1).max(24),
-  sessionToken: z.string().uuid().optional()
+  sessionToken: z.string().uuid().optional(),
+  authSessionToken: z.string().min(16).max(128).optional()
 });
 export type JoinRoomPayload = z.infer<typeof JoinRoomPayloadSchema>;
 
@@ -22,7 +23,8 @@ export const CreateRoomPayloadSchema = z.object({
   targetScore: z.union([z.literal(15), z.literal(30)]).default(15),
   mode: z.union([z.literal("1V1"), z.literal("2V2")]).default("1V1"),
   botTier: z.enum(["RANDOM", "NOVATO", "ASTUTO", "TAIMADO", "LEYENDA"]).optional(),
-  turnTimeoutMs: z.number().int().min(0).max(120000).optional()
+  turnTimeoutMs: z.number().int().min(0).max(120000).optional(),
+  authSessionToken: z.string().min(16).max(128).optional()
 });
 export type CreateRoomPayload = z.infer<typeof CreateRoomPayloadSchema>;
 
@@ -44,7 +46,9 @@ export const BaseActionPayloadSchema = z.object({
 export type BaseActionPayload = z.infer<typeof BaseActionPayloadSchema>;
 
 export const SendSignalPayloadSchema = z.object({
-  signal: z.nativeEnum(SignalType)
+  signal: z.nativeEnum(SignalType),
+  isBluff: z.boolean().optional(),
+  fastPublic: z.boolean().optional()
 });
 export type SendSignalPayload = z.infer<typeof SendSignalPayloadSchema>;
 
@@ -64,9 +68,27 @@ export const SignalGestureEventSchema = z.object({
   eventId: z.string().uuid(), roomId: z.string().min(1).max(64),
   matchGeneration: z.number().int().nonnegative(), roundNumber: z.number().int().positive(),
   actorPlayerId: z.string().min(1).max(64), gesture: z.nativeEnum(SignalType),
-  issuedAt: z.number().finite(), durationMs: z.literal(1800)
+  issuedAt: z.number().finite(), durationMs: z.union([z.literal(450), z.literal(1800)])
 }).strict();
 export type SignalGestureEvent = z.infer<typeof SignalGestureEventSchema>;
+
+export const AccuseSignalPayloadSchema = z.object({
+  suspectPlayerId: z.string().min(1).max(64),
+  actionId: z.string().min(1).max(64)
+}).strict();
+export type AccuseSignalPayload = z.infer<typeof AccuseSignalPayloadSchema>;
+
+export const SignalAccusationEventSchema = z.object({
+  id: z.string().uuid(),
+  accuserPlayerId: z.string().min(1).max(64),
+  accuserName: z.string().min(1).max(24),
+  suspectPlayerId: z.string().min(1).max(64),
+  suspectName: z.string().min(1).max(24),
+  caught: z.boolean(),
+  signalType: z.nativeEnum(SignalType).optional(),
+  timestamp: z.number().finite()
+}).strict();
+export type SignalAccusationEvent = z.infer<typeof SignalAccusationEventSchema>;
 
 export interface TeammateSignalEvent {
   readonly senderPlayerId: string;
@@ -77,7 +99,9 @@ export interface TeammateSignalEvent {
 
 export const PlayerLookPayloadSchema = z.object({
   row: z.union([z.literal(0), z.literal(1), z.literal(2)]),
-  col: z.union([z.literal(0), z.literal(1), z.literal(2)])
+  col: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+  yaw: z.number().finite().min(-0.85).max(0.85).optional(),
+  pitch: z.number().finite().min(-0.5).max(0.5).optional()
 });
 export type PlayerLookPayload = z.infer<typeof PlayerLookPayloadSchema>;
 
@@ -85,6 +109,8 @@ export interface PlayerLookEvent {
   readonly playerId: string;
   readonly row: number;
   readonly col: number;
+  readonly yaw?: number;
+  readonly pitch?: number;
 }
 
 export const SendChatPayloadSchema = z.object({
@@ -137,6 +163,7 @@ export const CancelMatchSearchPayloadSchema = z.object({ searchId: MatchSearchId
 export const QuickMatchPayloadSchema = z.object({
   searchId: MatchSearchIdSchema.optional(),
   sessionToken: z.string().uuid().optional(),
+  authSessionToken: z.string().min(16).max(128).optional(),
   displayName: z.string().trim().min(1).max(24),
   targetScore: z.union([z.literal(15), z.literal(30)]).default(15),
   mode: z.union([z.literal("1V1"), z.literal("2V2")]).default("1V1")
@@ -316,4 +343,83 @@ export interface HallChatMessageEvent {
   readonly text: string;
   readonly barSeatIndex?: number;
   readonly timestamp: number;
+}
+
+// ============================================================
+// Voice Bursts & Spatial Audio Telemetry (LT-128 / LT-141 / LT-168)
+// ============================================================
+
+export const VoicePitchBandSchema = z.enum(["LOW", "MID", "HIGH"]);
+export type VoicePitchBand = z.infer<typeof VoicePitchBandSchema>;
+
+export const VoiceBurstChunkPayloadSchema = z.object({
+  burstId: z.string().min(6).max(64),
+  seq: z.number().int().min(0).max(120),
+  rms: z.number().finite().min(0).max(1),
+  pitchBand: VoicePitchBandSchema,
+  audioBase64: z.string().max(10000).optional(),
+  mimeType: z.string().max(48).optional(),
+  isFinal: z.boolean().optional()
+}).strict();
+export type VoiceBurstChunkPayload = z.infer<typeof VoiceBurstChunkPayloadSchema>;
+
+export interface VoiceBurstEvent {
+  readonly senderPlayerId: string;
+  readonly senderSeat: number;
+  readonly burstId: string;
+  readonly seq: number;
+  readonly rms: number;
+  readonly pitchBand: VoicePitchBand;
+  readonly audioBase64?: string;
+  readonly mimeType?: string;
+  readonly isFinal?: boolean;
+  readonly timestamp: number;
+}
+
+// ============================================================
+// Persistence & Verified Auth Contracts (LT-226)
+// ============================================================
+
+export const AuthSessionRequestSchema = z.object({
+  provider: z.enum(["guest", "google", "discord", "email"]),
+  displayName: z.string().trim().min(1).max(24),
+  email: z.string().trim().email().max(120).optional(),
+  guestId: z.string().trim().min(4).max(80).optional(),
+  linkFromGuestToken: z.string().min(16).max(128).optional()
+}).strict();
+export type AuthSessionRequest = z.infer<typeof AuthSessionRequestSchema>;
+
+export const AuthRevokeRequestSchema = z.object({
+  sessionToken: z.string().min(16).max(128)
+}).strict();
+export type AuthRevokeRequest = z.infer<typeof AuthRevokeRequestSchema>;
+
+export interface PersistedMatchSummary {
+  readonly matchId: string;
+  readonly roomId: string;
+  readonly mode: "1V1" | "2V2";
+  readonly targetScore: 15 | 30;
+  readonly winnerTeamId: string | null;
+  readonly scoreTeamA: number;
+  readonly scoreTeamB: number;
+  readonly finishedAt: number;
+  readonly eloDelta: number;
+  readonly abandoned: boolean;
+}
+
+export interface LeaderboardEntry {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly rating: number;
+  readonly wins: number;
+  readonly losses: number;
+  readonly matchesPlayed: number;
+  readonly updatedAt: number;
+}
+
+export interface MatchHistoryPage {
+  readonly userId: string;
+  readonly rating: number;
+  readonly matches: PersistedMatchSummary[];
+  readonly totalCount: number;
 }

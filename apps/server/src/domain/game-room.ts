@@ -23,6 +23,7 @@ import {
 import {
   PublicEmoteEvent,
   PublicEmoteType,
+  SignalAccusationEvent,
   SignalType,
   TeammateSignalEvent
 } from "@liars-truco/shared";
@@ -39,6 +40,7 @@ export interface ConnectedPlayer {
   ready: boolean;
   socketId: string;
   sessionToken: string;
+  userId?: string;
 }
 
 export interface ConnectedSpectator {
@@ -86,11 +88,15 @@ export class GameRoom {
   private readonly botSignals = new Map<PlayerId, TeammateSignalEvent>();
   private readonly botSignalRecipients = new Map<PlayerId, string>();
   private readonly pendingSignalGestures = new Map<PlayerId,SignalGestureEvent>();
+  private readonly recentSignalWindows = new Map<PlayerId, { signal: SignalType; expiresAt: number; accused: boolean }>();
+  private readonly accuseCooldowns = new Map<PlayerId, number>();
   private readonly signalTimestamps: Map<PlayerId, number> = new Map();
   private readonly emoteTimestamps: Map<PlayerId, number> = new Map();
   private roundAdvanceTimer: NodeJS.Timeout | null = null;
   private turnTimer: NodeJS.Timeout | null = null;
   private static readonly SIGNAL_COOLDOWN_MS = 3000;
+  private static readonly ACCUSE_WINDOW_MS = 2200;
+  private static readonly ACCUSE_COOLDOWN_MS = 6000;
   private static readonly EMOTE_COOLDOWN_MS = 2500;
 
   constructor(
@@ -142,7 +148,8 @@ export class GameRoom {
     id: PlayerId,
     displayName: string,
     socketId: string,
-    sessionToken: string
+    sessionToken: string,
+    userId?: string
   ): ConnectedPlayer {
     if (this.status !== "LOBBY") {
       throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Game already in progress");
@@ -164,7 +171,8 @@ export class GameRoom {
       connected: true,
       ready: false,
       socketId,
-      sessionToken
+      sessionToken,
+      ...(userId ? { userId } : {})
     };
 
     this.rematchVotes.clear();
@@ -254,8 +262,9 @@ export class GameRoom {
 
   public handleSignal(
     senderPlayerId: PlayerId,
-    signal: SignalType
-  ): { teammateSocketId: string; event: TeammateSignalEvent } {
+    signal: SignalType,
+    options?: { isBluff?: boolean; fastPublic?: boolean }
+  ): { teammateSocketId: string | null; event: TeammateSignalEvent | null } {
     if (this.isDisposed || this.status !== "PLAYING" || this.engine?.getState().phase !== "PLAYING_HAND") {
       throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Match is not in active play");
     }
@@ -286,11 +295,75 @@ export class GameRoom {
       throw new GameError(GameErrorCode.INVALID_SIGNAL, "No active teammate connected to receive signal");
     }
     this.signalTimestamps.set(senderPlayerId, now);
-    const event: TeammateSignalEvent = { senderPlayerId: sender.id, senderDisplayName: sender.displayName, signal, timestamp: now };
-    this.botPlayers.find(bot => bot.id === teammate.id)?.receiveTeammateSignal(event);
-    const state=this.engine!.getState();
-    this.pendingSignalGestures.set(sender.id,{eventId:randomUUID(),roomId:this.roomId,matchGeneration:this.matchGeneration,roundNumber:state.roundNumber,actorPlayerId:sender.id,gesture:signal,issuedAt:now,durationMs:1800});
-    return { teammateSocketId: teammate.socketId, event };
+    const isBluff = Boolean(options?.isBluff);
+    const durationMs = options?.fastPublic ? 450 : 1800;
+
+    let teammateEvent: TeammateSignalEvent | null = null;
+    if (!isBluff) {
+      teammateEvent = { senderPlayerId: sender.id, senderDisplayName: sender.displayName, signal, timestamp: now };
+      this.botPlayers.find(bot => bot.id === teammate.id)?.receiveTeammateSignal(teammateEvent);
+    }
+
+    const state = this.engine!.getState();
+    this.pendingSignalGestures.set(sender.id, {
+      eventId: randomUUID(),
+      roomId: this.roomId,
+      matchGeneration: this.matchGeneration,
+      roundNumber: state.roundNumber,
+      actorPlayerId: sender.id,
+      gesture: signal,
+      issuedAt: now,
+      durationMs
+    });
+    this.recentSignalWindows.set(sender.id, {
+      signal,
+      expiresAt: now + GameRoom.ACCUSE_WINDOW_MS,
+      accused: false
+    });
+    return { teammateSocketId: isBluff ? null : teammate.socketId, event: teammateEvent };
+  }
+
+  public handleSignalAccusation(
+    accuserPlayerId: PlayerId,
+    suspectPlayerId: PlayerId,
+    now = Date.now()
+  ): SignalAccusationEvent {
+    if (this.isDisposed || this.status !== "PLAYING" || this.engine?.getState().phase !== "PLAYING_HAND") {
+      throw new GameError(GameErrorCode.INVALID_GAME_PHASE, "Solo podés acusar señas durante una mano activa.");
+    }
+    if (this.config.mode !== "2V2") {
+      throw new GameError(GameErrorCode.INVALID_SIGNAL, "Las señas solo existen en modo 2v2.");
+    }
+    const accuser = this.players.find((p) => p.id === accuserPlayerId && p.connected);
+    const suspect = this.players.find((p) => p.id === suspectPlayerId);
+    if (!accuser || !suspect) {
+      throw new GameError(GameErrorCode.PLAYER_NOT_FOUND, "Jugador no encontrado en la mesa.");
+    }
+    if (accuser.teamId === suspect.teamId) {
+      throw new GameError(GameErrorCode.INVALID_SIGNAL, "No podés acusar a tu propio compañero.");
+    }
+    const lastAccuse = this.accuseCooldowns.get(accuserPlayerId) ?? 0;
+    if (now - lastAccuse < GameRoom.ACCUSE_COOLDOWN_MS) {
+      throw new GameError(GameErrorCode.INVALID_SIGNAL, "Esperá unos segundos antes de acusar otra seña.");
+    }
+    this.accuseCooldowns.set(accuserPlayerId, now);
+
+    const win = this.recentSignalWindows.get(suspectPlayerId);
+    const caught = Boolean(win && !win.accused && now <= win.expiresAt);
+    if (caught && win) {
+      win.accused = true;
+    }
+
+    return {
+      id: randomUUID(),
+      accuserPlayerId: accuser.id,
+      accuserName: accuser.displayName,
+      suspectPlayerId: suspect.id,
+      suspectName: suspect.displayName,
+      caught,
+      ...(caught && win ? { signalType: win.signal } : {}),
+      timestamp: now
+    };
   }
 
   public drainSignalGestures(): SignalGestureEvent[] {
@@ -328,7 +401,11 @@ export class GameRoom {
           if (onDeferredDelivery) this.scheduleBotSignalRetry(bot.id, round, wait, onDeferredDelivery);
           continue;
         }
-        try { event = this.handleSignal(bot.id, signal).event; }
+        try {
+          const handled = this.handleSignal(bot.id, signal);
+          if (!handled.event) continue;
+          event = handled.event;
+        }
         catch { continue; }
         this.botSignals.set(bot.id, event);
       }
@@ -612,6 +689,8 @@ export class GameRoom {
     this.clearTimers();
     this.processedActionIds.clear();
     this.rematchVotes.clear();
+    this.recentSignalWindows.clear();
+    this.accuseCooldowns.clear();
     this.teams = this.teams.map(team => ({ ...team, score: 0 }));
     this.status = "PLAYING";
     this.matchGeneration++;

@@ -155,6 +155,8 @@ export const SignalRadialMenu: React.FC = () => {
     y: 0
   });
   const [cooldownRemaining, setCooldownRemaining] = useState<number>(0);
+  const [fastPublic, setFastPublic] = useState<boolean>(false);
+  const [isBluff, setIsBluff] = useState<boolean>(false);
 
   const cursorRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const wheelRef = useRef<HTMLDivElement>(null);
@@ -201,12 +203,12 @@ export const SignalRadialMenu: React.FC = () => {
           const w = window.innerWidth;
           const h = window.innerHeight;
           const clampedX = Math.max(
-            165,
-            Math.min(w - 165, cursorRef.current.x || w / 2)
+            185,
+            Math.min(w - 185, cursorRef.current.x || w / 2)
           );
           const clampedY = Math.max(
-            165,
-            Math.min(h - 165, cursorRef.current.y || h / 2)
+            180,
+            Math.min(h - 235, cursorRef.current.y || h / 2)
           );
           setMousePos({ x: clampedX, y: clampedY });
           audioManager.playSignalWheelOpen();
@@ -221,14 +223,17 @@ export const SignalRadialMenu: React.FC = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [is2v2, isChatOpen, isSettingsOpen, isCharacterModalOpen, setOpen]);
 
-  // Center wheel if opened via ActionPanel button rather than Q hotkey
+  // Clamp or center wheel whenever opened (including via ActionPanel button near bottom edge)
   useEffect(() => {
-    if (isOpen && mousePos.x === 0 && mousePos.y === 0) {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      setMousePos({ x: w / 2, y: h / 2 });
-    }
-  }, [isOpen, mousePos.x, mousePos.y]);
+    if (!isOpen) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const rawX = cursorRef.current.x || w / 2;
+    const rawY = cursorRef.current.y || h / 2;
+    const clampedX = Math.max(185, Math.min(w - 185, rawX));
+    const clampedY = Math.max(180, Math.min(h - 235, rawY));
+    setMousePos({ x: clampedX, y: clampedY });
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -253,7 +258,7 @@ export const SignalRadialMenu: React.FC = () => {
     if (isCoolingDown) return;
 
     audioManager.playSignalSent();
-    socketClient.sendSignal(signal);
+    socketClient.sendSignal(signal, { isBluff, fastPublic });
     setSignalCooldownUntil(Date.now() + COOLDOWN_DURATION_MS);
     setOpen(false);
   };
@@ -362,6 +367,34 @@ export const SignalRadialMenu: React.FC = () => {
             </button>
           );
         })}
+
+        {/* Signal Modifiers: Fast Public (0.45s) & Silent Bluff */}
+        <div className="absolute -bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-2 whitespace-nowrap bg-[#140b07]/95 border border-[#c59b4f]/45 rounded-full px-3 py-1.5 shadow-xl">
+          <button
+            type="button"
+            aria-pressed={fastPublic}
+            onClick={() => setFastPublic((v) => !v)}
+            className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono tracking-wide border transition cursor-pointer ${
+              fastPublic
+                ? "bg-[#c59b4f] text-[#140b07] border-[#f3e6cc] font-bold"
+                : "bg-[#1a0f0a] text-[#e3be74]/80 border-[#c59b4f]/35 hover:border-[#c59b4f]"
+            }`}
+          >
+            Seña Rápida (0.45s)
+          </button>
+          <button
+            type="button"
+            aria-pressed={isBluff}
+            onClick={() => setIsBluff((v) => !v)}
+            className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono tracking-wide border transition cursor-pointer ${
+              isBluff
+                ? "bg-rose-700 text-[#f3e6cc] border-rose-300 font-bold"
+                : "bg-[#1a0f0a] text-[#e3be74]/80 border-[#c59b4f]/35 hover:border-rose-400/70"
+            }`}
+          >
+            Seña Falsa (Bluff)
+          </button>
+        </div>
       </div>
     </div>
   );

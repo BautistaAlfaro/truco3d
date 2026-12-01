@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useGameStore } from "../../store/game-store";
+import { audioManager } from "../../presentation/AudioManager";
 
 function drawTallyBox(
   ctx: CanvasRenderingContext2D,
@@ -53,6 +55,10 @@ function drawTallyBox(
 export const TableScoreNotebook: React.FC = () => {
   const gameState = useGameStore((s) => s.gameState);
   const playerId = useGameStore((s) => s.playerId);
+  const reduceEffects = useGameStore((s) => s.accessibilitySettings.reduceEffects);
+  const pageMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const prevScoresRef = useRef<{ nos: number; ellos: number } | null>(null);
+  const pulseTimerRef = useRef(0);
 
   const localTeamId = useMemo(() => {
     return gameState?.players.find((p) => p.id === playerId)?.teamId || "team_a";
@@ -64,6 +70,27 @@ export const TableScoreNotebook: React.FC = () => {
   const scoreNos = localTeamId === "team_a" ? teamA?.score ?? 0 : teamB?.score ?? 0;
   const scoreEllos = localTeamId === "team_a" ? teamB?.score ?? 0 : teamA?.score ?? 0;
   const target = gameState?.config.targetScore ?? 15;
+
+  useEffect(() => {
+    const prev = prevScoresRef.current;
+    if (prev && (scoreNos > prev.nos || scoreEllos > prev.ellos)) {
+      pulseTimerRef.current = 1.1;
+      audioManager.playUiClick();
+    }
+    prevScoresRef.current = { nos: scoreNos, ellos: scoreEllos };
+  }, [scoreNos, scoreEllos]);
+
+  useFrame((_, delta) => {
+    const mat = pageMatRef.current;
+    if (!mat) return;
+    if (pulseTimerRef.current > 0 && !reduceEffects) {
+      pulseTimerRef.current = Math.max(0, pulseTimerRef.current - Math.min(delta, 0.05));
+      const flash = Math.sin((pulseTimerRef.current / 1.1) * Math.PI) * 0.42;
+      mat.emissiveIntensity = flash;
+    } else if (mat.emissiveIntensity !== 0) {
+      mat.emissiveIntensity = 0;
+    }
+  });
 
   const pageTexture = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -182,9 +209,17 @@ export const TableScoreNotebook: React.FC = () => {
       <mesh receiveShadow position={[0, 0, 0.0005]}>
         <planeGeometry args={[0.145, 0.205]} />
         {pageTexture ? (
-          <meshStandardMaterial map={pageTexture} roughness={0.85} polygonOffset polygonOffsetFactor={-1} />
+          <meshStandardMaterial
+            ref={pageMatRef}
+            map={pageTexture}
+            emissive="#fbbf24"
+            emissiveIntensity={0}
+            roughness={0.85}
+            polygonOffset
+            polygonOffsetFactor={-1}
+          />
         ) : (
-          <meshStandardMaterial color="#f7f0df" roughness={0.85} />
+          <meshStandardMaterial ref={pageMatRef} color="#f7f0df" emissive="#fbbf24" emissiveIntensity={0} roughness={0.85} />
         )}
       </mesh>
     </group>

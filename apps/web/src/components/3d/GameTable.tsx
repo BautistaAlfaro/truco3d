@@ -1,8 +1,9 @@
 "use client";
 
-import React, { Suspense, useMemo } from "react";
+import React, { Suspense, useEffect, useMemo } from "react";
 import { ContactShadows, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { createWornFeltTextureSet } from "./felt-texture";
 
 const PULPERIA_TABLE_PATH = "/models/pulperia_table.glb";
 
@@ -123,6 +124,15 @@ const FallbackPulperiaTable: React.FC = () => {
 };
 
 export const GameTable: React.FC = () => {
+  const feltPbr = useMemo(() => createWornFeltTextureSet(512), []);
+  const feltNormalScale = useMemo(() => new THREE.Vector2(0.45, 0.45), []);
+
+  useEffect(() => {
+    return () => {
+      feltPbr.dispose();
+    };
+  }, [feltPbr]);
+
   return (
     <group position={[0, 0, 0]} name="SaloonGameTableAnchor">
       <TableErrorBoundary fallback={<FallbackPulperiaTable />}>
@@ -131,12 +141,15 @@ export const GameTable: React.FC = () => {
         </Suspense>
       </TableErrorBoundary>
 
-      {/* Rich emerald baize felt surface at Y = 0.0008 so table cloth stays vibrant green under warm lamp */}
+      {/* Worn emerald baize felt surface with vignette, cup stains and woven normal relief (LT-211) */}
       <mesh position={[0, 0.0008, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[0.735, 64]} />
         <meshStandardMaterial
-          color="#0f4c2f"
-          roughness={0.92}
+          map={feltPbr.map}
+          normalMap={feltPbr.normalMap}
+          normalScale={feltNormalScale}
+          roughnessMap={feltPbr.roughnessMap}
+          roughness={0.94}
           metalness={0.0}
           polygonOffset
           polygonOffsetFactor={-1}

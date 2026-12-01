@@ -16,6 +16,7 @@ import { RussianRoulettePunishment } from "./RussianRoulettePunishment";
 import { TableDeck3D } from "./TableDeck3D";
 import { TableProps } from "./TableProps";
 import { TableScoreNotebook } from "./TableScoreNotebook";
+import { ManoMedallion } from "./ManoMedallion";
 import { SaloonEnvironment } from "./environment/SaloonEnvironment";
 import { BarPatronsInstanced } from "./environment/BarPatronsInstanced";
 import { HallTablesInstanced } from "./environment/HallTablesInstanced";
@@ -27,6 +28,7 @@ import { PresentationDirector } from "../../presentation/PresentationDirector";
 import { CameraController } from "../../presentation/CameraController";
 import { LightingController } from "../../presentation/LightingController";
 import { GameEffectsDirector } from "../../presentation/GameEffectsDirector";
+import { viralClipRecorder } from "../../lib/viral-clip-recorder";
 
 declare global {
   interface Window {
@@ -145,6 +147,7 @@ export const GameScene: React.FC<{ showTelemetry?: boolean }> = ({ showTelemetry
       window.removeEventListener("click", handleStartAudio);
       window.removeEventListener("keydown", handleStartAudio);
       audioManager.stopAmbientTavern();
+      viralClipRecorder.detach();
     };
   }, []);
 
@@ -157,6 +160,9 @@ export const GameScene: React.FC<{ showTelemetry?: boolean }> = ({ showTelemetry
         shadows={qualityTier !== "LOW"}
         dpr={qualityTier === "HIGH" ? [1, 1.5] : qualityTier === "MEDIUM" ? [1, 1.2] : 1}
         camera={{ position: [0, 0.50, 0.98], fov: 52, near: 0.05, far: 45 }}
+        onCreated={({ gl }) => {
+          viralClipRecorder.attachCanvas(gl.domElement, audioManager.getMasterMediaStream());
+        }}
         className="w-full h-full"
         style={{ touchAction: "none" }}
       >
@@ -181,6 +187,7 @@ export const GameScene: React.FC<{ showTelemetry?: boolean }> = ({ showTelemetry
           <GameTable />
           <SpectatorChairs />
           <TableScoreNotebook />
+          <ManoMedallion />
           <TableDeck3D />
           <TableProps />
           <PlayZone isHighlight={isMyTurn && isPlayingHand} is2v2={is2v2} />

@@ -8,6 +8,7 @@ import {
   InvitedSpectatorSeat,
   PlayerGameView,
   RematchVoteSnapshot,
+  SignalAccusationEvent,
   SpectatorRosterSnapshot,
   PublicEmoteEvent,
   TableActivityPulse,
@@ -98,9 +99,14 @@ interface GameStoreState {
   pendingActionId: string | null;
   lastError: string | null;
 
-  // 3x3 Matrix Gaze / Look
+  // 3x3 Matrix + Continuous Free Gaze (LT-213 / LT-228)
   currentLook: { row: number; col: number };
   playerLooks: Record<string, { row: number; col: number }>;
+  freeGaze: { yaw: number; pitch: number };
+  playerFreeGazes: Record<string, { yaw: number; pitch: number }>;
+  voiceMuted: boolean;
+  lastSignalAccusation: SignalAccusationEvent | null;
+  viralClipCue: { caption: string; triggeredAt: number } | null;
 
   // Chat & Round Logs
   chatMessages: ChatMessage[];
@@ -194,6 +200,11 @@ interface GameStoreState {
   setActivePublicEmote: (emote: PublicEmoteEvent | null) => void;
   setCurrentLook: (look: { row: number; col: number }) => void;
   setPlayerLook: (playerId: string, look: { row: number; col: number }) => void;
+  setFreeGaze: (gaze: { yaw: number; pitch: number }) => void;
+  setPlayerFreeGaze: (playerId: string, gaze: { yaw: number; pitch: number }) => void;
+  setVoiceMuted: (muted: boolean) => void;
+  setLastSignalAccusation: (ev: SignalAccusationEvent | null) => void;
+  setViralClipCue: (cue: { caption: string; triggeredAt: number } | null) => void;
   setPendingActionId: (actionId: string | null) => void;
   setLastError: (error: string | null) => void;
   addChatMessage: (message: ChatMessage) => void;
@@ -238,6 +249,11 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   currentLook: { row: 1, col: 1 },
   playerLooks: {},
+  freeGaze: { yaw: 0, pitch: 0 },
+  playerFreeGazes: {},
+  voiceMuted: false,
+  lastSignalAccusation: null,
+  viralClipCue: null,
 
   chatMessages: [],
   isChatOpen: false,
@@ -403,6 +419,14 @@ export const useGameStore = create<GameStoreState>((set) => ({
     set((prev) => ({
       playerLooks: { ...prev.playerLooks, [playerId]: look }
     })),
+  setFreeGaze: (freeGaze) => set((state) => (state.spectatorSession ? {} : { freeGaze })),
+  setPlayerFreeGaze: (playerId, gaze) =>
+    set((prev) => ({
+      playerFreeGazes: { ...prev.playerFreeGazes, [playerId]: gaze }
+    })),
+  setVoiceMuted: (voiceMuted) => set({ voiceMuted }),
+  setLastSignalAccusation: (lastSignalAccusation) => set({ lastSignalAccusation }),
+  setViralClipCue: (viralClipCue) => set({ viralClipCue }),
   setPendingActionId: (pendingActionId) => set({ pendingActionId }),
   setLastError: (lastError) => set({ lastError }),
   addChatMessage: (message) =>
@@ -447,6 +471,10 @@ export const useGameStore = create<GameStoreState>((set) => ({
       seat: null,
       playerLooks: {},
       currentLook: { row: 1, col: 1 },
+      freeGaze: { yaw: 0, pitch: 0 },
+      playerFreeGazes: {},
+      lastSignalAccusation: null,
+      viralClipCue: null,
       signalCooldownUntil: 0,
       roomId: null,
       roomCode: null,

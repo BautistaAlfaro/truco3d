@@ -54,6 +54,7 @@ interface InternalAuthState {
 const GUEST_ID_STORAGE_KEY = "lt_guest_id";
 const GUEST_NAME_STORAGE_KEY = "lt_guest_display_name";
 const AUTH_USER_STORAGE_KEY = "lt_auth_user";
+const AUTH_SESSION_TOKEN_STORAGE_KEY = "lt_auth_session_token";
 
 const INITIAL_STATE: InternalAuthState = {
   user: null,
@@ -254,8 +255,12 @@ async function migrateGuestSession(params: {
       if (response.ok) {
         const payload = (await response.json()) as {
           success?: boolean;
+          sessionToken?: string;
           user?: Partial<AuthUser>;
         };
+        if (typeof payload?.sessionToken === "string" && payload.sessionToken.trim().length > 0) {
+          safeWriteStorage(AUTH_SESSION_TOKEN_STORAGE_KEY, payload.sessionToken.trim());
+        }
         if (payload?.success && payload.user?.id && payload.user.displayName) {
           migratedUser = {
             id: payload.user.id,
@@ -404,7 +409,17 @@ export const authActions = {
   },
 
   logout(): void {
+    const token = safeReadStorage(AUTH_SESSION_TOKEN_STORAGE_KEY);
     safeRemoveStorage(AUTH_USER_STORAGE_KEY);
+    safeRemoveStorage(AUTH_SESSION_TOKEN_STORAGE_KEY);
+    if (token && typeof fetch === "function") {
+      const serverUrl = process.env.NEXT_PUBLIC_GAME_SERVER_URL || "http://localhost:3001";
+      void fetch(`${serverUrl}/auth/revoke`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionToken: token })
+      }).catch(() => {});
+    }
     setAuthState((prev) => ({
       ...prev,
       user: null

@@ -23,16 +23,30 @@ import {
   RematchVoteResponse,
   LeaveRoomResponse,
   SignalType,
+  SignalAccusationEvent,
   SignalGestureEventSchema,
   TableActivityPulse,
   TournamentBracket,
-  TrucoCall
+  TrucoCall,
+  VoiceBurstChunkPayload,
+  VoiceBurstEvent
 } from "@liars-truco/shared";
 import { LobbyInfo, useGameStore } from "../store/game-store";
 import { trackEvent } from "../lib/analytics";
 import { presentationBus } from "../presentation/presentation-bus";
 
 const SESSION_STORAGE_KEY = "liars_truco_session";
+const AUTH_SESSION_TOKEN_KEY = "lt_auth_session_token";
+
+function readAuthSessionToken(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const val = window.localStorage.getItem(AUTH_SESSION_TOKEN_KEY)?.trim();
+    return val && val.length >= 16 ? val : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 interface PersistedSession {
   roomCode: string;
@@ -147,6 +161,11 @@ class SocketClient {
   private readonly emoteTimers: Set<ReturnType<typeof setTimeout>> = new Set();
   private readonly pendingClearTimers: Set<ReturnType<typeof setTimeout>> = new Set();
   private pingInterval: ReturnType<typeof setInterval> | null = null;
+  private voiceBurstHandler: ((event: VoiceBurstEvent) => void) | null = null;
+
+  public setVoiceBurstHandler(handler: ((event: VoiceBurstEvent) => void) | null): void {
+    this.voiceBurstHandler = handler;
+  }
 
   constructor() {
     this.serverUrl =
@@ -438,8 +457,23 @@ class SocketClient {
       this.emoteTimers.add(timerId);
     });
 
-    this.socket.on("player_look_changed", (data: { playerId: string; row: number; col: number }) => {
-      useGameStore.getState().setPlayerLook(data.playerId, { row: data.row, col: data.col });
+    this.socket.on(
+      "player_look_changed",
+      (data: { playerId: string; row: number; col: number; yaw?: number; pitch?: number }) => {
+        const store = useGameStore.getState();
+        store.setPlayerLook(data.playerId, { row: data.row, col: data.col });
+        if (typeof data.yaw === "number" && typeof data.pitch === "number") {
+          store.setPlayerFreeGaze(data.playerId, { yaw: data.yaw, pitch: data.pitch });
+        }
+      }
+    );
+
+    this.socket.on("signal_accusation", (accusation: SignalAccusationEvent) => {
+      useGameStore.getState().setLastSignalAccusation(accusation);
+    });
+
+    this.socket.on("voice_burst", (event: VoiceBurstEvent) => {
+      this.voiceBurstHandler?.(event);
     });
 
     this.socket.on("chat_message", (msg: ChatMessageEvent) => {
@@ -551,9 +585,41 @@ class SocketClient {
     });
   }
 
-  public sendLook(row: number, col: number): void {
+  public sendLook(row: number, col: number, yaw?: number, pitch?: number): void {
     if (!this.socket?.connected) return;
-    this.socket.emit("player_look", { row, col });
+    this.socket.emit("player_look", {
+      row,
+      col,
+      ...(yaw !== undefined ? { yaw } : {}),
+      ...(pitch !== undefined ? { pitch } : {})
+    });
+  }
+
+  public sendVoiceBurstChunk(payload: VoiceBurstChunkPayload): void {
+    if (!this.socket?.connected) return;
+    this.socket.emit("voice_burst_chunk", payload);
+  }
+
+  public async accuseSignal(suspectPlayerId: string): Promise<SignalAccusationEvent | null> {
+    const s = this.connect();
+    const actionId = createActionId();
+    return new Promise((resolve, reject) => {
+      s.timeout(COMMAND_ACK_TIMEOUT_MS).emit(
+        "accuse_signal",
+        { suspectPlayerId, actionId },
+        (error: Error | null, res?: { success?: boolean; accusation?: SignalAccusationEvent; message?: string }) => {
+          if (error) {
+            reject(new Error("No se confirmó la acusación."));
+            return;
+          }
+          if (!res?.success || !res.accusation) {
+            reject(new Error(res?.message || "No se pudo acusar la seña."));
+            return;
+          }
+          resolve(res.accusation);
+        }
+      );
+    });
   }
 
   public async createRoom(
@@ -563,10 +629,17 @@ class SocketClient {
     withFlor = false
   ): Promise<RoomSessionResponse> {
     const s = this.connect();
+    const authSessionToken = readAuthSessionToken();
     return new Promise((resolve, reject) => {
       s.emit(
         "create_room",
-        { displayName, targetScore, mode, ...(withFlor?{withFlor:true}:{}) },
+        {
+          displayName,
+          targetScore,
+          mode,
+          ...(withFlor ? { withFlor: true } : {}),
+          ...(authSessionToken ? { authSessionToken } : {})
+        },
         (res: RoomSessionResponse) => {
           if (res.success) {
             savePersistedSession({
@@ -701,7 +774,8 @@ class SocketClient {
       };
       this.pendingSearch = { searchId, finish };
       s.on("match_found", onFound); s.on("match_search_cancelled", onCancelled); s.on("disconnect", onDisconnect);
-      s.timeout(5000).emit("quick_match", { searchId, displayName, targetScore, mode, sessionToken: this.matchmakingToken ?? useGameStore.getState().sessionToken ?? undefined }, (error: Error | null, response: { success: boolean; status?: string; sessionToken?: string; session?: RoomSessionResponse; message?: string }) => {
+      const authSessionToken = readAuthSessionToken();
+      s.timeout(5000).emit("quick_match", { searchId, displayName, targetScore, mode, sessionToken: this.matchmakingToken ?? useGameStore.getState().sessionToken ?? undefined, ...(authSessionToken ? { authSessionToken } : {}) }, (error: Error | null, response: { success: boolean; status?: string; sessionToken?: string; session?: RoomSessionResponse; message?: string }) => {
         if (this.pendingSearch?.searchId !== searchId) return;
         if (error) { s.disconnect(); finish(undefined, "No se pudo confirmar la búsqueda."); return; }
         if (!response?.success) { finish(undefined, response?.message); return; }
@@ -764,6 +838,7 @@ class SocketClient {
     const s = this.connect();
     const existingSession =
       explicitSessionToken || useGameStore.getState().sessionToken || undefined;
+    const authSessionToken = readAuthSessionToken();
 
     return new Promise((resolve, reject) => {
       s.emit(
@@ -771,7 +846,8 @@ class SocketClient {
         {
           roomId: codeOrId,
           displayName,
-          sessionToken: existingSession
+          sessionToken: existingSession,
+          ...(authSessionToken ? { authSessionToken } : {})
         },
         (res: RoomSessionResponse) => {
           if (res.success) {
@@ -885,13 +961,24 @@ class SocketClient {
     return this.emitGameCommand(eventName, { actionId });
   }
 
-  public sendSignal(signal: SignalType): void {
+  public sendSignal(
+    signal: SignalType,
+    options?: { isBluff?: boolean; fastPublic?: boolean }
+  ): void {
     const s = this.connect();
-    s.emit("send_signal", { signal }, (res: SignalResponse) => {
-      if (!res.success) {
-        useGameStore.getState().setLastError(res.message);
+    s.emit(
+      "send_signal",
+      {
+        signal,
+        ...(options?.isBluff ? { isBluff: true } : {}),
+        ...(options?.fastPublic ? { fastPublic: true } : {})
+      },
+      (res: SignalResponse) => {
+        if (!res.success) {
+          useGameStore.getState().setLastError(res.message);
+        }
       }
-    });
+    );
   }
 
   public sendEmote(emote: PublicEmoteType): void {
