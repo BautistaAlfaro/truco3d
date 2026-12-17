@@ -34,7 +34,7 @@ export default function LandingPage() {
     </section>
     <section className="noir-evidence" data-noir-block="evidence" id="la-evidencia" aria-labelledby="evidence-title">
       <div className="noir-section-heading"><span>Archivo de la pulpería</span><h2 id="evidence-title">La evidencia.</h2><p>Imágenes promocionales y capturas del desarrollo. Cada placa guarda una historia: doble clic en la imagen o abrí su relato.</p></div>
-      <NoirEvidence /><LaunchTrailer teaserOnly />
+      <NoirEvidence /><LaunchTrailer />
       <p className="noir-media-note">Adelanto promocional disponible. Las imágenes de archivo no representan necesariamente la versión final.</p>
     </section>
     <section className="noir-closing" data-noir-block="closing" aria-labelledby="closing-title">

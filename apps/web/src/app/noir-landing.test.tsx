@@ -12,7 +12,9 @@ describe("noir editorial landing SSR",()=>{
     expect(html).toContain("La evidencia.");expect(html).toContain("Reservá tu asiento.");
     expect((html.match(/class="noir-plate noir-plate-/g)??[])).toHaveLength(3);
     expect(html).toContain("Leer historia +");expect(html).toContain(".ics");
-    expect(html).not.toContain("00:48");expect(html).not.toContain("marquee");expect(html).not.toContain("fl-clock-unit");
+    expect(html).toContain("VER ADELANTO CINEMATOGRÁFICO [00:48]");
+    expect(html).not.toContain("/launch/trailer.mp4");
+    expect(html).not.toContain("marquee");expect(html).not.toContain("fl-clock-unit");
     expect(html).toContain("versión final");expect(html).toContain("aria-pressed=\"false\"");
   });
 });

@@ -79,12 +79,12 @@ export function LaunchTrailer({ teaserOnly = false }: { teaserOnly?: boolean } =
   return <>
     <button type="button" ref={triggerRef} className="lg-trailer-open" onClick={show}>
       <span className="lg-play-icon" aria-hidden="true">▶</span>
-      <span>VER ADELANTO CINEMATOGRÁFICO</span>
+      <span>VER ADELANTO CINEMATOGRÁFICO{!teaserOnly && " [00:48]"}</span>
       <span aria-hidden="true">↗</span>
     </button>
     {open && <div className="lg-trailer-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div ref={dialogRef} tabIndex={-1} className="lg-trailer-dialog" role="dialog" aria-modal="true" aria-label="Adelanto de Liar's Truco">
-        <div className="lg-trailer-head"><div><span>LIAR'S TRUCO · LA PULPERÍA</span><p>{media === "trailer" ? "Tráiler de gameplay" : "Adelanto cinematográfico — gameplay próximamente"}</p></div>
+        <div className="lg-trailer-head"><div><span>LIAR'S TRUCO · LA PULPERÍA</span><p>{media === "trailer" ? "Adelanto cinematográfico · 00:48" : "Adelanto promocional"}</p></div>
           <button type="button" ref={closeButtonRef} className="lg-close-trailer" aria-label="Cerrar video" onClick={close}>✕</button>
         </div>
         <div className="lg-trailer-frame">
@@ -102,7 +102,7 @@ export function LaunchTrailer({ teaserOnly = false }: { teaserOnly?: boolean } =
             />
           }
         </div>
-        <p>El video promocional no muestra ventajas de juego ni revela cartas privadas.</p>
+        <p>Imágenes promocionales y capturas de partidas de prueba. Activá el sonido para escuchar la música.</p>
       </div>
     </div>}
   </>;
