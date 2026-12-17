@@ -1,7 +1,12 @@
 import { PerspectiveCamera, Vector3, Matrix4, Quaternion, Euler } from "three";
 import { describe, expect, it } from "vitest";
-import { cameraPolicy, firstPersonLookHeight, responsiveHandFraming } from "./camera-policy";
+import { cameraPolicy, firstPersonLookHeight, responsiveHandFraming, seatedLookAlpha } from "./camera-policy";
 describe("forward first-person framing", () => {
+ it("starts at the seated target even on a zero-delta frame, then smooths intentional turns", () => {
+  expect(seatedLookAlpha(null, "A", 0)).toBe(1);
+  expect(seatedLookAlpha("A", "B", 0.016)).toBe(1);
+  expect(seatedLookAlpha("A", "A", 0.016)).toBeCloseTo(1 - Math.exp(-7.5 * 0.016));
+ });
  it("lowers only normal seated gaze, preserving intentional face discovery and fixed observer pose", () => {
   expect(firstPersonLookHeight(1,1,false)).toBe(-0.70);
   expect(firstPersonLookHeight(1,0,false)).toBe(0.22);
@@ -40,6 +45,18 @@ describe("viewport-aware face exclusion candidate", () => {
 
 
 describe("responsive hand safe area", () => {
+ it.each([[1920,1080],[390,844]])("leaves the nearest resting card above the fan at %ix%i", (width,height) => {
+  const camera = new PerspectiveCamera(48, width / height, 0.01, 100);
+  camera.position.set(0, 0.5, 1);
+  camera.lookAt(0, firstPersonLookHeight(1, 1, false, width / height), -0.44);
+  camera.updateMatrixWorld();
+  const hand = responsiveHandFraming(width, height);
+  const fanTop = new Vector3(0, 0.069 * hand.scale, 0)
+   .applyEuler(new Euler(hand.rotationX, 0, 0))
+   .add(new Vector3(hand.x, hand.y, hand.z)).project(camera);
+  const nearEdge = new Vector3(0, 0.003, 0.155 + 0.069 + 0.002).project(camera);
+  expect((nearEdge.y - fanTop.y) * height / 2).toBeGreaterThan(8);
+ });
  it.each([[1920,1080],[390,844]])("fits all three hovered-size cards inside %ix%i above bottom controls", (width,height) => {
   const hand=responsiveHandFraming(width,height);
   const camera=new PerspectiveCamera(48,width/height,0.01,100);

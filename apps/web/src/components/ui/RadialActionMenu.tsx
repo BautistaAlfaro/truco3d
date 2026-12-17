@@ -171,6 +171,26 @@ export function describeSector(
   ].join(" ");
 }
 
+function LogButton({ onToggleLog, unreadLogsCount = 0 }: Pick<RadialActionMenuProps, "onToggleLog" | "unreadLogsCount">) {
+  if (!onToggleLog) return null;
+  return (
+    <button
+      type="button"
+      onClick={onToggleLog}
+      className="fixed bottom-4 left-4 z-30 flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#140e0a]/90 backdrop-blur-md border border-[#C8A96A]/45 hover:border-[#C8A96A] text-[#f3e6cc] text-xs font-mono shadow-xl transition active:scale-95 pointer-events-auto"
+      title="Abrir Bitácora y Chat"
+    >
+      <MessageSquare className="w-3.5 h-3.5 text-[#C8A96A]" />
+      <span className="uppercase tracking-wider font-semibold">Bitácora</span>
+      {unreadLogsCount > 0 && (
+        <span className="px-1.5 py-0.5 rounded-full bg-[#0f3b28] border border-[#C8A96A]/60 text-[10px] font-bold text-emerald-200 leading-none">
+          {unreadLogsCount > 9 ? "9+" : unreadLogsCount}
+        </span>
+      )}
+    </button>
+  );
+}
+
 export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
   availableCalls = MOCK_RADIAL_CALLS,
   canFold = true,
@@ -445,23 +465,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
 
   return (
     <>
-      {/* Relocated Bitácora Pill (bottom-left, freeing bottom-center for cards in hand) */}
-      {onToggleLog && (
-        <button
-          type="button"
-          onClick={onToggleLog}
-          className="fixed bottom-4 left-4 z-30 flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#140e0a]/90 backdrop-blur-md border border-[#C8A96A]/45 hover:border-[#C8A96A] text-[#f3e6cc] text-xs font-mono shadow-xl transition active:scale-95 pointer-events-auto"
-          title="Abrir Bitácora y Chat"
-        >
-          <MessageSquare className="w-3.5 h-3.5 text-[#C8A96A]" />
-          <span className="uppercase tracking-wider font-semibold">Bitácora</span>
-          {unreadLogsCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-[#0f3b28] border border-[#C8A96A]/60 text-[10px] font-bold text-emerald-200 leading-none">
-              {unreadLogsCount > 9 ? "9+" : unreadLogsCount}
-            </span>
-          )}
-        </button>
-      )}
+      <LogButton onToggleLog={onToggleLog} unreadLogsCount={unreadLogsCount} />
 
       {/* Quick Response Pills when Rival challenges (Quiero / No Quiero) */}
       {isResponding && (acceptOption || rejectOption) && (
@@ -732,6 +736,7 @@ export const RadialActionMenu: React.FC<RadialActionMenuProps> = ({
 
 /** Live connected wrapper wired to useGameStore and socketClient. */
 export const ConnectedRadialActionMenu: React.FC = () => {
+  const isSpectator = useGameStore((s) => Boolean(s.spectatorSession));
   const gameState = useGameStore((s) => s.gameState);
   const pendingActionId = useGameStore((s) => s.pendingActionId);
   const isChatOpen = useGameStore((s) => s.isChatOpen);
@@ -796,6 +801,12 @@ export const ConnectedRadialActionMenu: React.FC = () => {
     return null;
   }
 
+  const logProps = {
+    unreadLogsCount: isChatOpen ? 0 : chatMessages.length,
+    onToggleLog: () => setChatOpen(!isChatOpen)
+  };
+  if (isSpectator) return <LogButton {...logProps} />;
+
   return (
     <RadialActionMenu
       availableCalls={availableCalls}
@@ -804,8 +815,7 @@ export const ConnectedRadialActionMenu: React.FC = () => {
       isResponding={isResponding}
       isDisabled={pendingActionId !== null || submitting}
       onSelectAction={handleSelectAction}
-      unreadLogsCount={!isChatOpen ? chatMessages.length : 0}
-      onToggleLog={() => setChatOpen(!isChatOpen)}
+      {...logProps}
     />
   );
 };

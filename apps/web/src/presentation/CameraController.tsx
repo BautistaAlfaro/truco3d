@@ -1,5 +1,5 @@
 "use client";
-import { cameraPolicy, firstPersonLookHeight, ordinaryObserverPose } from "./camera-policy";
+import { cameraPolicy, firstPersonLookHeight, ordinaryObserverPose, seatedLookAlpha } from "./camera-policy";
 import { spectatorSeatPose } from "./spectator-seat-pose";
 
 import { shouldIgnoreGameShortcut } from "../lib/game-shortcuts";
@@ -117,6 +117,7 @@ export const CameraController: React.FC = () => {
   const throttleTimer = useRef<number>(0);
   const slamShakeTimerRef = useRef<number>(0);
   const freeGazeRef = useRef<{ yaw: number; pitch: number }>({ yaw: 0, pitch: 0 });
+  const previousSeatedRoom = useRef<string | null>(null);
 
   // 1. Keyboard Controls (Numpad 1-9, Arrows, Space)
   useEffect(() => {
@@ -389,6 +390,7 @@ export const CameraController: React.FC = () => {
 
   // 5. Per-Frame Camera Damping (Zero allocations, frame-rate independent)
   useFrame((_, delta) => {
+    if (!gameState || spectatorSession || resolvedPolicy.pov !== 1) previousSeatedRoom.current = null;
     if (useGameStore.getState().freeRoamMode && !gameState && !spectatorSession) {
       return;
     }
@@ -439,7 +441,8 @@ export const CameraController: React.FC = () => {
       }
 
       if (reduceEffects || resolvedPolicy.fixed) currentLookAt.copy(_targetLook);
-      else currentLookAt.lerp(_targetLook, 1 - Math.exp(-CAMERA_LOOK_LAMBDA * Math.min(delta, 0.05)));
+      else currentLookAt.lerp(_targetLook, seatedLookAlpha(previousSeatedRoom.current, gameState.roomId, delta));
+      if (!spectatorSession) previousSeatedRoom.current = gameState.roomId;
       camera.lookAt(currentLookAt);
       const perspective = camera as THREE.PerspectiveCamera;
       if (perspective.fov !== 48) { perspective.fov = 48; perspective.updateProjectionMatrix(); }

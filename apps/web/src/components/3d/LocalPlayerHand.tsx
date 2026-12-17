@@ -438,7 +438,7 @@ export const LocalPlayerHand: React.FC<LocalPlayerHandProps> = ({
   });
 
   return (
-    <group ref={handGroupRef} position={[-0.028, 0.218, 0.605]} rotation={[-0.24, 0, 0]}>
+    <group ref={handGroupRef} position={[handFraming.x, handFraming.y, handFraming.z]} rotation={[handFraming.rotationX, 0, 0]}>
       {/* 3D Cards Fanned in Hand */}
       {cards.map((card, i) => {
         const fan = fanTransforms[i];
